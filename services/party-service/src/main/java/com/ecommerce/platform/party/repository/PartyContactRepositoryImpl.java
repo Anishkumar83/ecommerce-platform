@@ -1,12 +1,17 @@
 package com.ecommerce.platform.party.repository;
 
+import com.ecommerce.platform.data.exception.DataAccessOptimisticLockException;
+import com.ecommerce.platform.data.jdbc.crud.CrudExecutor;
+import com.ecommerce.platform.data.jdbc.crud.TableMetadata;
 import com.ecommerce.platform.data.jdbc.query.JdbcQueryExecutor;
 import com.ecommerce.platform.data.jdbc.update.JdbcUpdateExecutor;
 import com.ecommerce.platform.data.pagination.PageRequest;
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.data.pagination.PaginationExecutor;
+import com.ecommerce.platform.data.support.Timestamps;
 import com.ecommerce.platform.party.domain.PartyContact;
 import com.ecommerce.platform.party.dto.request.PartyContactSearchRequest;
+import com.ecommerce.platform.party.exception.OptimisticLockException;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.springframework.jdbc.core.RowMapper;
@@ -14,13 +19,16 @@ import org.springframework.jdbc.core.RowMapper;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Setter
 @NoArgsConstructor
 public class PartyContactRepositoryImpl implements PartyContactRepository {
 
+    private CrudExecutor<PartyContact, Long> crudExecutor;
     private JdbcQueryExecutor jdbcQueryExecutor;
     private JdbcUpdateExecutor jdbcUpdateExecutor;
     private PaginationExecutor paginationExecutor;
@@ -46,13 +54,56 @@ public class PartyContactRepositoryImpl implements PartyContactRepository {
         return c;
     };
 
+    private static final TableMetadata<PartyContact, Long> INSERT_METADATA = TableMetadata.<PartyContact, Long>builder()
+            .tableName("party_mgmt.party_contact")
+            .idExtractor(PartyContact::getId)
+            .versionColumnName("version")
+            .versionExtractor(PartyContact::getVersion)
+            .columnExtractor(PartyContactRepositoryImpl::insertColumns)
+            .rowMapper(ROW_MAPPER)
+            .build();
+
+    // Only caller-editable columns: anything else on a possibly stale entity must not be written back.
+    private static final TableMetadata<PartyContact, Long> UPDATE_METADATA = TableMetadata.<PartyContact, Long>builder()
+            .tableName("party_mgmt.party_contact")
+            .idExtractor(PartyContact::getId)
+            .versionColumnName("version")
+            .versionExtractor(PartyContact::getVersion)
+            .columnExtractor(PartyContactRepositoryImpl::updateColumns)
+            .rowMapper(ROW_MAPPER)
+            .build();
+
+    private static Map<String, Object> insertColumns(PartyContact contact) {
+        Map<String, Object> columns = new HashMap<>();
+        columns.put("reference_id", contact.getReferenceId());
+        columns.put("party_id", contact.getPartyId());
+        columns.put("contact_type", contact.getContactType());
+        columns.put("contact_value", contact.getContactValue());
+        columns.put("is_primary", contact.getIsPrimary());
+        columns.put("is_verified", contact.getIsVerified());
+        columns.put("status_code", contact.getStatusCode());
+        columns.put("active_code", contact.getActiveCode());
+        columns.put("version", contact.getVersion());
+        columns.put("created_at", Timestamps.toTimestamp(contact.getCreatedAt()));
+        columns.put("updated_at", Timestamps.toTimestamp(contact.getUpdatedAt()));
+        columns.put("created_by", contact.getCreatedBy());
+        columns.put("updated_by", contact.getUpdatedBy());
+        return columns;
+    }
+
+    private static Map<String, Object> updateColumns(PartyContact contact) {
+        Map<String, Object> columns = new HashMap<>();
+        columns.put("contact_type", contact.getContactType());
+        columns.put("contact_value", contact.getContactValue());
+        columns.put("is_primary", contact.getIsPrimary());
+        columns.put("is_verified", contact.getIsVerified());
+        columns.put("updated_at", Timestamps.toTimestamp(contact.getUpdatedAt()));
+        columns.put("updated_by", contact.getUpdatedBy());
+        return columns;
+    }
+
     @Override
     public PartyContact save(PartyContact contact) {
-        String sql = "INSERT INTO party_mgmt.party_contact (reference_id, party_id, contact_type, " +
-                "contact_value, is_primary, is_verified, status_code, active_code, version, " +
-                "created_at, updated_at, created_by, updated_by) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id";
-
         Instant now = Instant.now();
         if (contact.getCreatedAt() == null) contact.setCreatedAt(now);
         if (contact.getUpdatedAt() == null) contact.setUpdatedAt(now);
@@ -64,43 +115,22 @@ public class PartyContactRepositoryImpl implements PartyContactRepository {
         if (contact.getCreatedBy() == null) contact.setCreatedBy("SYSTEM");
         if (contact.getUpdatedBy() == null) contact.setUpdatedBy("SYSTEM");
 
-        Long id = jdbcQueryExecutor.queryForObject(
-                sql,
-                (rs, rowNum) -> rs.getLong(1),
-                contact.getReferenceId(),
-                contact.getPartyId(),
-                contact.getContactType(),
-                contact.getContactValue(),
-                contact.getIsPrimary(),
-                contact.getIsVerified(),
-                contact.getStatusCode(),
-                contact.getActiveCode(),
-                contact.getVersion(),
-                Timestamp.from(contact.getCreatedAt()),
-                Timestamp.from(contact.getUpdatedAt()),
-                contact.getCreatedBy(),
-                contact.getUpdatedBy()
-        );
-        contact.setId(id);
+        contact.setId(crudExecutor.create(contact, INSERT_METADATA));
         return contact;
     }
 
     @Override
     public int update(PartyContact contact) {
-        String sql = "UPDATE party_mgmt.party_contact SET contact_type = ?, contact_value = ?, is_primary = ?, " +
-                "is_verified = ?, version = version + 1, updated_at = ?, updated_by = ? WHERE id = ? AND version = ?";
         Instant now = Instant.now();
         contact.setUpdatedAt(now);
-        return jdbcUpdateExecutor.update(sql,
-                contact.getContactType(),
-                contact.getContactValue(),
-                contact.getIsPrimary(),
-                contact.getIsVerified(),
-                Timestamp.from(now),
-                contact.getUpdatedBy(),
-                contact.getId(),
-                contact.getVersion()
-        );
+        int updated;
+        try {
+            updated = crudExecutor.update(contact, UPDATE_METADATA, true);
+        } catch (DataAccessOptimisticLockException ex) {
+            throw new OptimisticLockException("Concurrent modification detected for contact ID: " + contact.getId());
+        }
+        contact.setVersion(contact.getVersion() + 1);
+        return updated;
     }
 
     @Override
@@ -113,13 +143,12 @@ public class PartyContactRepositoryImpl implements PartyContactRepository {
     public int delete(Long id, Long expectedVersion) {
         String sql = "UPDATE party_mgmt.party_contact SET status_code = 'INACTIVE', active_code = 'INACTV', " +
                 "version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND version = ?";
-        return jdbcUpdateExecutor.update(sql, id, expectedVersion);
+        return OptimisticLockException.requireUpdated(jdbcUpdateExecutor.update(sql, id, expectedVersion), "contact", id);
     }
 
     @Override
     public Optional<PartyContact> findById(Long id) {
-        String sql = "SELECT * FROM party_mgmt.party_contact WHERE id = ?";
-        return jdbcQueryExecutor.queryForOptional(sql, ROW_MAPPER, id);
+        return crudExecutor.findById(id, INSERT_METADATA);
     }
 
     @Override

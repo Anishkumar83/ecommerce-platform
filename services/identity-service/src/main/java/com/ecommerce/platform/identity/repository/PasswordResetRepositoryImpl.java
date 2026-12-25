@@ -1,7 +1,10 @@
 package com.ecommerce.platform.identity.repository;
 
+import com.ecommerce.platform.data.jdbc.crud.CrudExecutor;
+import com.ecommerce.platform.data.jdbc.crud.TableMetadata;
 import com.ecommerce.platform.data.jdbc.query.JdbcQueryExecutor;
 import com.ecommerce.platform.data.jdbc.update.JdbcUpdateExecutor;
+import com.ecommerce.platform.data.support.Timestamps;
 import com.ecommerce.platform.identity.domain.IamPasswordReset;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -9,12 +12,15 @@ import org.springframework.jdbc.core.RowMapper;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 
 @Setter
 @NoArgsConstructor
 public class PasswordResetRepositoryImpl implements PasswordResetRepository {
 
+    private CrudExecutor<IamPasswordReset, Long> crudExecutor;
     private JdbcQueryExecutor jdbcQueryExecutor;
     private JdbcUpdateExecutor jdbcUpdateExecutor;
 
@@ -36,12 +42,28 @@ public class PasswordResetRepositoryImpl implements PasswordResetRepository {
         return r;
     };
 
+    private static final TableMetadata<IamPasswordReset, Long> METADATA = TableMetadata.<IamPasswordReset, Long>builder()
+            .tableName("identity.iam_password_reset")
+            .idExtractor(IamPasswordReset::getId)
+            .columnExtractor(PasswordResetRepositoryImpl::insertColumns)
+            .rowMapper(ROW_MAPPER)
+            .build();
+
+    private static Map<String, Object> insertColumns(IamPasswordReset reset) {
+        Map<String, Object> columns = new HashMap<>();
+        columns.put("reference_id", reset.getReferenceId());
+        columns.put("user_id", reset.getUserId());
+        columns.put("token_hash", reset.getTokenHash());
+        columns.put("expires_at", Timestamps.toTimestamp(reset.getExpiresAt()));
+        columns.put("used_at", Timestamps.toTimestamp(reset.getUsedAt()));
+        columns.put("status_code", reset.getStatusCode());
+        columns.put("active_code", reset.getActiveCode());
+        columns.put("created_at", Timestamps.toTimestamp(reset.getCreatedAt()));
+        return columns;
+    }
+
     @Override
     public IamPasswordReset save(IamPasswordReset reset) {
-        String sql = "INSERT INTO identity.iam_password_reset (reference_id, user_id, token_hash, expires_at, " +
-                "used_at, status_code, active_code, created_at) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id";
-
         Instant now = Instant.now();
         if (reset.getCreatedAt() == null) {
             reset.setCreatedAt(now);
@@ -53,18 +75,7 @@ public class PasswordResetRepositoryImpl implements PasswordResetRepository {
             reset.setActiveCode("ACTV");
         }
 
-        Long id = jdbcQueryExecutor.queryForObject(sql, (rs, rowNum) -> rs.getLong(1),
-                reset.getReferenceId(),
-                reset.getUserId(),
-                reset.getTokenHash(),
-                Timestamp.from(reset.getExpiresAt()),
-                reset.getUsedAt() != null ? Timestamp.from(reset.getUsedAt()) : null,
-                reset.getStatusCode(),
-                reset.getActiveCode(),
-                Timestamp.from(reset.getCreatedAt())
-        );
-
-        reset.setId(id);
+        reset.setId(crudExecutor.create(reset, METADATA));
         return reset;
     }
 

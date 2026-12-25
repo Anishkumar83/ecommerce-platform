@@ -91,6 +91,7 @@ public class FilterEngine {
             case LT:
             case LTE:
             case LIKE:
+            case LIKE_IGNORE_CASE:
                 if (criteria.value() == null) {
                     // Null value with EQ/NE
                     if (op == FilterOperator.EQ) {
@@ -102,6 +103,9 @@ public class FilterEngine {
                 }
                 String paramName = "flt_" + counter.getAndIncrement();
                 parameters.put(paramName, criteria.value());
+                if (op == FilterOperator.LIKE_IGNORE_CASE) {
+                    return "LOWER(" + column + ") LIKE LOWER(:" + paramName + ")";
+                }
                 return column + " " + op.getSqlToken() + " :" + paramName;
 
             default:

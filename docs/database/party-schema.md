@@ -56,7 +56,7 @@ Migration System: Flyway
 | `id` | BIGSERIAL | NO | sequence | Internal surrogate primary key. |
 | `reference_id` | VARCHAR(100) | NO | - | Unique public business reference identifier (`PROLE...`). |
 | `party_id` | BIGINT | NO | - | Foreign key referencing `party_mgmt.party(id)`. |
-| `role_code` | VARCHAR(50) | NO | - | Role classification: `CUSTOMER`, `PARTNER`, `CREATOR`, `INFLUENCER`, `SELLER`. |
+| `role_code` | VARCHAR(50) | NO | - | Role classification: `CUSTOMER`, `PARTNER`, `CREATOR`, `INFLUENCER`, `SELLER`, `PLATFORM`. |
 | `status_code` | VARCHAR(30) | NO | 'ACTIVE' | Lifecycle state: `ACTIVE`, `INACTIVE`. |
 | `active_code` | VARCHAR(10) | NO | 'ACTV' | Operational indicator: `ACTV` or `INACTV`. |
 | `version` | BIGINT | NO | 0 | Concurrency version. |
@@ -70,7 +70,7 @@ Migration System: Flyway
 - `uq_party_role_reference_id`: Unique constraint (`reference_id`).
 - `fk_party_role_party`: Foreign key to `party(id)` ON DELETE CASCADE.
 - `uq_party_role_composite`: Unique composite constraint (`party_id`, `role_code`).
-- `chk_party_role_code`: `CHECK (role_code IN ('CUSTOMER', 'PARTNER', 'CREATOR', 'INFLUENCER', 'SELLER'))`.
+- `chk_party_role_code`: `CHECK (role_code IN ('CUSTOMER', 'PARTNER', 'CREATOR', 'INFLUENCER', 'SELLER', 'PLATFORM'))`.
 - `chk_party_role_active`: `CHECK (active_code IN ('ACTV', 'INACTV'))`.
 
 ### Indexes
@@ -89,7 +89,7 @@ Migration System: Flyway
 | `id` | BIGSERIAL | NO | sequence | Internal surrogate primary key. |
 | `reference_id` | VARCHAR(100) | NO | - | Unique public reference ID (`PUSER...`). |
 | `party_id` | BIGINT | NO | - | Foreign key referencing `party_mgmt.party(id)`. |
-| `user_id` | BIGINT | NO | - | External Identity Service IAM user numeric ID. |
+| `user_id` | BIGINT | YES | - | External numeric user ID. Normally NULL: identity-service does not expose it. |
 | `user_reference_id` | VARCHAR(100) | NO | - | External Identity Service user reference ID (`USR...`). |
 | `relation_code` | VARCHAR(50) | NO | - | Authority relation: `OWNER`, `ADMIN`, `MEMBER`, `CONTACT`. |
 | `status_code` | VARCHAR(30) | NO | 'ACTIVE' | Association state: `ACTIVE`, `INACTIVE`. |
@@ -104,7 +104,7 @@ Migration System: Flyway
 - `pk_party_user`: Primary key (`id`).
 - `uq_party_user_reference_id`: Unique constraint (`reference_id`).
 - `fk_party_user_party`: Foreign key to `party(id)` ON DELETE CASCADE.
-- `uq_party_user_assoc`: Unique composite constraint (`party_id`, `user_id`, `relation_code`).
+- `uq_party_user_assoc`: Unique composite constraint (`party_id`, `user_reference_id`, `relation_code`).
 - `chk_party_user_rel`: `CHECK (relation_code IN ('OWNER', 'ADMIN', 'MEMBER', 'CONTACT'))`.
 - `chk_party_user_active`: `CHECK (active_code IN ('ACTV', 'INACTV'))`.
 

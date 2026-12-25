@@ -3,7 +3,7 @@ package com.ecommerce.platform.party.controller;
 import com.ecommerce.platform.party.dto.request.AssignPartyRoleRequest;
 import com.ecommerce.platform.party.dto.request.ListPartyRolesRequest;
 import com.ecommerce.platform.party.dto.request.RevokePartyRoleRequest;
-import com.ecommerce.platform.party.dto.response.ApiResponse;
+import com.ecommerce.platform.web.dto.response.ApiResponse;
 import com.ecommerce.platform.party.dto.response.PartyRoleResponse;
 import com.ecommerce.platform.party.service.PartyRoleService;
 import jakarta.validation.Valid;

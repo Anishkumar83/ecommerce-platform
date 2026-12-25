@@ -1,6 +1,6 @@
 package com.ecommerce.platform.identity.exception;
 
-import com.ecommerce.platform.identity.dto.response.ApiResponse;
+import com.ecommerce.platform.web.dto.response.ApiResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;

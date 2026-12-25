@@ -16,4 +16,12 @@ public class OptimisticLockException extends RuntimeException {
     public String getErrorCode() {
         return errorCode;
     }
+
+    /** Fails when a version-checked statement matched no row, so a lost update is never reported as success. */
+    public static int requireUpdated(int affectedRows, String entity, Object id) {
+        if (affectedRows == 0) {
+            throw new OptimisticLockException("Concurrent modification detected for " + entity + " ID: " + id);
+        }
+        return affectedRows;
+    }
 }

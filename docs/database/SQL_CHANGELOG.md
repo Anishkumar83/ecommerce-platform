@@ -93,7 +93,7 @@ Enables a single Party (Person or Entity) to take on multiple simultaneous busin
 - `uq_party_role_reference_id`: Unique on `reference_id`.
 - `fk_party_role_party`: Foreign key to `party(id)` ON DELETE CASCADE.
 - `uq_party_role_composite`: Unique composite constraint on `(party_id, role_code)`.
-- `chk_party_role_code`: Check constraint `role_code IN ('CUSTOMER', 'PARTNER', 'CREATOR', 'INFLUENCER', 'SELLER')`.
+- `chk_party_role_code`: Check constraint `role_code IN ('CUSTOMER', 'PARTNER', 'CREATOR', 'INFLUENCER', 'SELLER', 'PLATFORM')`.
 
 ### Indexes
 - `idx_party_role_party_id`: B-Tree index on `party_id`.
@@ -316,8 +316,24 @@ Append-only immutable audit trail capturing entity mutations with JSONB payloads
 
 ---
 
+## V13 — Add Platform Role Code
+
+**File:** `V13__add_platform_role_code.sql`
+- Adds `PLATFORM` to the `role_code` check constraint on `party_mgmt.party_role` table to support internal platform/ecosystem-onboarding roles.
+
+---
+
+## V14 — Key Party Users by User Reference
+
+**File:** `V14__key_party_user_by_user_reference.sql`
+- `party_user.user_id` becomes nullable and existing `0` values become `NULL`: identity-service does not expose numeric user IDs, so `0` was a placeholder.
+- **Deletes duplicate rows** with the same (`party_id`, `user_reference_id`, `relation_code`), keeping the active one, then the oldest.
+- `uq_party_user_assoc` now covers (`party_id`, `user_reference_id`, `relation_code`) instead of `user_id`, so several users can hold the same relation to a party.
+
+---
+
 ## SQL Change Rules
-1. **Never modify applied migrations**: Once committed and migrated, changes must occur in subsequent migrations (`V13+`).
+1. **Never modify applied migrations**: Once committed and migrated, changes must occur in subsequent migrations (`V15+`).
 2. **Every schema change must be documented**: Any addition to schema requires updates in this changelog.
 3. **Every new column requires documentation**: Must specify type, nullability, default, and purpose.
 4. **Every index must have a justified reason**: Document access patterns and query filtering performance rationale.
@@ -504,3 +520,37 @@ Creates the dedicated PostgreSQL schema `workflow` isolating the generic, config
 
 **File:** `V7__add_workflow_comments.sql`
 - Exhaustive PostgreSQL `COMMENT ON TABLE` and `COMMENT ON COLUMN` statements for all 4 tables and their attributes.
+
+---
+
+## V8 — Add Workflow Instance Active Unique Index
+
+**File:** `V8__add_workflow_instance_active_unique_index.sql`
+- Adds a partial unique index enforcing at most one active instance per `(workflow_code, business_reference_id)` combination, for idempotent workflow-start semantics.
+
+---
+
+## V9 — Seed Partner Onboarding Workflow Definition (Version 1)
+
+**File:** `V9__seed_partner_onboarding_definition.sql`
+- Seeds the initial `PARTNER_ONBOARDING` workflow definition (version 1).
+- Note: version 1 was later retired by V10 due to an unconfigured target service and incorrect failurePolicy JSON keys.
+
+---
+
+## V10 — Fix Partner Onboarding Workflow Definition (Version 2)
+
+**File:** `V10__fix_partner_onboarding_workflow_definition.sql`
+- Retires v1 of `PARTNER_ONBOARDING` (sets status_code='RETIRED', active_code='INACTV').
+- Publishes v2 targeting PARTY_SERVICE's real `/api/v1/party/detail` and `/api/v1/party/status` endpoints, using the correct `businessFailure`/`technicalFailure` failurePolicy field names, and adds REFRESH_PARTY/ACTIVATE_PARTY states that write the onboarding outcome back into `party.status_code`.
+
+---
+
+# Identity Service — SQL Changelog
+
+Schema: `identity`. V1–V12 are described in `services/identity-service/docs/implementation-status.md`.
+
+## V13 — Widen Active Code Constraints
+
+**File:** `V13__widen_identity_active_code_constraints.sql`
+- The `active_code` check constraints accept `INACTV` in addition to `ACTV` and `INAC`, matching party-service and workflow-service. Existing rows are unchanged.

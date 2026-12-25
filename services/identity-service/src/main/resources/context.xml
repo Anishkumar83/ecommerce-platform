@@ -9,18 +9,21 @@
     <!-- ======================================================== -->
 
     <bean id="userRepository" class="com.ecommerce.platform.identity.repository.UserRepositoryImpl" depends-on="flyway">
+        <property name="crudExecutor" ref="crudExecutor"/>
         <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
         <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
         <property name="paginationExecutor" ref="paginationExecutor"/>
     </bean>
 
     <bean id="roleRepository" class="com.ecommerce.platform.identity.repository.RoleRepositoryImpl" depends-on="flyway">
+        <property name="crudExecutor" ref="crudExecutor"/>
         <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
         <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
         <property name="paginationExecutor" ref="paginationExecutor"/>
     </bean>
 
     <bean id="permissionRepository" class="com.ecommerce.platform.identity.repository.PermissionRepositoryImpl" depends-on="flyway">
+        <property name="crudExecutor" ref="crudExecutor"/>
         <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
         <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
         <property name="paginationExecutor" ref="paginationExecutor"/>
@@ -37,13 +40,16 @@
 
     <bean id="authAuditRepository" class="com.ecommerce.platform.identity.repository.AuthAuditRepositoryImpl" depends-on="flyway">
         <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="paginationExecutor" ref="paginationExecutor"/>
     </bean>
 
     <bean id="passwordHistoryRepository" class="com.ecommerce.platform.identity.repository.PasswordHistoryRepositoryImpl" depends-on="flyway">
+        <property name="crudExecutor" ref="crudExecutor"/>
         <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
     </bean>
 
     <bean id="passwordResetRepository" class="com.ecommerce.platform.identity.repository.PasswordResetRepositoryImpl" depends-on="flyway">
+        <property name="crudExecutor" ref="crudExecutor"/>
         <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
         <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
     </bean>
@@ -129,6 +135,10 @@
         <property name="jwtTokenProvider" ref="jwtTokenProvider"/>
     </bean>
 
+    <bean id="dashboardService" class="com.ecommerce.platform.identity.service.DashboardServiceImpl">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+    </bean>
+
     <!-- ======================================================== -->
     <!-- CONTROLLER BEANS (NO CONSTRUCTOR INJECTION - SETTERS)     -->
     <!-- ======================================================== -->
@@ -151,6 +161,14 @@
 
     <bean id="sessionController" class="com.ecommerce.platform.identity.controller.SessionController">
         <property name="sessionService" ref="sessionService"/>
+    </bean>
+
+    <bean id="auditController" class="com.ecommerce.platform.identity.controller.AuditController">
+        <property name="auditService" ref="auditService"/>
+    </bean>
+
+    <bean id="dashboardController" class="com.ecommerce.platform.identity.controller.DashboardController">
+        <property name="dashboardService" ref="dashboardService"/>
     </bean>
 
 </beans>

@@ -5,7 +5,7 @@
 The **Identity Service** (`identity-service`) microservice implementation is **100% complete**, fully compliant with all architectural constraints, and backed by a suite of **59 automated unit, slice, and integration tests**.
 
 - **Target Directory**: `D:\ecommerce-platform\services\identity-service`
-- **Language & Runtime**: Java 25 (`JavaLanguageVersion.of(25)`), Gradle 9.7.1, Spring Boot 4.1.1 BOM
+- **Language & Runtime**: Java 25 (`JavaLanguageVersion.of(25)`), Maven 3.x, Spring Boot 4.1.1 BOM
 - **Persistence Foundation**: Spring JDBC via `common:data-access` (PostgreSQL 17, Schema `identity`)
 - **Automated Test Results**: **59 Passed, 0 Failed, 0 Skipped** (Execution time: < 15s)
 
@@ -15,12 +15,12 @@ The **Identity Service** (`identity-service`) microservice implementation is **1
 
 | Requirement / Constraint | Status | Implementation Details |
 | :--- | :---: | :--- |
-| **Integrate with `common:data-access`** | **COMPLIANT** | Linked via Gradle multi-project dependency. Repositories consume `JdbcQueryExecutor`, `JdbcUpdateExecutor`, and `PaginationExecutor`. |
+| **Integrate with `common:data-access`** | **COMPLIANT** | Linked via Maven multi-project dependency. Repositories consume `JdbcQueryExecutor`, `JdbcUpdateExecutor`, and `PaginationExecutor`. |
 | **Strictly NO JPA / Hibernate** | **COMPLIANT** | Zero `@Entity`, zero `@Table`, zero Spring Data JPA dependencies. All SQL queries are explicit and parameterized. |
 | **Strictly NO Constructor Injection** | **COMPLIANT** | All beans implement parameterless default constructors. Dependencies are injected via setter methods wired in `context.xml`. |
 | **Strictly POST-Only REST APIs** | **COMPLIANT** | All 23 endpoints implemented with `@PostMapping`. GET, PUT, and DELETE return `405 Method Not Allowed`. |
 | **Standardized Response Envelope** | **COMPLIANT** | All controller endpoints return `ApiResponse<T>` with `executionId`, `correlationId`, `code`, `message`, and `timestamp`. |
-| **Database Migrations** | **COMPLIANT** | 11 Flyway migrations (`V1` to `V11`) created in `src/main/resources/db/migration` managing schema, tables, indexes, comments, and seed data. |
+| **Database Migrations** | **COMPLIANT** | 12 Flyway migrations (`V1` to `V12`) created in `src/main/resources/db/migration` managing schema, tables, indexes, comments, and seed data. |
 | **Surrogate Keys Obfuscation** | **COMPLIANT** | Internal `BIGSERIAL` primary keys are never exposed. Deterministic public reference IDs (`ReferenceIdGenerator`) used everywhere. |
 | **Token & Credential Cryptography** | **COMPLIANT** | BCrypt (work factor 12) for passwords. SHA-256 hashing for refresh tokens and reset tokens in database. |
 | **Brute-Force & Token Reuse Defense**| **COMPLIANT** | Account locked after 5 failed login attempts for 15 minutes. Stolen refresh token replay revokes all user sessions immediately. |
@@ -64,7 +64,7 @@ The **Identity Service** (`identity-service`) microservice implementation is **1
 
 ---
 
-## 3. Database Migrations Status (`V1` to `V11`)
+## 3. Database Migrations Status (`V1` to `V12`)
 
 | Version | Migration Script Name | Target Entity / Scope | Status |
 | :---: | :--- | :--- | :---: |
@@ -79,6 +79,7 @@ The **Identity Service** (`identity-service`) microservice implementation is **1
 | **V9** | `V9__seed_identity_roles.sql` | Seeds `PLATFORM_ADMIN`, `PLATFORM_OPERATOR`, `SUPPORT` | Verified |
 | **V10** | `V10__seed_identity_permissions.sql` | Seeds `USER_READ`, `USER_CREATE`, `USER_UPDATE`, etc. | Verified |
 | **V11** | `V11__seed_role_permissions.sql` | Role-permission seed mappings | Verified |
+| **V12** | `V12__seed_admin_user.sql` | Seeds default admin user with standard password | Verified |
 
 ---
 
@@ -86,7 +87,7 @@ The **Identity Service** (`identity-service`) microservice implementation is **1
 
 Command executed:
 ```powershell
-.\gradlew.bat test
+.\mvnw.cmd test
 ```
 
 Output:

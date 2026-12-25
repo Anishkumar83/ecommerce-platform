@@ -1,6 +1,9 @@
 package com.ecommerce.platform.identity.repository;
 
+import com.ecommerce.platform.data.jdbc.crud.CrudExecutor;
+import com.ecommerce.platform.data.jdbc.crud.TableMetadata;
 import com.ecommerce.platform.data.jdbc.query.JdbcQueryExecutor;
+import com.ecommerce.platform.data.support.Timestamps;
 import com.ecommerce.platform.identity.constants.ReferenceIdPrefix;
 import com.ecommerce.platform.identity.domain.IamPasswordHistory;
 import com.ecommerce.platform.identity.util.ReferenceIdGenerator;
@@ -10,12 +13,15 @@ import org.springframework.jdbc.core.RowMapper;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Setter
 @NoArgsConstructor
 public class PasswordHistoryRepositoryImpl implements PasswordHistoryRepository {
 
+    private CrudExecutor<IamPasswordHistory, Long> crudExecutor;
     private JdbcQueryExecutor jdbcQueryExecutor;
 
     public static final RowMapper<IamPasswordHistory> ROW_MAPPER = (rs, rowNum) -> {
@@ -29,11 +35,24 @@ public class PasswordHistoryRepositoryImpl implements PasswordHistoryRepository 
         return h;
     };
 
+    private static final TableMetadata<IamPasswordHistory, Long> METADATA = TableMetadata.<IamPasswordHistory, Long>builder()
+            .tableName("identity.iam_password_history")
+            .idExtractor(IamPasswordHistory::getId)
+            .columnExtractor(PasswordHistoryRepositoryImpl::insertColumns)
+            .rowMapper(ROW_MAPPER)
+            .build();
+
+    private static Map<String, Object> insertColumns(IamPasswordHistory history) {
+        Map<String, Object> columns = new HashMap<>();
+        columns.put("reference_id", history.getReferenceId());
+        columns.put("user_id", history.getUserId());
+        columns.put("password_hash", history.getPasswordHash());
+        columns.put("created_at", Timestamps.toTimestamp(history.getCreatedAt()));
+        return columns;
+    }
+
     @Override
     public IamPasswordHistory save(IamPasswordHistory history) {
-        String sql = "INSERT INTO identity.iam_password_history (reference_id, user_id, password_hash, created_at) " +
-                "VALUES (?, ?, ?, ?) RETURNING id";
-
         Instant now = Instant.now();
         if (history.getCreatedAt() == null) {
             history.setCreatedAt(now);
@@ -42,14 +61,7 @@ public class PasswordHistoryRepositoryImpl implements PasswordHistoryRepository 
             history.setReferenceId(ReferenceIdGenerator.generate(ReferenceIdPrefix.PASSWORD_HISTORY));
         }
 
-        Long id = jdbcQueryExecutor.queryForObject(sql, (rs, rowNum) -> rs.getLong(1),
-                history.getReferenceId(),
-                history.getUserId(),
-                history.getPasswordHash(),
-                Timestamp.from(history.getCreatedAt())
-        );
-
-        history.setId(id);
+        history.setId(crudExecutor.create(history, METADATA));
         return history;
     }
 

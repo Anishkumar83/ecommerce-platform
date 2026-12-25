@@ -1,10 +1,19 @@
 package com.ecommerce.platform.identity.repository;
 
+import com.ecommerce.platform.data.exception.DataAccessOptimisticLockException;
+import com.ecommerce.platform.data.filter.FieldWhitelist;
+import com.ecommerce.platform.data.filter.FilterCriteria;
+import com.ecommerce.platform.data.filter.FilterEngine;
+import com.ecommerce.platform.data.filter.FilterGroup;
+import com.ecommerce.platform.data.filter.FilterResult;
+import com.ecommerce.platform.data.jdbc.crud.CrudExecutor;
+import com.ecommerce.platform.data.jdbc.crud.TableMetadata;
 import com.ecommerce.platform.data.jdbc.query.JdbcQueryExecutor;
 import com.ecommerce.platform.data.jdbc.update.JdbcUpdateExecutor;
 import com.ecommerce.platform.data.pagination.PageRequest;
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.data.pagination.PaginationExecutor;
+import com.ecommerce.platform.data.support.Timestamps;
 import com.ecommerce.platform.identity.domain.IamPermission;
 import com.ecommerce.platform.identity.exception.OptimisticLockException;
 import lombok.NoArgsConstructor;
@@ -13,14 +22,20 @@ import org.springframework.jdbc.core.RowMapper;
 
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Setter
 @NoArgsConstructor
 public class PermissionRepositoryImpl implements PermissionRepository {
 
+    private static final FilterEngine FILTER_ENGINE = new FilterEngine();
+    private static final FieldWhitelist SEARCH_FIELDS = FieldWhitelist.of(
+            "active_code", "permission_code", "permission_name", "resource_code");
+
+    private CrudExecutor<IamPermission, Long> crudExecutor;
     private JdbcQueryExecutor jdbcQueryExecutor;
     private JdbcUpdateExecutor jdbcUpdateExecutor;
     private PaginationExecutor paginationExecutor;
@@ -44,12 +59,53 @@ public class PermissionRepositoryImpl implements PermissionRepository {
         return p;
     };
 
+    private static final TableMetadata<IamPermission, Long> INSERT_METADATA = TableMetadata.<IamPermission, Long>builder()
+            .tableName("identity.iam_permission")
+            .idExtractor(IamPermission::getId)
+            .versionColumnName("version")
+            .versionExtractor(IamPermission::getVersion)
+            .columnExtractor(PermissionRepositoryImpl::insertColumns)
+            .rowMapper(ROW_MAPPER)
+            .build();
+
+    // Only caller-editable columns: anything else on a possibly stale entity must not be written back.
+    private static final TableMetadata<IamPermission, Long> UPDATE_METADATA = TableMetadata.<IamPermission, Long>builder()
+            .tableName("identity.iam_permission")
+            .idExtractor(IamPermission::getId)
+            .versionColumnName("version")
+            .versionExtractor(IamPermission::getVersion)
+            .columnExtractor(PermissionRepositoryImpl::updateColumns)
+            .rowMapper(ROW_MAPPER)
+            .build();
+
+    private static Map<String, Object> insertColumns(IamPermission permission) {
+        Map<String, Object> columns = new HashMap<>();
+        columns.put("reference_id", permission.getReferenceId());
+        columns.put("permission_code", permission.getPermissionCode());
+        columns.put("permission_name", permission.getPermissionName());
+        columns.put("description", permission.getDescription());
+        columns.put("resource_code", permission.getResourceCode());
+        columns.put("operation_code", permission.getOperationCode());
+        columns.put("status_code", permission.getStatusCode() != null ? permission.getStatusCode() : "ACTIVE");
+        columns.put("active_code", permission.getActiveCode() != null ? permission.getActiveCode() : "ACTV");
+        columns.put("version", permission.getVersion());
+        columns.put("created_at", Timestamps.toTimestamp(permission.getCreatedAt()));
+        columns.put("updated_at", Timestamps.toTimestamp(permission.getUpdatedAt()));
+        return columns;
+    }
+
+    private static Map<String, Object> updateColumns(IamPermission permission) {
+        Map<String, Object> columns = new HashMap<>();
+        columns.put("permission_name", permission.getPermissionName());
+        columns.put("description", permission.getDescription());
+        columns.put("status_code", permission.getStatusCode() != null ? permission.getStatusCode() : "ACTIVE");
+        columns.put("active_code", permission.getActiveCode() != null ? permission.getActiveCode() : "ACTV");
+        columns.put("updated_at", Timestamps.toTimestamp(permission.getUpdatedAt()));
+        return columns;
+    }
+
     @Override
     public IamPermission save(IamPermission permission) {
-        String sql = "INSERT INTO identity.iam_permission (reference_id, permission_code, permission_name, description, " +
-                "resource_code, operation_code, status_code, active_code, version, created_at, updated_at) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id";
-
         Instant now = Instant.now();
         if (permission.getCreatedAt() == null) {
             permission.setCreatedAt(now);
@@ -64,53 +120,27 @@ public class PermissionRepositoryImpl implements PermissionRepository {
             permission.setStatusCode("ACTIVE");
         }
 
-        Long id = jdbcQueryExecutor.queryForObject(sql, (rs, rowNum) -> rs.getLong(1),
-                permission.getReferenceId(),
-                permission.getPermissionCode(),
-                permission.getPermissionName(),
-                permission.getDescription(),
-                permission.getResourceCode(),
-                permission.getOperationCode(),
-                permission.getStatusCode(),
-                permission.getActiveCode() != null ? permission.getActiveCode() : "ACTV",
-                permission.getVersion(),
-                Timestamp.from(permission.getCreatedAt()),
-                Timestamp.from(permission.getUpdatedAt())
-        );
-
-        permission.setId(id);
+        permission.setId(crudExecutor.create(permission, INSERT_METADATA));
         return permission;
     }
 
     @Override
     public int update(IamPermission permission) {
-        String sql = "UPDATE identity.iam_permission SET permission_name = ?, description = ?, status_code = ?, active_code = ?, " +
-                "version = version + 1, updated_at = ? WHERE id = ? AND version = ?";
-
         Instant now = Instant.now();
-        int updated = jdbcUpdateExecutor.update(sql,
-                permission.getPermissionName(),
-                permission.getDescription(),
-                permission.getStatusCode() != null ? permission.getStatusCode() : "ACTIVE",
-                permission.getActiveCode(),
-                Timestamp.from(now),
-                permission.getId(),
-                permission.getVersion()
-        );
-
-        if (updated == 0) {
+        permission.setUpdatedAt(now);
+        int updated;
+        try {
+            updated = crudExecutor.update(permission, UPDATE_METADATA, true);
+        } catch (DataAccessOptimisticLockException ex) {
             throw new OptimisticLockException("Concurrent modification detected for permission ID: " + permission.getId());
         }
-
         permission.setVersion(permission.getVersion() + 1);
-        permission.setUpdatedAt(now);
         return updated;
     }
 
     @Override
     public Optional<IamPermission> findById(Long id) {
-        String sql = "SELECT * FROM identity.iam_permission WHERE id = ?";
-        return jdbcQueryExecutor.queryForOptional(sql, ROW_MAPPER, id);
+        return crudExecutor.findById(id, INSERT_METADATA);
     }
 
     @Override
@@ -134,24 +164,21 @@ public class PermissionRepositoryImpl implements PermissionRepository {
 
     @Override
     public PageResult<IamPermission> findAll(PageRequest pageRequest, String search, String active) {
-        StringBuilder sql = new StringBuilder("SELECT id, reference_id, permission_code, permission_name, description, " +
-                "resource_code, operation_code, status_code, active_code, version, created_at, updated_at " +
-                "FROM identity.iam_permission WHERE 1=1");
-        List<Object> params = new ArrayList<>();
-
+        FilterGroup.Builder filters = FilterGroup.all();
         if (search != null && !search.isBlank()) {
-            sql.append(" AND (LOWER(permission_code) LIKE ? OR LOWER(permission_name) LIKE ? OR LOWER(resource_code) LIKE ?)");
-            String pattern = "%" + search.toLowerCase().trim() + "%";
-            params.add(pattern);
-            params.add(pattern);
-            params.add(pattern);
+            String pattern = "%" + search.trim() + "%";
+            filters.addGroup(FilterGroup.any(
+                    FilterCriteria.likeIgnoreCase("permission_code", pattern),
+                    FilterCriteria.likeIgnoreCase("permission_name", pattern),
+                    FilterCriteria.likeIgnoreCase("resource_code", pattern)));
         }
         if (active != null && !active.isBlank()) {
-            sql.append(" AND active_code = ?");
-            params.add(active.trim());
+            filters.add(FilterCriteria.eq("active_code", active.trim()));
         }
+        FilterResult filter = FILTER_ENGINE.build(filters.build(), SEARCH_FIELDS);
 
-        return paginationExecutor.paginate(sql.toString(), pageRequest, ROW_MAPPER, params.toArray());
+        String sql = "SELECT * FROM identity.iam_permission " + filter.whereClause();
+        return paginationExecutor.paginate(sql, pageRequest, filter.parameters(), ROW_MAPPER);
     }
 
     @Override

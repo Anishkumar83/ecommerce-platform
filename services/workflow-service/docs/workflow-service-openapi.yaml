@@ -133,6 +133,150 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiResponseMap'
 
+  /api/v1/workflow/definitions/save:
+    post:
+      summary: Save workflow definition (create or update draft)
+      description: Upserts a workflow definition draft in a single call, creating a new definition or updating an existing DRAFT depending on whether referenceId is supplied.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveWorkflowDefinitionRequest'
+      responses:
+        '200':
+          description: Workflow definition saved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowDefinitionDetailResponse'
+
+  /api/v1/workflow/definitions/retire:
+    post:
+      summary: Retire a published workflow definition version
+      description: Transitions a PUBLISHED/ACTIVE definition version to RETIRED and INACTV, preventing new instances from starting against it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetireWorkflowDefinitionRequest'
+      responses:
+        '200':
+          description: Definition retired successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowDefinitionDetailResponse'
+
+  /api/v1/workflow/definitions/delete:
+    post:
+      summary: Delete a workflow definition draft
+      description: Permanently removes a definition that has not yet been published (DRAFT status only).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteWorkflowDefinitionRequest'
+      responses:
+        '200':
+          description: Definition deleted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowDefinitionDetailResponse'
+
+  /api/v1/workflow/definitions/inactivate:
+    post:
+      summary: Inactivate a workflow definition
+      description: Sets active_code to INACTV on a definition version without changing its governance status_code, temporarily halting new instance starts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InactivateWorkflowDefinitionRequest'
+      responses:
+        '200':
+          description: Definition inactivated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowDefinitionDetailResponse'
+
+  /api/v1/workflow/definitions/create-version:
+    post:
+      summary: Create a new version of an existing workflow definition
+      description: Clones the latest version of a workflow_code into a new DRAFT version with an incremented version sequence, preserving prior published versions.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWorkflowVersionRequest'
+      responses:
+        '200':
+          description: New definition version created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowDefinitionDetailResponse'
+
+  /api/v1/workflow/definitions/versions:
+    post:
+      summary: List all versions of a workflow definition
+      description: Retrieves every version (DRAFT, PUBLISHED, ACTIVE, RETIRED, etc.) recorded for a given workflowCode, ordered by version sequence.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowDefinitionVersionsRequest'
+      responses:
+        '200':
+          description: Definition version history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowDefinitionDetailResponse'
+
+  /api/v1/workflow/instances/resume:
+    post:
+      summary: Resume a paused workflow instance
+      description: Reactivates a PAUSED instance, restoring its persisted state data and allowing further actions to be executed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResumeWorkflowInstanceRequest'
+      responses:
+        '200':
+          description: Instance resumed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowInstanceDetailResponse'
+
+  /api/v1/workflow/instances/find-active:
+    post:
+      summary: Find the active instance for a business entity
+      description: Looks up the single active (non-terminal) workflow instance for a given workflowCode and businessReferenceId combination, supporting idempotent start checks.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FindActiveWorkflowInstanceRequest'
+      responses:
+        '200':
+          description: Active instance found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowInstanceDetailResponse'
+
   /api/v1/workflow/instances/start:
     post:
       summary: Start a new workflow instance execution

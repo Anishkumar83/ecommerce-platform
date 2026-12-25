@@ -2,8 +2,8 @@ package com.ecommerce.platform.party.controller;
 
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.party.dto.request.PartyAuditSearchRequest;
-import com.ecommerce.platform.party.dto.response.ApiResponse;
-import com.ecommerce.platform.party.dto.response.PageDto;
+import com.ecommerce.platform.web.dto.response.ApiResponse;
+import com.ecommerce.platform.web.dto.response.PageDto;
 import com.ecommerce.platform.party.dto.response.PartyAuditResponse;
 import com.ecommerce.platform.party.service.PartyAuditService;
 import lombok.NoArgsConstructor;

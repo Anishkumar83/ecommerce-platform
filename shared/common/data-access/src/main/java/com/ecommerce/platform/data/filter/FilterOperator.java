@@ -11,6 +11,8 @@ public enum FilterOperator {
     LT("<"),
     LTE("<="),
     LIKE("LIKE"),
+    /** Case-insensitive LIKE, compiled portably as LOWER(column) LIKE LOWER(:param). */
+    LIKE_IGNORE_CASE("LIKE"),
     IN("IN"),
     NOT_IN("NOT IN"),
     IS_NULL("IS NULL"),

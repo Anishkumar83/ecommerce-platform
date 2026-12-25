@@ -49,6 +49,10 @@ public record FilterCriteria(
         return new FilterCriteria(field, FilterOperator.LIKE, pattern, null);
     }
 
+    public static FilterCriteria likeIgnoreCase(String field, String pattern) {
+        return new FilterCriteria(field, FilterOperator.LIKE_IGNORE_CASE, pattern, null);
+    }
+
     public static FilterCriteria in(String field, Collection<?> values) {
         return new FilterCriteria(field, FilterOperator.IN, values, null);
     }

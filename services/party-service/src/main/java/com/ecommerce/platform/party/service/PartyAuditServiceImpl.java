@@ -6,11 +6,13 @@ import com.ecommerce.platform.party.domain.Party;
 import com.ecommerce.platform.party.domain.PartyAudit;
 import com.ecommerce.platform.party.dto.request.PartyAuditSearchRequest;
 import com.ecommerce.platform.party.dto.response.PartyAuditResponse;
-import com.ecommerce.platform.party.filter.CorrelationIdFilter;
+import com.ecommerce.platform.web.filter.CorrelationIdFilter;
 import com.ecommerce.platform.party.repository.PartyAuditRepository;
 import com.ecommerce.platform.party.repository.PartyRepository;
 import com.ecommerce.platform.party.util.ReferenceIdGenerator;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -26,7 +28,9 @@ public class PartyAuditServiceImpl implements PartyAuditService {
 
     private PartyAuditRepository partyAuditRepository;
     private PartyRepository partyRepository;
-    private ObjectMapper objectMapper = new ObjectMapper();
+    private ObjectMapper objectMapper = new ObjectMapper()
+            .registerModule(new JavaTimeModule())
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
     @Override
     public void logEvent(Long partyId, String eventType, String eventName, String entityType,

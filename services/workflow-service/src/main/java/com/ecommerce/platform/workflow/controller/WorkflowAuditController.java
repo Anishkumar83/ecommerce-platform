@@ -2,8 +2,8 @@ package com.ecommerce.platform.workflow.controller;
 
 import com.ecommerce.platform.workflow.dto.request.WorkflowAuditDetailRequest;
 import com.ecommerce.platform.workflow.dto.request.WorkflowAuditSearchRequest;
-import com.ecommerce.platform.workflow.dto.response.ApiResponse;
-import com.ecommerce.platform.workflow.dto.response.PageDto;
+import com.ecommerce.platform.web.dto.response.ApiResponse;
+import com.ecommerce.platform.web.dto.response.PageDto;
 import com.ecommerce.platform.workflow.dto.response.WorkflowInstanceAuditResponse;
 import com.ecommerce.platform.workflow.service.WorkflowAuditService;
 import lombok.NoArgsConstructor;

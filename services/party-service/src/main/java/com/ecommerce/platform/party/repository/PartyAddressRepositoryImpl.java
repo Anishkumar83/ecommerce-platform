@@ -1,12 +1,17 @@
 package com.ecommerce.platform.party.repository;
 
+import com.ecommerce.platform.data.exception.DataAccessOptimisticLockException;
+import com.ecommerce.platform.data.jdbc.crud.CrudExecutor;
+import com.ecommerce.platform.data.jdbc.crud.TableMetadata;
 import com.ecommerce.platform.data.jdbc.query.JdbcQueryExecutor;
 import com.ecommerce.platform.data.jdbc.update.JdbcUpdateExecutor;
 import com.ecommerce.platform.data.pagination.PageRequest;
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.data.pagination.PaginationExecutor;
+import com.ecommerce.platform.data.support.Timestamps;
 import com.ecommerce.platform.party.domain.PartyAddress;
 import com.ecommerce.platform.party.dto.request.PartyAddressSearchRequest;
+import com.ecommerce.platform.party.exception.OptimisticLockException;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.springframework.jdbc.core.RowMapper;
@@ -14,13 +19,16 @@ import org.springframework.jdbc.core.RowMapper;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Setter
 @NoArgsConstructor
 public class PartyAddressRepositoryImpl implements PartyAddressRepository {
 
+    private CrudExecutor<PartyAddress, Long> crudExecutor;
     private JdbcQueryExecutor jdbcQueryExecutor;
     private JdbcUpdateExecutor jdbcUpdateExecutor;
     private PaginationExecutor paginationExecutor;
@@ -50,13 +58,64 @@ public class PartyAddressRepositoryImpl implements PartyAddressRepository {
         return a;
     };
 
+    private static final TableMetadata<PartyAddress, Long> INSERT_METADATA = TableMetadata.<PartyAddress, Long>builder()
+            .tableName("party_mgmt.party_address")
+            .idExtractor(PartyAddress::getId)
+            .versionColumnName("version")
+            .versionExtractor(PartyAddress::getVersion)
+            .columnExtractor(PartyAddressRepositoryImpl::insertColumns)
+            .rowMapper(ROW_MAPPER)
+            .build();
+
+    // Only caller-editable columns: anything else on a possibly stale entity must not be written back.
+    private static final TableMetadata<PartyAddress, Long> UPDATE_METADATA = TableMetadata.<PartyAddress, Long>builder()
+            .tableName("party_mgmt.party_address")
+            .idExtractor(PartyAddress::getId)
+            .versionColumnName("version")
+            .versionExtractor(PartyAddress::getVersion)
+            .columnExtractor(PartyAddressRepositoryImpl::updateColumns)
+            .rowMapper(ROW_MAPPER)
+            .build();
+
+    private static Map<String, Object> insertColumns(PartyAddress address) {
+        Map<String, Object> columns = new HashMap<>();
+        columns.put("reference_id", address.getReferenceId());
+        columns.put("party_id", address.getPartyId());
+        columns.put("address_type", address.getAddressType());
+        columns.put("address_line1", address.getAddressLine1());
+        columns.put("address_line2", address.getAddressLine2());
+        columns.put("city", address.getCity());
+        columns.put("state", address.getState());
+        columns.put("postal_code", address.getPostalCode());
+        columns.put("country_code", address.getCountryCode());
+        columns.put("is_primary", address.getIsPrimary());
+        columns.put("status_code", address.getStatusCode());
+        columns.put("active_code", address.getActiveCode());
+        columns.put("version", address.getVersion());
+        columns.put("created_at", Timestamps.toTimestamp(address.getCreatedAt()));
+        columns.put("updated_at", Timestamps.toTimestamp(address.getUpdatedAt()));
+        columns.put("created_by", address.getCreatedBy());
+        columns.put("updated_by", address.getUpdatedBy());
+        return columns;
+    }
+
+    private static Map<String, Object> updateColumns(PartyAddress address) {
+        Map<String, Object> columns = new HashMap<>();
+        columns.put("address_type", address.getAddressType());
+        columns.put("address_line1", address.getAddressLine1());
+        columns.put("address_line2", address.getAddressLine2());
+        columns.put("city", address.getCity());
+        columns.put("state", address.getState());
+        columns.put("postal_code", address.getPostalCode());
+        columns.put("country_code", address.getCountryCode());
+        columns.put("is_primary", address.getIsPrimary());
+        columns.put("updated_at", Timestamps.toTimestamp(address.getUpdatedAt()));
+        columns.put("updated_by", address.getUpdatedBy());
+        return columns;
+    }
+
     @Override
     public PartyAddress save(PartyAddress address) {
-        String sql = "INSERT INTO party_mgmt.party_address (reference_id, party_id, address_type, " +
-                "address_line1, address_line2, city, state, postal_code, country_code, is_primary, " +
-                "status_code, active_code, version, created_at, updated_at, created_by, updated_by) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id";
-
         Instant now = Instant.now();
         if (address.getCreatedAt() == null) address.setCreatedAt(now);
         if (address.getUpdatedAt() == null) address.setUpdatedAt(now);
@@ -67,52 +126,22 @@ public class PartyAddressRepositoryImpl implements PartyAddressRepository {
         if (address.getCreatedBy() == null) address.setCreatedBy("SYSTEM");
         if (address.getUpdatedBy() == null) address.setUpdatedBy("SYSTEM");
 
-        Long id = jdbcQueryExecutor.queryForObject(
-                sql,
-                (rs, rowNum) -> rs.getLong(1),
-                address.getReferenceId(),
-                address.getPartyId(),
-                address.getAddressType(),
-                address.getAddressLine1(),
-                address.getAddressLine2(),
-                address.getCity(),
-                address.getState(),
-                address.getPostalCode(),
-                address.getCountryCode(),
-                address.getIsPrimary(),
-                address.getStatusCode(),
-                address.getActiveCode(),
-                address.getVersion(),
-                Timestamp.from(address.getCreatedAt()),
-                Timestamp.from(address.getUpdatedAt()),
-                address.getCreatedBy(),
-                address.getUpdatedBy()
-        );
-        address.setId(id);
+        address.setId(crudExecutor.create(address, INSERT_METADATA));
         return address;
     }
 
     @Override
     public int update(PartyAddress address) {
-        String sql = "UPDATE party_mgmt.party_address SET address_type = ?, address_line1 = ?, address_line2 = ?, " +
-                "city = ?, state = ?, postal_code = ?, country_code = ?, is_primary = ?, version = version + 1, " +
-                "updated_at = ?, updated_by = ? WHERE id = ? AND version = ?";
         Instant now = Instant.now();
         address.setUpdatedAt(now);
-        return jdbcUpdateExecutor.update(sql,
-                address.getAddressType(),
-                address.getAddressLine1(),
-                address.getAddressLine2(),
-                address.getCity(),
-                address.getState(),
-                address.getPostalCode(),
-                address.getCountryCode(),
-                address.getIsPrimary(),
-                Timestamp.from(now),
-                address.getUpdatedBy(),
-                address.getId(),
-                address.getVersion()
-        );
+        int updated;
+        try {
+            updated = crudExecutor.update(address, UPDATE_METADATA, true);
+        } catch (DataAccessOptimisticLockException ex) {
+            throw new OptimisticLockException("Concurrent modification detected for address ID: " + address.getId());
+        }
+        address.setVersion(address.getVersion() + 1);
+        return updated;
     }
 
     @Override
@@ -125,13 +154,12 @@ public class PartyAddressRepositoryImpl implements PartyAddressRepository {
     public int delete(Long id, Long expectedVersion) {
         String sql = "UPDATE party_mgmt.party_address SET status_code = 'INACTIVE', active_code = 'INACTV', " +
                 "version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND version = ?";
-        return jdbcUpdateExecutor.update(sql, id, expectedVersion);
+        return OptimisticLockException.requireUpdated(jdbcUpdateExecutor.update(sql, id, expectedVersion), "address", id);
     }
 
     @Override
     public Optional<PartyAddress> findById(Long id) {
-        String sql = "SELECT * FROM party_mgmt.party_address WHERE id = ?";
-        return jdbcQueryExecutor.queryForOptional(sql, ROW_MAPPER, id);
+        return crudExecutor.findById(id, INSERT_METADATA);
     }
 
     @Override

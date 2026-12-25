@@ -141,8 +141,8 @@ public class PartyDemoSeeder implements CommandLineRunner {
 
         for (PartyUserSeedDef link : userLinks) {
             partyRepository.findByReferenceId(link.partyRef).ifPresent(party -> {
-                Optional<PartyUser> existing = partyUserRepository.findByPartyIdAndUserIdAndRelationCode(
-                        party.getId(), link.userId, link.relationCode);
+                Optional<PartyUser> existing = partyUserRepository.findByPartyIdAndUserReferenceIdAndRelationCode(
+                        party.getId(), link.userRef, link.relationCode);
                 if (existing.isEmpty()) {
                     PartyUser pu = PartyUser.builder()
                             .referenceId(ReferenceIdGenerator.generate(ReferenceIdPrefix.PARTY_USER))

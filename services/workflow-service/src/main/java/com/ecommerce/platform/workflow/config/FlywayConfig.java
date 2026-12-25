@@ -38,6 +38,9 @@ public class FlywayConfig {
                 .locations(locations.split(","))
                 .baselineOnMigrate(baselineOnMigrate)
                 .validateOnMigrate(validateOnMigrate)
+                // Workflow definitions seeded by migrations contain runtime ${...} expressions
+                // (e.g. ${businessReferenceId}) that must be stored verbatim.
+                .placeholderReplacement(false)
                 .load();
 
         MigrateResult result = flyway.migrate();

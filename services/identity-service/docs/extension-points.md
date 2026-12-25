@@ -27,7 +27,7 @@ A critical architectural rule of the platform is the **strict separation between
 ```
 
 ### Invariants:
-1. `identity-service` does NOT contain tables or logic for `CUSTOMER`, `SELLER`, `CREATOR`, or `PARTNER`.
+1. `identity-service` does NOT contain tables for `CUSTOMER`, `SELLER`, `CREATOR`, or `PARTNER` parties themselves, but seeds RBAC permission codes including `PARTY_*`, `PRODUCT_*`, `ORDER_*`, and `CAMPAIGN_*` for use by other services. The service's business role definitions (e.g., `SELLER_ADMIN`, `CREATOR_ADMIN`) include permissions tied to these domain concepts.
 2. Downstream services reference users exclusively via the immutable, public `userReferenceId` (e.g. `USR20260926101500AB12CD34`).
 3. If an account is suspended or locked in `identity-service`, token generation fails, immediately locking out the user across all downstream business domains.
 

@@ -2,7 +2,7 @@ package com.ecommerce.platform.workflow.controller;
 
 import com.ecommerce.platform.workflow.dto.request.SimulateWorkflowRequest;
 import com.ecommerce.platform.workflow.dto.request.ValidateWorkflowDefinitionRequest;
-import com.ecommerce.platform.workflow.dto.response.ApiResponse;
+import com.ecommerce.platform.web.dto.response.ApiResponse;
 import com.ecommerce.platform.workflow.dto.response.WorkflowSimulationResponse;
 import com.ecommerce.platform.workflow.dto.response.WorkflowValidationResponse;
 import com.ecommerce.platform.workflow.service.WorkflowDefinitionService;

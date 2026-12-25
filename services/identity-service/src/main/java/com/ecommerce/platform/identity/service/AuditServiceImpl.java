@@ -1,8 +1,12 @@
 package com.ecommerce.platform.identity.service;
 
+import com.ecommerce.platform.data.pagination.PageRequest;
+import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.identity.constants.ReferenceIdPrefix;
 import com.ecommerce.platform.identity.domain.IamAuthAudit;
 import com.ecommerce.platform.identity.domain.IamLoginAttempt;
+import com.ecommerce.platform.identity.dto.request.AuditSearchRequest;
+import com.ecommerce.platform.identity.dto.response.AuditLogResponse;
 import com.ecommerce.platform.identity.repository.AuthAuditRepository;
 import com.ecommerce.platform.identity.repository.LoginAttemptRepository;
 import com.ecommerce.platform.identity.util.DataSanitizer;
@@ -75,5 +79,25 @@ public class AuditServiceImpl implements AuditService {
     @Transactional(readOnly = true)
     public List<IamAuthAudit> getUserAuditTrail(String userReferenceId, int limit) {
         return authAuditRepository.findByUserReferenceId(userReferenceId, limit);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResult<AuditLogResponse> searchAudit(AuditSearchRequest request) {
+        PageRequest pageRequest = PageRequest.of(request.getPage(), request.getSize());
+        PageResult<IamAuthAudit> result = authAuditRepository.search(
+                request.getUserReferenceId(), request.getEventCode(), pageRequest);
+
+        return result.map(audit -> AuditLogResponse.builder()
+                .referenceId(audit.getReferenceId())
+                .userReferenceId(audit.getUserReferenceId())
+                .eventCode(audit.getEventCode())
+                .resultCode(audit.getResultCode())
+                .ipAddress(audit.getIpAddress())
+                .userAgent(audit.getUserAgent())
+                .correlationId(audit.getCorrelationId())
+                .metadataJson(audit.getMetadataJson())
+                .createdAt(audit.getCreatedAt())
+                .build());
     }
 }

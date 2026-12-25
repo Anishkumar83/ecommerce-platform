@@ -22,7 +22,7 @@ One PostgreSQL database (`ecommerce`), three schemas, one per service, zero cros
 | `iam_password_reset` | Password-reset tokens | `id` | `user_id→iam_user`(CASCADE) | No |
 | `iam_user_session` | Active session tracking per device | `id` | `user_id→iam_user`(CASCADE) | Yes |
 
-`active_code` check constraint here is **`('ACTV','INAC')`** — note the shorter inactive code, different from party/workflow (see §4). `created_by` on `iam_user` etc. is **`BIGINT`**, not `VARCHAR`, unlike party/workflow. `V12__seed_admin_user.sql` (seeds the bootstrap `admin` account) exists but is not mentioned in identity-service's own `docs/implementation-status.md`, which still says "11 migrations, V1–V11."
+`active_code` check constraint here is **`('ACTV','INAC','INACTV')`** since `V13`; party/workflow accept only `('ACTV','INACTV')` (see §4). `created_by` on `iam_user` etc. is **`BIGINT`**, not `VARCHAR`, unlike party/workflow. `V12__seed_admin_user.sql` (seeds the bootstrap `admin` account) exists but is not mentioned in identity-service's own `docs/implementation-status.md`, which still says "11 migrations, V1–V11."
 
 ## 2. Schema: `party_mgmt` (7 tables, V1–V13)
 
@@ -55,7 +55,7 @@ Full dictionary: [`workflow-schema.md`](workflow-schema.md). **Gap**: that doc a
 
 | Convention | identity | party_mgmt | workflow | Risk |
 |---|---|---|---|---|
-| Inactive status code | `'INAC'` | `'INACTV'` | `'INACTV'` | Low (each service checks its own constraint), but a shared library/report that assumes one value across services will silently misclassify identity records |
+| Inactive status code | `'INAC'` or `'INACTV'` | `'INACTV'` | `'INACTV'` | Low (each service checks its own constraint), but a shared library/report that assumes one value across services will silently misclassify identity records |
 | `created_by` column type | `BIGINT` | `VARCHAR(100) DEFAULT 'SYSTEM'` | `VARCHAR(100) DEFAULT 'SYSTEM'` | Medium — blocks a future unified audit/reporting view across schemas without a cast/lookup |
 | PK strategy | `BIGSERIAL` + `reference_id` | `BIGSERIAL` + `reference_id` | `BIGSERIAL` + `reference_id` | None — consistent |
 | Soft delete | Status-code transition only (`DELETED`/`DISABLED` style), no `deleted_at`/`is_deleted` column anywhere | same | same | None — consistent, just worth stating explicitly since it's easy to assume a soft-delete column exists |

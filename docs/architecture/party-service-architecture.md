@@ -247,8 +247,10 @@ To guarantee idempotency enforcement, secure non-caching in browser proxies, aud
 | `/api/v1/party/relation/detail` | `{ referenceId }` | `ApiResponse<PartyRelation>` | Fetches relationship details |
 | `/api/v1/party/relation/search` | `PartyRelationSearchRequest` | `ApiResponse<PageDto<PartyRelation>>` | Searches relations |
 | `/api/v1/party/relation/validate` | `CreatePartyRelationRequest` | `ApiResponse<{ valid, issues }>` | Pre-flight dry run validation |
-| `/api/v1/party/workflow/action` | `PartyWorkflowActionRequest` | `ApiResponse<PartyWorkflow>` | Triggers KYC/FSM state action |
-| `/api/v1/party/workflow/status` | `{ referenceId }` | `ApiResponse<PartyWorkflow>` | Inspects current workflow actions |
+| `/api/v1/party/network/search` | `PartyNetworkSearchRequest` | `ApiResponse<PartyNetworkSearchResponse>` | Retrieve network topology for a pivot party and its depth-N relationships |
+| `/api/v1/party/network/detail` | `PartyNetworkDetailRequest` | `ApiResponse<PartyNetworkDetailResponse>` | Fetch detailed network graph nodes and edges |
+| `/api/v1/party/network/validate` | `ValidateNetworkRelationRequest` | `ApiResponse<ValidateNetworkRelationResponse>` | Pre-flight dry-run validation of proposed relationship |
+| `/api/v1/party/onboard` | `OnboardPartyRequest` | `ApiResponse<PartyResponse>` | Simplified onboarding entry point creating party with initial roles |
 | `/api/v1/party/audit/search` | `{ partyReferenceId, ... }` | `ApiResponse<PageDto<PartyAudit>>` | Searches immutable audit trail |
 
 ---

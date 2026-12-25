@@ -1,19 +1,27 @@
 package com.ecommerce.platform.workflow.repository;
 
+import com.ecommerce.platform.data.exception.DataAccessOptimisticLockException;
+import com.ecommerce.platform.data.filter.FieldWhitelist;
+import com.ecommerce.platform.data.filter.FilterCriteria;
+import com.ecommerce.platform.data.filter.FilterEngine;
+import com.ecommerce.platform.data.filter.FilterGroup;
+import com.ecommerce.platform.data.filter.FilterResult;
+import com.ecommerce.platform.data.jdbc.crud.CrudExecutor;
+import com.ecommerce.platform.data.jdbc.crud.TableMetadata;
 import com.ecommerce.platform.data.jdbc.query.JdbcQueryExecutor;
-import com.ecommerce.platform.data.jdbc.update.JdbcUpdateExecutor;
 import com.ecommerce.platform.data.pagination.PageRequest;
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.data.pagination.PaginationExecutor;
+import com.ecommerce.platform.data.support.Timestamps;
 import com.ecommerce.platform.workflow.domain.WorkflowInstance;
 import com.ecommerce.platform.workflow.dto.request.WorkflowInstanceSearchRequest;
+import com.ecommerce.platform.workflow.exception.WorkflowConcurrencyException;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.springframework.jdbc.core.RowMapper;
 
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,8 +31,12 @@ import java.util.Optional;
 @NoArgsConstructor
 public class WorkflowInstanceRepositoryImpl implements WorkflowInstanceRepository {
 
+    private static final FilterEngine FILTER_ENGINE = new FilterEngine();
+    private static final FieldWhitelist SEARCH_FIELDS = FieldWhitelist.of(
+            "active_code", "business_reference_id", "business_type", "correlation_id", "current_state", "status_code", "workflow_code");
+
+    private CrudExecutor<WorkflowInstance, Long> crudExecutor;
     private JdbcQueryExecutor jdbcQueryExecutor;
-    private JdbcUpdateExecutor jdbcUpdateExecutor;
     private PaginationExecutor paginationExecutor;
 
     public static final RowMapper<WorkflowInstance> ROW_MAPPER = (rs, rowNum) -> {
@@ -57,13 +69,64 @@ public class WorkflowInstanceRepositoryImpl implements WorkflowInstanceRepositor
         return i;
     };
 
+    private static final TableMetadata<WorkflowInstance, Long> INSERT_METADATA = TableMetadata.<WorkflowInstance, Long>builder()
+            .tableName("workflow.workflow_instance")
+            .idExtractor(WorkflowInstance::getId)
+            .versionColumnName("version")
+            .versionExtractor(WorkflowInstance::getVersion)
+            .columnExtractor(WorkflowInstanceRepositoryImpl::insertColumns)
+            .rowMapper(ROW_MAPPER)
+            .build();
+
+    // Only caller-editable columns: anything else on a possibly stale entity must not be written back.
+    private static final TableMetadata<WorkflowInstance, Long> UPDATE_METADATA = TableMetadata.<WorkflowInstance, Long>builder()
+            .tableName("workflow.workflow_instance")
+            .idExtractor(WorkflowInstance::getId)
+            .versionColumnName("version")
+            .versionExtractor(WorkflowInstance::getVersion)
+            .columnExtractor(WorkflowInstanceRepositoryImpl::updateColumns)
+            .rowMapper(ROW_MAPPER)
+            .build();
+
+    private static Map<String, Object> insertColumns(WorkflowInstance instance) {
+        Map<String, Object> columns = new HashMap<>();
+        columns.put("reference_id", instance.getReferenceId());
+        columns.put("workflow_definition_id", instance.getWorkflowDefinitionId());
+        columns.put("workflow_code", instance.getWorkflowCode());
+        columns.put("workflow_version", instance.getWorkflowVersion());
+        columns.put("business_reference_id", instance.getBusinessReferenceId());
+        columns.put("business_type", instance.getBusinessType());
+        columns.put("current_state", instance.getCurrentState());
+        columns.put("status_code", instance.getStatusCode());
+        columns.put("active_code", instance.getActiveCode());
+        columns.put("started_by", instance.getStartedBy());
+        columns.put("started_at", Timestamps.toTimestamp(instance.getStartedAt()));
+        columns.put("last_activity_at", Timestamps.toTimestamp(instance.getLastActivityAt()));
+        columns.put("completed_at", Timestamps.toTimestamp(instance.getCompletedAt()));
+        columns.put("correlation_id", instance.getCorrelationId());
+        columns.put("version", instance.getVersion());
+        columns.put("created_at", Timestamps.toTimestamp(instance.getCreatedAt()));
+        columns.put("updated_at", Timestamps.toTimestamp(instance.getUpdatedAt()));
+        columns.put("created_by", instance.getCreatedBy());
+        columns.put("updated_by", instance.getUpdatedBy());
+        return columns;
+    }
+
+    private static Map<String, Object> updateColumns(WorkflowInstance instance) {
+        Map<String, Object> columns = new HashMap<>();
+        columns.put("current_state", instance.getCurrentState());
+        columns.put("status_code", instance.getStatusCode());
+        columns.put("active_code", instance.getActiveCode());
+        columns.put("last_activity_at", Timestamps.toTimestamp(instance.getLastActivityAt()));
+        columns.put("completed_at", Timestamps.toTimestamp(instance.getCompletedAt()));
+        columns.put("correlation_id", instance.getCorrelationId());
+        columns.put("updated_by", instance.getUpdatedBy());
+        columns.put("updated_at", Timestamps.toTimestamp(instance.getUpdatedAt()));
+        return columns;
+    }
+
     @Override
     public WorkflowInstance save(WorkflowInstance instance) {
-        String sql = "INSERT INTO workflow.workflow_instance (reference_id, workflow_definition_id, workflow_code, " +
-                "workflow_version, business_reference_id, business_type, current_state, status_code, active_code, " +
-                "started_by, started_at, last_activity_at, completed_at, correlation_id, version, created_by, created_at, updated_by, updated_at) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id";
-
         Instant now = Instant.now();
         if (instance.getCreatedAt() == null) instance.setCreatedAt(now);
         if (instance.getUpdatedAt() == null) instance.setUpdatedAt(now);
@@ -71,66 +134,28 @@ public class WorkflowInstanceRepositoryImpl implements WorkflowInstanceRepositor
         if (instance.getLastActivityAt() == null) instance.setLastActivityAt(now);
         if (instance.getVersion() == null) instance.setVersion(0L);
 
-        Long id = jdbcQueryExecutor.queryForObject(
-                sql,
-                (rs, rowNum) -> rs.getLong(1),
-                instance.getReferenceId(),
-                instance.getWorkflowDefinitionId(),
-                instance.getWorkflowCode(),
-                instance.getWorkflowVersion(),
-                instance.getBusinessReferenceId(),
-                instance.getBusinessType(),
-                instance.getCurrentState(),
-                instance.getStatusCode(),
-                instance.getActiveCode(),
-                instance.getStartedBy(),
-                Timestamp.from(instance.getStartedAt()),
-                Timestamp.from(instance.getLastActivityAt()),
-                instance.getCompletedAt() != null ? Timestamp.from(instance.getCompletedAt()) : null,
-                instance.getCorrelationId(),
-                instance.getVersion(),
-                instance.getCreatedBy(),
-                Timestamp.from(instance.getCreatedAt()),
-                instance.getUpdatedBy(),
-                Timestamp.from(instance.getUpdatedAt())
-        );
-        instance.setId(id);
+        instance.setId(crudExecutor.create(instance, INSERT_METADATA));
         return instance;
     }
 
     @Override
     public int update(WorkflowInstance instance) {
-        String sql = "UPDATE workflow.workflow_instance SET current_state = ?, status_code = ?, active_code = ?, " +
-                "last_activity_at = ?, completed_at = ?, correlation_id = ?, version = version + 1, updated_by = ?, updated_at = ? " +
-                "WHERE id = ? AND version = ?";
-
         Instant now = Instant.now();
         instance.setUpdatedAt(now);
         instance.setLastActivityAt(now);
-
-        int updated = jdbcUpdateExecutor.update(
-                sql,
-                instance.getCurrentState(),
-                instance.getStatusCode(),
-                instance.getActiveCode(),
-                Timestamp.from(instance.getLastActivityAt()),
-                instance.getCompletedAt() != null ? Timestamp.from(instance.getCompletedAt()) : null,
-                instance.getCorrelationId(),
-                instance.getUpdatedBy(),
-                Timestamp.from(instance.getUpdatedAt()),
-                instance.getId(),
-                instance.getVersion()
-        );
-        if (updated > 0) {
-            instance.setVersion(instance.getVersion() + 1);
+        int updated;
+        try {
+            updated = crudExecutor.update(instance, UPDATE_METADATA, true);
+        } catch (DataAccessOptimisticLockException ex) {
+            throw new WorkflowConcurrencyException("Concurrent modification detected for workflow instance ID: " + instance.getId());
         }
+        instance.setVersion(instance.getVersion() + 1);
         return updated;
     }
 
     @Override
     public Optional<WorkflowInstance> findById(Long id) {
-        String sql = "SELECT * FROM workflow.workflow_instance WHERE id = ?";
-        return jdbcQueryExecutor.queryForOptional(sql, ROW_MAPPER, id);
+        return crudExecutor.findById(id, INSERT_METADATA);
     }
 
     @Override
@@ -156,41 +181,33 @@ public class WorkflowInstanceRepositoryImpl implements WorkflowInstanceRepositor
 
     @Override
     public PageResult<WorkflowInstance> search(WorkflowInstanceSearchRequest request) {
-        StringBuilder sql = new StringBuilder("SELECT * FROM workflow.workflow_instance WHERE 1=1");
-        List<Object> params = new ArrayList<>();
-
+        FilterGroup.Builder filters = FilterGroup.all();
         if (request.getWorkflowCode() != null && !request.getWorkflowCode().isBlank()) {
-            sql.append(" AND workflow_code = ?");
-            params.add(request.getWorkflowCode().trim());
-        }
-        if (request.getBusinessReferenceId() != null && !request.getBusinessReferenceId().isBlank()) {
-            sql.append(" AND business_reference_id ILIKE ?");
-            params.add("%" + request.getBusinessReferenceId().trim() + "%");
+            filters.add(FilterCriteria.eq("workflow_code", request.getWorkflowCode().trim()));
         }
         if (request.getBusinessType() != null && !request.getBusinessType().isBlank()) {
-            sql.append(" AND business_type = ?");
-            params.add(request.getBusinessType().trim());
+            filters.add(FilterCriteria.eq("business_type", request.getBusinessType().trim()));
         }
         if (request.getCurrentState() != null && !request.getCurrentState().isBlank()) {
-            sql.append(" AND current_state = ?");
-            params.add(request.getCurrentState().trim());
+            filters.add(FilterCriteria.eq("current_state", request.getCurrentState().trim()));
         }
         if (request.getStatusCode() != null && !request.getStatusCode().isBlank()) {
-            sql.append(" AND status_code = ?");
-            params.add(request.getStatusCode().trim());
+            filters.add(FilterCriteria.eq("status_code", request.getStatusCode().trim()));
         }
         if (request.getActiveCode() != null && !request.getActiveCode().isBlank()) {
-            sql.append(" AND active_code = ?");
-            params.add(request.getActiveCode().trim());
+            filters.add(FilterCriteria.eq("active_code", request.getActiveCode().trim()));
         }
         if (request.getCorrelationId() != null && !request.getCorrelationId().isBlank()) {
-            sql.append(" AND correlation_id = ?");
-            params.add(request.getCorrelationId().trim());
+            filters.add(FilterCriteria.eq("correlation_id", request.getCorrelationId().trim()));
         }
+        if (request.getBusinessReferenceId() != null && !request.getBusinessReferenceId().isBlank()) {
+            filters.add(FilterCriteria.likeIgnoreCase("business_reference_id", "%" + request.getBusinessReferenceId().trim() + "%"));
+        }
+        FilterResult filter = FILTER_ENGINE.build(filters.build(), SEARCH_FIELDS);
 
-        sql.append(" ORDER BY id DESC");
+        String sql = "SELECT * FROM workflow.workflow_instance " + filter.whereClause() + " ORDER BY id DESC";
         PageRequest pageRequest = PageRequest.of(request.getPage(), request.getSize());
-        return paginationExecutor.paginate(sql.toString(), pageRequest, ROW_MAPPER, params.toArray());
+        return paginationExecutor.paginate(sql, pageRequest, filter.parameters(), ROW_MAPPER);
     }
 
     @Override

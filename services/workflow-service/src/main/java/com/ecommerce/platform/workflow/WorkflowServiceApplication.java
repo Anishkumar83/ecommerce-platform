@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ImportResource;
 import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
 
-@SpringBootApplication
+@SpringBootApplication(scanBasePackages = {"com.ecommerce.platform.workflow", "com.ecommerce.platform.web"})
 @ImportResource("classpath:context.xml")
 public class WorkflowServiceApplication {
 

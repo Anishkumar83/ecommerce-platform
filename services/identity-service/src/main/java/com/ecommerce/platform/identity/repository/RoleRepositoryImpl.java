@@ -1,10 +1,19 @@
 package com.ecommerce.platform.identity.repository;
 
+import com.ecommerce.platform.data.exception.DataAccessOptimisticLockException;
+import com.ecommerce.platform.data.filter.FieldWhitelist;
+import com.ecommerce.platform.data.filter.FilterCriteria;
+import com.ecommerce.platform.data.filter.FilterEngine;
+import com.ecommerce.platform.data.filter.FilterGroup;
+import com.ecommerce.platform.data.filter.FilterResult;
+import com.ecommerce.platform.data.jdbc.crud.CrudExecutor;
+import com.ecommerce.platform.data.jdbc.crud.TableMetadata;
 import com.ecommerce.platform.data.jdbc.query.JdbcQueryExecutor;
 import com.ecommerce.platform.data.jdbc.update.JdbcUpdateExecutor;
 import com.ecommerce.platform.data.pagination.PageRequest;
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.data.pagination.PaginationExecutor;
+import com.ecommerce.platform.data.support.Timestamps;
 import com.ecommerce.platform.identity.domain.IamRole;
 import com.ecommerce.platform.identity.exception.OptimisticLockException;
 import lombok.NoArgsConstructor;
@@ -13,14 +22,20 @@ import org.springframework.jdbc.core.RowMapper;
 
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Setter
 @NoArgsConstructor
 public class RoleRepositoryImpl implements RoleRepository {
 
+    private static final FilterEngine FILTER_ENGINE = new FilterEngine();
+    private static final FieldWhitelist SEARCH_FIELDS = FieldWhitelist.of(
+            "active_code", "role_code", "role_name");
+
+    private CrudExecutor<IamRole, Long> crudExecutor;
     private JdbcQueryExecutor jdbcQueryExecutor;
     private JdbcUpdateExecutor jdbcUpdateExecutor;
     private PaginationExecutor paginationExecutor;
@@ -42,11 +57,51 @@ public class RoleRepositoryImpl implements RoleRepository {
         return r;
     };
 
+    private static final TableMetadata<IamRole, Long> INSERT_METADATA = TableMetadata.<IamRole, Long>builder()
+            .tableName("identity.iam_role")
+            .idExtractor(IamRole::getId)
+            .versionColumnName("version")
+            .versionExtractor(IamRole::getVersion)
+            .columnExtractor(RoleRepositoryImpl::insertColumns)
+            .rowMapper(ROW_MAPPER)
+            .build();
+
+    // Only caller-editable columns: anything else on a possibly stale entity must not be written back.
+    private static final TableMetadata<IamRole, Long> UPDATE_METADATA = TableMetadata.<IamRole, Long>builder()
+            .tableName("identity.iam_role")
+            .idExtractor(IamRole::getId)
+            .versionColumnName("version")
+            .versionExtractor(IamRole::getVersion)
+            .columnExtractor(RoleRepositoryImpl::updateColumns)
+            .rowMapper(ROW_MAPPER)
+            .build();
+
+    private static Map<String, Object> insertColumns(IamRole role) {
+        Map<String, Object> columns = new HashMap<>();
+        columns.put("reference_id", role.getReferenceId());
+        columns.put("role_code", role.getRoleCode());
+        columns.put("role_name", role.getRoleName());
+        columns.put("description", role.getDescription());
+        columns.put("status_code", role.getStatusCode() != null ? role.getStatusCode() : "ACTIVE");
+        columns.put("active_code", role.getActiveCode() != null ? role.getActiveCode() : "ACTV");
+        columns.put("version", role.getVersion());
+        columns.put("created_at", Timestamps.toTimestamp(role.getCreatedAt()));
+        columns.put("updated_at", Timestamps.toTimestamp(role.getUpdatedAt()));
+        return columns;
+    }
+
+    private static Map<String, Object> updateColumns(IamRole role) {
+        Map<String, Object> columns = new HashMap<>();
+        columns.put("role_name", role.getRoleName());
+        columns.put("description", role.getDescription());
+        columns.put("status_code", role.getStatusCode() != null ? role.getStatusCode() : "ACTIVE");
+        columns.put("active_code", role.getActiveCode() != null ? role.getActiveCode() : "ACTV");
+        columns.put("updated_at", Timestamps.toTimestamp(role.getUpdatedAt()));
+        return columns;
+    }
+
     @Override
     public IamRole save(IamRole role) {
-        String sql = "INSERT INTO identity.iam_role (reference_id, role_code, role_name, description, status_code, active_code, version, created_at, updated_at) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id";
-
         Instant now = Instant.now();
         if (role.getCreatedAt() == null) {
             role.setCreatedAt(now);
@@ -61,51 +116,27 @@ public class RoleRepositoryImpl implements RoleRepository {
             role.setStatusCode("ACTIVE");
         }
 
-        Long id = jdbcQueryExecutor.queryForObject(sql, (rs, rowNum) -> rs.getLong(1),
-                role.getReferenceId(),
-                role.getRoleCode(),
-                role.getRoleName(),
-                role.getDescription(),
-                role.getStatusCode(),
-                role.getActiveCode() != null ? role.getActiveCode() : "ACTV",
-                role.getVersion(),
-                Timestamp.from(role.getCreatedAt()),
-                Timestamp.from(role.getUpdatedAt())
-        );
-
-        role.setId(id);
+        role.setId(crudExecutor.create(role, INSERT_METADATA));
         return role;
     }
 
     @Override
     public int update(IamRole role) {
-        String sql = "UPDATE identity.iam_role SET role_name = ?, description = ?, status_code = ?, active_code = ?, " +
-                "version = version + 1, updated_at = ? WHERE id = ? AND version = ?";
-
         Instant now = Instant.now();
-        int updated = jdbcUpdateExecutor.update(sql,
-                role.getRoleName(),
-                role.getDescription(),
-                role.getStatusCode() != null ? role.getStatusCode() : "ACTIVE",
-                role.getActiveCode(),
-                Timestamp.from(now),
-                role.getId(),
-                role.getVersion()
-        );
-
-        if (updated == 0) {
+        role.setUpdatedAt(now);
+        int updated;
+        try {
+            updated = crudExecutor.update(role, UPDATE_METADATA, true);
+        } catch (DataAccessOptimisticLockException ex) {
             throw new OptimisticLockException("Concurrent modification detected for role ID: " + role.getId());
         }
-
         role.setVersion(role.getVersion() + 1);
-        role.setUpdatedAt(now);
         return updated;
     }
 
     @Override
     public Optional<IamRole> findById(Long id) {
-        String sql = "SELECT * FROM identity.iam_role WHERE id = ?";
-        return jdbcQueryExecutor.queryForOptional(sql, ROW_MAPPER, id);
+        return crudExecutor.findById(id, INSERT_METADATA);
     }
 
     @Override
@@ -129,22 +160,20 @@ public class RoleRepositoryImpl implements RoleRepository {
 
     @Override
     public PageResult<IamRole> findAll(PageRequest pageRequest, String search, String active) {
-        StringBuilder sql = new StringBuilder("SELECT id, reference_id, role_code, role_name, description, status_code, active_code, " +
-                "version, created_at, updated_at FROM identity.iam_role WHERE 1=1");
-        List<Object> params = new ArrayList<>();
-
+        FilterGroup.Builder filters = FilterGroup.all();
         if (search != null && !search.isBlank()) {
-            sql.append(" AND (LOWER(role_code) LIKE ? OR LOWER(role_name) LIKE ?)");
-            String pattern = "%" + search.toLowerCase().trim() + "%";
-            params.add(pattern);
-            params.add(pattern);
+            String pattern = "%" + search.trim() + "%";
+            filters.addGroup(FilterGroup.any(
+                    FilterCriteria.likeIgnoreCase("role_code", pattern),
+                    FilterCriteria.likeIgnoreCase("role_name", pattern)));
         }
         if (active != null && !active.isBlank()) {
-            sql.append(" AND active_code = ?");
-            params.add(active.trim());
+            filters.add(FilterCriteria.eq("active_code", active.trim()));
         }
+        FilterResult filter = FILTER_ENGINE.build(filters.build(), SEARCH_FIELDS);
 
-        return paginationExecutor.paginate(sql.toString(), pageRequest, ROW_MAPPER, params.toArray());
+        String sql = "SELECT * FROM identity.iam_role " + filter.whereClause();
+        return paginationExecutor.paginate(sql, pageRequest, filter.parameters(), ROW_MAPPER);
     }
 
     @Override

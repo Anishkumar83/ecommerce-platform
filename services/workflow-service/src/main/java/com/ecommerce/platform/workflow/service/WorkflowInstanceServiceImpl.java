@@ -15,7 +15,7 @@ import com.ecommerce.platform.workflow.dto.request.SaveInstanceDraftRequest;
 import com.ecommerce.platform.workflow.dto.request.StartWorkflowInstanceRequest;
 import com.ecommerce.platform.workflow.dto.request.WorkflowInstanceDetailRequest;
 import com.ecommerce.platform.workflow.dto.request.WorkflowInstanceSearchRequest;
-import com.ecommerce.platform.workflow.dto.response.PageDto;
+import com.ecommerce.platform.web.dto.response.PageDto;
 import com.ecommerce.platform.workflow.dto.response.WorkflowInstanceAuditResponse;
 import com.ecommerce.platform.workflow.dto.response.WorkflowInstanceResponse;
 import com.ecommerce.platform.workflow.dto.response.WorkflowInstanceSummaryResponse;

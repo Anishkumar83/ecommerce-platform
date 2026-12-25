@@ -1,26 +1,42 @@
 package com.ecommerce.platform.party.repository;
 
+import com.ecommerce.platform.data.exception.DataAccessOptimisticLockException;
+import com.ecommerce.platform.data.filter.FieldWhitelist;
+import com.ecommerce.platform.data.filter.FilterCriteria;
+import com.ecommerce.platform.data.filter.FilterEngine;
+import com.ecommerce.platform.data.filter.FilterGroup;
+import com.ecommerce.platform.data.filter.FilterResult;
+import com.ecommerce.platform.data.jdbc.crud.CrudExecutor;
+import com.ecommerce.platform.data.jdbc.crud.TableMetadata;
 import com.ecommerce.platform.data.jdbc.query.JdbcQueryExecutor;
 import com.ecommerce.platform.data.jdbc.update.JdbcUpdateExecutor;
 import com.ecommerce.platform.data.pagination.PageRequest;
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.data.pagination.PaginationExecutor;
+import com.ecommerce.platform.data.support.Timestamps;
 import com.ecommerce.platform.party.domain.Party;
 import com.ecommerce.platform.party.dto.request.PartySearchRequest;
+import com.ecommerce.platform.party.exception.OptimisticLockException;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.springframework.jdbc.core.RowMapper;
 
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Setter
 @NoArgsConstructor
 public class PartyRepositoryImpl implements PartyRepository {
 
+    private static final FilterEngine FILTER_ENGINE = new FilterEngine();
+    private static final FieldWhitelist SEARCH_FIELDS = FieldWhitelist.of(
+            "active_code", "display_name", "kyc_status", "legal_name", "reference_id", "status_code", "type_code");
+
+    private CrudExecutor<Party, Long> crudExecutor;
     private JdbcQueryExecutor jdbcQueryExecutor;
     private JdbcUpdateExecutor jdbcUpdateExecutor;
     private PaginationExecutor paginationExecutor;
@@ -46,12 +62,54 @@ public class PartyRepositoryImpl implements PartyRepository {
         return p;
     };
 
+    private static final TableMetadata<Party, Long> INSERT_METADATA = TableMetadata.<Party, Long>builder()
+            .tableName("party_mgmt.party")
+            .idExtractor(Party::getId)
+            .versionColumnName("version")
+            .versionExtractor(Party::getVersion)
+            .columnExtractor(PartyRepositoryImpl::insertColumns)
+            .rowMapper(ROW_MAPPER)
+            .build();
+
+    // Only caller-editable columns: anything else on a possibly stale entity must not be written back.
+    private static final TableMetadata<Party, Long> UPDATE_METADATA = TableMetadata.<Party, Long>builder()
+            .tableName("party_mgmt.party")
+            .idExtractor(Party::getId)
+            .versionColumnName("version")
+            .versionExtractor(Party::getVersion)
+            .columnExtractor(PartyRepositoryImpl::updateColumns)
+            .rowMapper(ROW_MAPPER)
+            .build();
+
+    private static Map<String, Object> insertColumns(Party party) {
+        Map<String, Object> columns = new HashMap<>();
+        columns.put("reference_id", party.getReferenceId());
+        columns.put("type_code", party.getTypeCode());
+        columns.put("display_name", party.getDisplayName());
+        columns.put("legal_name", party.getLegalName());
+        columns.put("status_code", party.getStatusCode());
+        columns.put("active_code", party.getActiveCode());
+        columns.put("kyc_status", party.getKycStatus());
+        columns.put("workflow_step", party.getWorkflowStep());
+        columns.put("version", party.getVersion());
+        columns.put("created_at", Timestamps.toTimestamp(party.getCreatedAt()));
+        columns.put("updated_at", Timestamps.toTimestamp(party.getUpdatedAt()));
+        columns.put("created_by", party.getCreatedBy());
+        columns.put("updated_by", party.getUpdatedBy());
+        return columns;
+    }
+
+    private static Map<String, Object> updateColumns(Party party) {
+        Map<String, Object> columns = new HashMap<>();
+        columns.put("display_name", party.getDisplayName());
+        columns.put("legal_name", party.getLegalName());
+        columns.put("updated_at", Timestamps.toTimestamp(party.getUpdatedAt()));
+        columns.put("updated_by", party.getUpdatedBy());
+        return columns;
+    }
+
     @Override
     public Party save(Party party) {
-        String sql = "INSERT INTO party_mgmt.party (reference_id, type_code, display_name, legal_name, " +
-                "status_code, active_code, kyc_status, workflow_step, version, created_at, updated_at, created_by, updated_by) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id";
-
         Instant now = Instant.now();
         if (party.getCreatedAt() == null) party.setCreatedAt(now);
         if (party.getUpdatedAt() == null) party.setUpdatedAt(now);
@@ -63,61 +121,41 @@ public class PartyRepositoryImpl implements PartyRepository {
         if (party.getCreatedBy() == null) party.setCreatedBy("SYSTEM");
         if (party.getUpdatedBy() == null) party.setUpdatedBy("SYSTEM");
 
-        Long id = jdbcQueryExecutor.queryForObject(
-                sql,
-                (rs, rowNum) -> rs.getLong(1),
-                party.getReferenceId(),
-                party.getTypeCode(),
-                party.getDisplayName(),
-                party.getLegalName(),
-                party.getStatusCode(),
-                party.getActiveCode(),
-                party.getKycStatus(),
-                party.getWorkflowStep(),
-                party.getVersion(),
-                Timestamp.from(party.getCreatedAt()),
-                Timestamp.from(party.getUpdatedAt()),
-                party.getCreatedBy(),
-                party.getUpdatedBy()
-        );
-        party.setId(id);
+        party.setId(crudExecutor.create(party, INSERT_METADATA));
         return party;
     }
 
     @Override
     public int update(Party party) {
-        String sql = "UPDATE party_mgmt.party SET display_name = ?, legal_name = ?, version = version + 1, " +
-                "updated_at = ?, updated_by = ? WHERE id = ? AND version = ?";
         Instant now = Instant.now();
         party.setUpdatedAt(now);
-        return jdbcUpdateExecutor.update(sql,
-                party.getDisplayName(),
-                party.getLegalName(),
-                Timestamp.from(now),
-                party.getUpdatedBy(),
-                party.getId(),
-                party.getVersion()
-        );
+        int updated;
+        try {
+            updated = crudExecutor.update(party, UPDATE_METADATA, true);
+        } catch (DataAccessOptimisticLockException ex) {
+            throw new OptimisticLockException("Concurrent modification detected for party ID: " + party.getId());
+        }
+        party.setVersion(party.getVersion() + 1);
+        return updated;
     }
 
     @Override
     public int updateStatus(Long id, String statusCode, String activeCode, Long expectedVersion) {
         String sql = "UPDATE party_mgmt.party SET status_code = ?, active_code = ?, version = version + 1, " +
                 "updated_at = CURRENT_TIMESTAMP WHERE id = ? AND version = ?";
-        return jdbcUpdateExecutor.update(sql, statusCode, activeCode, id, expectedVersion);
+        return OptimisticLockException.requireUpdated(jdbcUpdateExecutor.update(sql, statusCode, activeCode, id, expectedVersion), "party", id);
     }
 
     @Override
     public int updateWorkflowStep(Long id, String workflowStep, String kycStatus, Long expectedVersion) {
         String sql = "UPDATE party_mgmt.party SET workflow_step = ?, kyc_status = ?, version = version + 1, " +
                 "updated_at = CURRENT_TIMESTAMP WHERE id = ? AND version = ?";
-        return jdbcUpdateExecutor.update(sql, workflowStep, kycStatus, id, expectedVersion);
+        return OptimisticLockException.requireUpdated(jdbcUpdateExecutor.update(sql, workflowStep, kycStatus, id, expectedVersion), "party", id);
     }
 
     @Override
     public Optional<Party> findById(Long id) {
-        String sql = "SELECT * FROM party_mgmt.party WHERE id = ?";
-        return jdbcQueryExecutor.queryForOptional(sql, ROW_MAPPER, id);
+        return crudExecutor.findById(id, INSERT_METADATA);
     }
 
     @Override
@@ -135,52 +173,49 @@ public class PartyRepositoryImpl implements PartyRepository {
 
     @Override
     public PageResult<Party> search(PartySearchRequest searchRequest) {
-        StringBuilder sql = new StringBuilder("SELECT * FROM party_mgmt.party WHERE 1=1");
-        List<Object> params = new ArrayList<>();
-
+        FilterGroup.Builder filters = FilterGroup.all();
         if (searchRequest.getQuery() != null && !searchRequest.getQuery().isBlank()) {
-            sql.append(" AND (display_name ILIKE ? OR legal_name ILIKE ? OR reference_id ILIKE ?)");
             String pattern = "%" + searchRequest.getQuery().trim() + "%";
-            params.add(pattern);
-            params.add(pattern);
-            params.add(pattern);
+            filters.addGroup(FilterGroup.any(
+                    FilterCriteria.likeIgnoreCase("display_name", pattern),
+                    FilterCriteria.likeIgnoreCase("legal_name", pattern),
+                    FilterCriteria.likeIgnoreCase("reference_id", pattern)));
         }
         if (searchRequest.getTypeCode() != null && !searchRequest.getTypeCode().isBlank()) {
-            sql.append(" AND type_code = ?");
-            params.add(searchRequest.getTypeCode());
+            filters.add(FilterCriteria.eq("type_code", searchRequest.getTypeCode()));
         }
         if (searchRequest.getStatusCode() != null && !searchRequest.getStatusCode().isBlank()) {
-            sql.append(" AND status_code = ?");
-            params.add(searchRequest.getStatusCode());
+            filters.add(FilterCriteria.eq("status_code", searchRequest.getStatusCode()));
         }
         if (searchRequest.getActiveCode() != null && !searchRequest.getActiveCode().isBlank()) {
-            sql.append(" AND active_code = ?");
-            params.add(searchRequest.getActiveCode());
+            filters.add(FilterCriteria.eq("active_code", searchRequest.getActiveCode()));
         }
         if (searchRequest.getKycStatus() != null && !searchRequest.getKycStatus().isBlank()) {
-            sql.append(" AND kyc_status = ?");
-            params.add(searchRequest.getKycStatus());
+            filters.add(FilterCriteria.eq("kyc_status", searchRequest.getKycStatus()));
+        }
+        FilterResult filter = FILTER_ENGINE.build(filters.build(), SEARCH_FIELDS);
+
+        // Cross-table predicates are outside FilterEngine's column whitelist, so they stay explicit.
+        StringBuilder sql = new StringBuilder("SELECT * FROM party_mgmt.party WHERE 1=1");
+        Map<String, Object> params = new HashMap<>(filter.parameters());
+        if (filter.hasFilters()) {
+            sql.append(" AND ").append(filter.sql());
         }
         if (searchRequest.getRoleCode() != null && !searchRequest.getRoleCode().isBlank()) {
-            sql.append(" AND id IN (SELECT party_id FROM party_mgmt.party_role WHERE role_code = ? AND active_code = 'ACTV')");
-            params.add(searchRequest.getRoleCode());
+            sql.append(" AND id IN (SELECT party_id FROM party_mgmt.party_role WHERE role_code = :roleCode AND active_code = 'ACTV')");
+            params.put("roleCode", searchRequest.getRoleCode());
         }
         if (searchRequest.getLinkedPartyReferenceId() != null && !searchRequest.getLinkedPartyReferenceId().isBlank()) {
-            sql.append(" AND (reference_id = ? OR id IN (" +
-                    "SELECT to_party_id FROM party_mgmt.party_relation WHERE from_party_id = (SELECT id FROM party_mgmt.party WHERE reference_id = ?) AND active_code = 'ACTV' " +
+            sql.append(" AND (reference_id = :linkedRef OR id IN (" +
+                    "SELECT to_party_id FROM party_mgmt.party_relation WHERE from_party_id = (SELECT id FROM party_mgmt.party WHERE reference_id = :linkedRef) AND active_code = 'ACTV' " +
                     "UNION " +
-                    "SELECT from_party_id FROM party_mgmt.party_relation WHERE to_party_id = (SELECT id FROM party_mgmt.party WHERE reference_id = ?) AND active_code = 'ACTV'" +
+                    "SELECT from_party_id FROM party_mgmt.party_relation WHERE to_party_id = (SELECT id FROM party_mgmt.party WHERE reference_id = :linkedRef) AND active_code = 'ACTV'" +
                     "))");
-            String ref = searchRequest.getLinkedPartyReferenceId().trim();
-            params.add(ref);
-            params.add(ref);
-            params.add(ref);
+            params.put("linkedRef", searchRequest.getLinkedPartyReferenceId().trim());
         }
-
         sql.append(" ORDER BY id DESC");
-
         PageRequest pageRequest = PageRequest.of(searchRequest.getPage(), searchRequest.getSize());
-        return paginationExecutor.paginate(sql.toString(), pageRequest, ROW_MAPPER, params.toArray());
+        return paginationExecutor.paginate(sql.toString(), pageRequest, params, ROW_MAPPER);
     }
 
     @Override

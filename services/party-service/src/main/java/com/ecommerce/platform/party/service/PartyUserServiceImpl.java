@@ -46,8 +46,8 @@ public class PartyUserServiceImpl implements PartyUserService {
         IdentityUserSummary userSummary = identityClient.getUserByReferenceId(request.getUserReferenceId())
                 .orElseThrow(() -> new PartyNotFoundException("IAM User not found: " + request.getUserReferenceId()));
 
-        Optional<PartyUser> existing = partyUserRepository.findByPartyIdAndUserIdAndRelationCode(
-                party.getId(), userSummary.getId(), request.getRelationCode());
+        Optional<PartyUser> existing = partyUserRepository.findByPartyIdAndUserReferenceIdAndRelationCode(
+                party.getId(), userSummary.getReferenceId(), request.getRelationCode());
 
         if (existing.isPresent()) {
             PartyUser pu = existing.get();
@@ -96,7 +96,7 @@ public class PartyUserServiceImpl implements PartyUserService {
                 .orElseThrow(() -> new PartyNotFoundException("IAM User not found: " + request.getUserReferenceId()));
 
         List<PartyUser> userAssocs = partyUserRepository.findByPartyId(party.getId()).stream()
-                .filter(pu -> pu.getUserId().equals(userSummary.getId()))
+                .filter(pu -> userSummary.getReferenceId().equals(pu.getUserReferenceId()))
                 .filter(pu -> request.getRelationCode() == null || request.getRelationCode().equalsIgnoreCase(pu.getRelationCode()))
                 .toList();
 
