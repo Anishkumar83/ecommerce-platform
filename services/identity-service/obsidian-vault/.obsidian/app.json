@@ -1,0 +1,10 @@
+{
+  "useMarkdownLinks": false,
+  "livePreview": true,
+  "showLineNumber": true,
+  "readableLineLength": true,
+  "foldHeading": true,
+  "foldIndent": true,
+  "alwaysUpdateLinks": true,
+  "newFileLocation": "current"
+}

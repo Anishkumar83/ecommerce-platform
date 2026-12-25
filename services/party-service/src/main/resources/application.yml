@@ -1,0 +1,72 @@
+server:
+  port: 8082
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: party-service
+  main:
+    allow-bean-definition-overriding: true
+  profiles:
+    active: dev
+  jackson:
+    deserialization:
+      fail-on-null-for-primitives: false
+      fail-on-unknown-properties: false
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/ecommerce?currentSchema=party_mgmt}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:Anish}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      pool-name: PartyHikariPool
+      maximum-pool-size: 20
+      minimum-idle: 5
+      idle-timeout: 300000
+      max-lifetime: 1800000
+      connection-timeout: 30000
+      schema: party_mgmt
+
+  flyway:
+    enabled: true
+    schemas: party_mgmt
+    default-schema: party_mgmt
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    validate-on-migrate: true
+
+data-access:
+  cache:
+    enabled: true
+    default-ttl-seconds: 300
+    max-entries: 5000
+  retry:
+    max-attempts: 3
+    initial-backoff-ms: 100
+    multiplier: 2.0
+    max-backoff-ms: 1000
+
+# Shared platform JWT signing key (ServiceTokenIssuer / JwtValidator). Must resolve to
+# the same value as identity-service's jwt.secret -- set JWT_SECRET identically across
+# all three services in any real deployment.
+jwt:
+  secret: ${JWT_SECRET:c2VjdXJlX2lkZW50aXR5X3NlcnZpY2Vfc2VjcmV0X2tleV9mb3Jfand0X3NpZ25pbmdfMjAyNg==}
+
+party:
+  identity:
+    service-url: http://localhost:8081
+    connect-timeout-ms: 3000
+    read-timeout-ms: 5000
+  workflow:
+    kyc-auto-skip: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized

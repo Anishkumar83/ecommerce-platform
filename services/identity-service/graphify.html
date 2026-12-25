@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Graphify — Identity Service Codebase Graph</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: #111827;
+      --card-hover: #1f2937;
+      --border: #1e293b;
+      --border-bright: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-faint: #64748b;
+      
+      --color-controller: #f43f5e;
+      --color-service: #3b82f6;
+      --color-repo: #10b981;
+      --color-domain: #f59e0b;
+      --color-security: #ec4899;
+      --color-db: #8b5cf6;
+      --color-infra: #06b6d4;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+    }
+
+    #canvas-container {
+      flex: 1;
+      position: relative;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at center, #131b2e 0%, #0b0f19 75%);
+    }
+
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Top Navigation & Toolbar */
+    .top-toolbar {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .toolbar-left, .toolbar-right {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+      align-items: center;
+    }
+
+    .brand-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(17, 24, 39, 0.85);
+      backdrop-filter: blur(12px);
+      padding: 8px 16px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #3b82f6;
+      box-shadow: 0 0 10px #3b82f6;
+    }
+
+    .brand-title {
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: -0.01em;
+      color: #fff;
+    }
+
+    .search-box {
+      background: rgba(17, 24, 39, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 9999px;
+      padding: 6px 16px;
+      color: #fff;
+      font-size: 13px;
+      width: 240px;
+      outline: none;
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+    }
+
+    .search-box:focus {
+      width: 300px;
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+    }
+
+    .btn-action {
+      background: rgba(17, 24, 39, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 9999px;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-action:hover {
+      background: var(--card-hover);
+      border-color: var(--border-bright);
+    }
+
+    /* Filter Pills Bottom */
+    .filter-bar {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      background: rgba(17, 24, 39, 0.85);
+      backdrop-filter: blur(12px);
+      padding: 6px 10px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      z-index: 10;
+    }
+
+    .filter-pill {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 12px;
+      border-radius: 9999px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+      user-select: none;
+    }
+
+    .filter-pill.active {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: var(--border-bright);
+    }
+
+    .filter-pill .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    /* Side Inspector Drawer */
+    #inspector-drawer {
+      width: 420px;
+      background: var(--card);
+      border-left: 1px solid var(--border);
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      z-index: 20;
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: -10px 0 30px rgba(0, 0, 0, 0.5);
+    }
+
+    #inspector-drawer.collapsed {
+      transform: translateX(100%);
+    }
+
+    .drawer-header {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+
+    .drawer-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 4px;
+      margin-bottom: 8px;
+    }
+
+    .drawer-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 4px;
+    }
+
+    .drawer-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: monospace;
+    }
+
+    .btn-close {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 18px;
+      padding: 4px;
+      border-radius: 4px;
+    }
+
+    .btn-close:hover {
+      color: #fff;
+      background: var(--card-hover);
+    }
+
+    .drawer-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+    }
+
+    .drawer-section {
+      margin-bottom: 24px;
+    }
+
+    .drawer-section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-faint);
+      margin-bottom: 10px;
+    }
+
+    .drawer-desc {
+      font-size: 13px;
+      line-height: 1.6;
+      color: #cbd5e1;
+    }
+
+    .conn-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .conn-item {
+      font-size: 12px;
+      padding: 4px 10px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      color: #e2e8f0;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .conn-item:hover {
+      border-color: #3b82f6;
+      color: #3b82f6;
+      background: #172554;
+    }
+
+    .code-box {
+      background: #0b0f19;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      font-family: monospace;
+      font-size: 12px;
+      color: #93c5fd;
+      overflow-x: auto;
+      white-space: pre-wrap;
+    }
+
+    .legend-stats {
+      position: absolute;
+      top: 70px;
+      left: 16px;
+      background: rgba(17, 24, 39, 0.7);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 11px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 4px;
+    }
+
+    .stat-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .stat-num {
+      font-weight: 700;
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Graph Canvas Container -->
+  <div id="canvas-container">
+    <canvas id="graph-canvas"></canvas>
+
+    <!-- Top Toolbar -->
+    <div class="top-toolbar">
+      <div class="toolbar-left">
+        <div class="brand-badge">
+          <div class="brand-dot"></div>
+          <span class="brand-title">Graphify</span>
+          <span style="color: #64748b; font-size: 12px;">| Identity Service</span>
+        </div>
+        <input type="text" id="search-input" class="search-box" placeholder="Search components, routes, tables...">
+      </div>
+
+      <div class="toolbar-right">
+        <button id="btn-reset" class="btn-action">🎯 Center View</button>
+        <button id="btn-physics" class="btn-action">⏸️ Freeze</button>
+        <button id="btn-toggle-labels" class="btn-action">🏷️ Labels</button>
+      </div>
+    </div>
+
+    <!-- Quick Stats Overlay -->
+    <div class="legend-stats">
+      <div class="stat-row"><span>Total Nodes:</span> <span class="stat-num" id="stat-nodes">37</span></div>
+      <div class="stat-row"><span>Dependencies:</span> <span class="stat-num" id="stat-links">54</span></div>
+      <div class="stat-row"><span>Architecture:</span> <span class="stat-num">Hexagonal / POST-Only</span></div>
+    </div>
+
+    <!-- Bottom Filter Pills -->
+    <div class="filter-bar">
+      <div class="filter-pill active" data-layer="controller">
+        <div class="dot" style="background: var(--color-controller);"></div> Controllers (5)
+      </div>
+      <div class="filter-pill active" data-layer="service">
+        <div class="dot" style="background: var(--color-service);"></div> Services (8)
+      </div>
+      <div class="filter-pill active" data-layer="repository">
+        <div class="dot" style="background: var(--color-repo);"></div> Repositories (9)
+      </div>
+      <div class="filter-pill active" data-layer="domain">
+        <div class="dot" style="background: var(--color-domain);"></div> Domain Models (8)
+      </div>
+      <div class="filter-pill active" data-layer="security">
+        <div class="dot" style="background: var(--color-security);"></div> Security (4)
+      </div>
+      <div class="filter-pill active" data-layer="database">
+        <div class="dot" style="background: var(--color-db);"></div> Database (3)
+      </div>
+    </div>
+  </div>
+
+  <!-- Inspector Drawer -->
+  <div id="inspector-drawer">
+    <div class="drawer-header">
+      <div>
+        <div id="drawer-badge" class="drawer-badge">CONTROLLER</div>
+        <div id="drawer-title" class="drawer-title">AuthController</div>
+        <div id="drawer-subtitle" class="drawer-subtitle">com.ecommerce.platform.identity.controller</div>
+      </div>
+      <button id="drawer-close" class="btn-close">✕</button>
+    </div>
+
+    <div class="drawer-content">
+      <div class="drawer-section">
+        <div class="drawer-section-title">Responsibilities & Design</div>
+        <div id="drawer-desc" class="drawer-desc">
+          Primary authentication controller handling login, refresh token rotation, logout, token validation, and password recovery.
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="drawer-section-title">Inbound Callers (Who calls this?)</div>
+        <div id="drawer-inbound" class="conn-list"></div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="drawer-section-title">Outbound Dependencies (What does this use?)</div>
+        <div id="drawer-outbound" class="conn-list"></div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="drawer-section-title">API Routes / Methods / Invariants</div>
+        <div id="drawer-details" class="code-box"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- Codebase Nodes Data ---
+    const rawNodes = [
+      // Controllers
+      { id: "AuthController", name: "AuthController", layer: "controller", desc: "Exposes 6 authentication REST endpoints (login, refresh, logout, token validation, forgot/reset password).", file: "controller/AuthController.java", details: "POST /api/v1/auth/login\nPOST /api/v1/auth/refresh-token\nPOST /api/v1/auth/validate-token\nPOST /api/v1/auth/logout\nPOST /api/v1/auth/forgot-password\nPOST /api/v1/auth/reset-password" },
+      { id: "UserController", name: "UserController", layer: "controller", desc: "Exposes 7 user account management endpoints (create, search, details, status update with OCC, role assignment).", file: "controller/UserController.java", details: "POST /api/v1/users/create\nPOST /api/v1/users/search\nPOST /api/v1/users/detail\nPOST /api/v1/users/update-status\nPOST /api/v1/users/roles\nPOST /api/v1/users/assign-role\nPOST /api/v1/users/revoke-role" },
+      { id: "RoleController", name: "RoleController", layer: "controller", desc: "Exposes 5 RBAC role management endpoints (create role, search, details, permission assignment/revocation).", file: "controller/RoleController.java", details: "POST /api/v1/roles/create\nPOST /api/v1/roles/search\nPOST /api/v1/roles/detail\nPOST /api/v1/roles/assign-permission\nPOST /api/v1/roles/revoke-permission" },
+      { id: "PermissionController", name: "PermissionController", layer: "controller", desc: "Exposes 3 fine-grained permission query and creation endpoints.", file: "controller/PermissionController.java", details: "POST /api/v1/permissions/create\nPOST /api/v1/permissions/search\nPOST /api/v1/permissions/detail" },
+      { id: "SessionController", name: "SessionController", layer: "controller", desc: "Exposes 2 user session inspection and revocation endpoints.", file: "controller/SessionController.java", details: "POST /api/v1/sessions/search\nPOST /api/v1/sessions/revoke" },
+
+      // Services
+      { id: "AuthenticationService", name: "AuthenticationService", layer: "service", desc: "Sign-in verification, 5-attempt brute-force lockout threshold, token rotation, and password reset orchestration.", file: "service/AuthenticationServiceImpl.java", details: "login(request, ip, userAgent)\nrefreshToken(request, ip, userAgent)\nlogout(request, ip, userAgent)\nvalidateToken(request)\nforgotPassword(request)\nresetPassword(request)" },
+      { id: "UserService", name: "UserService", layer: "service", desc: "User creation, unique username/email checks, optimistic locking (expectedVersion check), and role assignments.", file: "service/UserServiceImpl.java", details: "createUser(request)\nsearchUsers(request)\ngetUserDetail(request)\nupdateUserStatus(request)\nassignRoleToUser(request, by)\nrevokeRoleFromUser(request)" },
+      { id: "RoleService", name: "RoleService", layer: "service", desc: "Role creation, role search, and role-to-permission mapping.", file: "service/RoleServiceImpl.java", details: "createRole(request)\nsearchRoles(request)\ngetRoleDetail(request)\nassignPermissionToRole(request)\nrevokePermissionFromRole(request)" },
+      { id: "PermissionService", name: "PermissionService", layer: "service", desc: "Fine-grained permission registry and user permission flattening.", file: "service/PermissionServiceImpl.java", details: "createPermission(request)\nsearchPermissions(request)\ngetPermissionDetail(request)\ngetPermissionsForRole(roleId)\ngetPermissionsForUser(userId)" },
+      { id: "PasswordService", name: "PasswordService", layer: "service", desc: "BCrypt hashing (cost 12), password complexity validation, 5-password history check, and reset token issuance.", file: "service/PasswordServiceImpl.java", details: "validatePasswordPolicy(raw)\nhashPassword(raw)\nmatches(raw, hash)\ncheckPasswordHistory(userId, raw)\nrecordPasswordHistory(userId, hash)\ngeneratePasswordResetToken(user)\nresetPassword(token, newPwd)" },
+      { id: "TokenService", name: "TokenService", layer: "service", desc: "Refresh token creation, SHA-256 hashing, rotation tracking, and automatic token replay attack defense.", file: "service/TokenServiceImpl.java", details: "createRefreshToken(userId, device, ip)\nvalidateAndRotateRefreshToken(rawToken, device, ip, newRaw)\nrevokeRefreshToken(rawToken)\nrevokeAllUserTokens(userId)" },
+      { id: "SessionService", name: "SessionService", layer: "service", desc: "User device session tracking, heartbeat access updates, and session termination.", file: "service/SessionServiceImpl.java", details: "createSession(userId, ip, userAgent)\ntouchSession(token)\nsearchSessions(request)\nrevokeSession(sessionRefId)\nrevokeAllUserSessions(userId)" },
+      { id: "AuditService", name: "AuditService", layer: "service", desc: "Forensic security event logging and login attempt tracking inside independent REQUIRES_NEW transactions.", file: "service/AuditServiceImpl.java", details: "logLoginAttempt(username, ip, ua, success, reason)\nlogAuthEvent(userId, userRef, event, status, ip, ua, details)" },
+
+      // Repositories
+      { id: "UserRepository", name: "UserRepository", layer: "repository", desc: "Spring JDBC repository for identity.iam_user with parameterized queries and optimistic locking.", file: "repository/UserRepositoryImpl.java", details: "save(user)\nupdate(user)\nfindById(id)\nfindByReferenceId(refId)\nfindByUsernameOrEmail(identifier)\nincrementFailedLogin(id, lockedUntil)\nupdateLastLogin(id, at)\nfindAll(pageRequest, ...)" },
+      { id: "RoleRepository", name: "RoleRepository", layer: "repository", desc: "Spring JDBC repository for identity.iam_role and user-role mappings.", file: "repository/RoleRepositoryImpl.java", details: "save(role)\nfindByCode(code)\nfindByReferenceId(refId)\nfindRolesByUserId(userId)\nassignRoleToUser(userId, roleId, by)\nrevokeRoleFromUser(userId, roleId)" },
+      { id: "PermissionRepository", name: "PermissionRepository", layer: "repository", desc: "Spring JDBC repository for identity.iam_permission and role permissions.", file: "repository/PermissionRepositoryImpl.java", details: "save(perm)\nfindByCode(code)\nfindPermissionsByRoleId(roleId)\nfindPermissionsByUserId(userId)\nassignPermissionToRole(roleId, permId)\nrevokePermissionFromRole(roleId, permId)" },
+      { id: "RefreshTokenRepository", name: "RefreshTokenRepository", layer: "repository", desc: "Spring JDBC repository for hashed refresh tokens with PostgreSQL INET casting.", file: "repository/RefreshTokenRepositoryImpl.java", details: "save(token)\nfindByTokenHash(hash)\nrevokeToken(hash, replacedByHash)\nrevokeAllUserTokens(userId)" },
+      { id: "UserSessionRepository", name: "UserSessionRepository", layer: "repository", desc: "Spring JDBC repository for active user sessions.", file: "repository/UserSessionRepositoryImpl.java", details: "save(session)\ntouchSession(hash, at)\nrevokeSession(refId)\nrevokeAllUserSessions(userId)\nfindByUserReferenceId(refId, page, activeOnly)" },
+      { id: "LoginAttemptRepository", name: "LoginAttemptRepository", layer: "repository", desc: "Spring JDBC repository for identity.iam_login_attempt audit rows.", file: "repository/LoginAttemptRepositoryImpl.java", details: "save(attempt)" },
+      { id: "AuthAuditRepository", name: "AuthAuditRepository", layer: "repository", desc: "Spring JDBC repository for identity.iam_auth_audit tied to correlationId.", file: "repository/AuthAuditRepositoryImpl.java", details: "save(auditEvent)" },
+      { id: "PasswordHistoryRepository", name: "PasswordHistoryRepository", layer: "repository", desc: "Spring JDBC repository checking last 5 historical password hashes.", file: "repository/PasswordHistoryRepositoryImpl.java", details: "save(history)\nfindRecentByUserId(userId, limit)" },
+      { id: "PasswordResetRepository", name: "PasswordResetRepository", layer: "repository", desc: "Spring JDBC repository managing 15-minute reset tokens.", file: "repository/PasswordResetRepositoryImpl.java", details: "save(reset)\nfindByTokenHash(hash)\nmarkAsUsed(hash)\ninvalidateUserTokens(userId)" },
+
+      // Domain Models
+      { id: "IamUser", name: "IamUser", layer: "domain", desc: "User entity POJO with referenceId, username, email, passwordHash, and OCC version_nbr.", file: "domain/IamUser.java", details: "id (bigserial)\nreference_id (varchar)\nusername (varchar)\nemail (varchar)\npassword_hash (varchar)\nfailed_login_count (int)\nlocked_until (timestamptz)\nversion_nbr (bigint)" },
+      { id: "IamRole", name: "IamRole", layer: "domain", desc: "RBAC Role domain model.", file: "domain/IamRole.java", details: "id (bigserial)\nreference_id (varchar)\nrole_code (varchar)\nrole_name (varchar)\nactive_code (varchar)" },
+      { id: "IamPermission", name: "IamPermission", layer: "domain", desc: "Granular authorization permission domain model.", file: "domain/IamPermission.java", details: "id (bigserial)\nreference_id (varchar)\npermission_code (varchar)\nresource_code (varchar)\noperation_code (varchar)" },
+      { id: "IamRefreshToken", name: "IamRefreshToken", layer: "domain", desc: "Refresh token entity storing SHA-256 hash and rotation lineage.", file: "domain/IamRefreshToken.java", details: "id, reference_id, user_id, token_hash, device_info, ip_address, expires_at, is_revoked, replaced_by_token_hash" },
+      { id: "IamUserSession", name: "IamUserSession", layer: "domain", desc: "Active client device session model.", file: "domain/IamUserSession.java", details: "id, reference_id, user_id, session_token_hash, ip_address, user_agent, is_active, last_accessed_at, expires_at" },
+      { id: "IamLoginAttempt", name: "IamLoginAttempt", layer: "domain", desc: "Authentication attempt audit log model.", file: "domain/IamLoginAttempt.java", details: "id, reference_id, username, attempt_type, result_code, failure_reason_code, ip_address, attempted_at" },
+      { id: "IamAuthAudit", name: "IamAuthAudit", layer: "domain", desc: "Security authorization lifecycle audit record.", file: "domain/IamAuthAudit.java", details: "id, reference_id, user_id, event_type, event_status, ip_address, correlation_id, created_at" },
+      { id: "IamPasswordHistory", name: "IamPasswordHistory", layer: "domain", desc: "Historical BCrypt password hash record.", file: "domain/IamPasswordHistory.java", details: "id, user_id, password_hash, created_at" },
+
+      // Security & Cross-Cutting
+      { id: "JwtTokenProvider", name: "JwtTokenProvider", layer: "security", desc: "HMAC-SHA256 JWT builder and validator carrying userReferenceId, roles, and permissions in claims.", file: "security/JwtTokenProvider.java", details: "generateAccessToken(username, refId, roles, perms)\nvalidateToken(token)\nparseAndValidateToken(token)\ngetUsernameFromToken(token)" },
+      { id: "JwtAuthenticationFilter", name: "JwtAuthenticationFilter", layer: "security", desc: "Extracts Bearer token from incoming request and populates Spring SecurityContext.", file: "security/JwtAuthenticationFilter.java", details: "doFilterInternal(request, response, chain)\nExtracts Authorization: Bearer <token>\nBuilds UserPrincipal" },
+      { id: "CorrelationIdFilter", name: "CorrelationIdFilter", layer: "security", desc: "Extracts or generates X-Correlation-Id and binds to MDC and DataAccessExecutionContext.", file: "filter/CorrelationIdFilter.java", details: "Order: HIGHEST_PRECEDENCE\nMDC.put('correlationId', ...)\nDataAccessExecutionContext.setCorrelationId(...)\nLogs HTTP request entry & duration" },
+      { id: "GlobalExceptionHandler", name: "GlobalExceptionHandler", layer: "security", desc: "Centralized ControllerAdvice transforming exceptions to uniform ApiResponse<T> envelope.", file: "exception/GlobalExceptionHandler.java", details: "400 Bad Request\n401 Unauthorized\n403 Forbidden\n404 Not Found\n405 Method Not Allowed\n409 Conflict\n423 Locked\n500 Database/Server Error" },
+
+      // Database & Infrastructure
+      { id: "PostgreSqlDB", name: "PostgreSQL (identity schema)", layer: "database", desc: "Relational persistence engine with Flyway migrations V1 through V11.", file: "db/migration/V1..V11", details: "Tables: iam_user, iam_role, iam_user_role, iam_permission, iam_role_permission, iam_refresh_token, iam_user_session, iam_login_attempt, iam_auth_audit, iam_password_history, iam_password_reset" },
+      { id: "DataAccessLib", name: "common:data-access", layer: "database", desc: "Reusable execution engine handling QueryExecutor, execution strategies, and transient retries.", file: "shared/common/data-access", details: "QueryExecutor\nExecutionStrategy\nPostgreSqlDialect\nDataAccessExecutionContext" },
+      { id: "SpringContextXml", name: "context.xml (Wiring)", layer: "database", desc: "Declarative property and setter dependency injection configuration.", file: "resources/context.xml", details: "Zero Constructor Injection\nPure Setter DI\nImported via @ImportResource" }
+    ];
+
+    // --- Edges / Dependencies ---
+    const rawLinks = [
+      // Controllers to Services
+      { source: "AuthController", target: "AuthenticationService", label: "delegates" },
+      { source: "UserController", target: "UserService", label: "delegates" },
+      { source: "RoleController", target: "RoleService", label: "delegates" },
+      { source: "PermissionController", target: "PermissionService", label: "delegates" },
+      { source: "SessionController", target: "SessionService", label: "delegates" },
+
+      // Cross-cutting to Controllers
+      { source: "CorrelationIdFilter", target: "AuthController", label: "intercepts" },
+      { source: "CorrelationIdFilter", target: "UserController", label: "intercepts" },
+      { source: "JwtAuthenticationFilter", target: "JwtTokenProvider", label: "validates with" },
+      { source: "JwtAuthenticationFilter", target: "UserController", label: "authenticates" },
+      { source: "JwtAuthenticationFilter", target: "RoleController", label: "authenticates" },
+
+      // AuthenticationService Orchestration
+      { source: "AuthenticationService", target: "UserRepository", label: "queries" },
+      { source: "AuthenticationService", target: "PasswordService", label: "verifies pwd" },
+      { source: "AuthenticationService", target: "TokenService", label: "creates tokens" },
+      { source: "AuthenticationService", target: "SessionService", label: "creates session" },
+      { source: "AuthenticationService", target: "AuditService", label: "audits login" },
+      { source: "AuthenticationService", target: "JwtTokenProvider", label: "issues JWT" },
+      { source: "AuthenticationService", target: "RoleRepository", label: "fetches roles" },
+      { source: "AuthenticationService", target: "PermissionRepository", label: "fetches perms" },
+
+      // UserService Orchestration
+      { source: "UserService", target: "UserRepository", label: "CRUD / OCC" },
+      { source: "UserService", target: "RoleRepository", label: "assigns role" },
+      { source: "UserService", target: "RoleService", label: "queries roles" },
+      { source: "UserService", target: "PasswordService", label: "hashes password" },
+      { source: "UserService", target: "AuditService", label: "audits lifecycle" },
+
+      // Role & Permission Services
+      { source: "RoleService", target: "RoleRepository", label: "queries/saves" },
+      { source: "RoleService", target: "PermissionRepository", label: "maps perms" },
+      { source: "PermissionService", target: "PermissionRepository", label: "queries/saves" },
+
+      // PasswordService
+      { source: "PasswordService", target: "PasswordHistoryRepository", label: "checks last 5" },
+      { source: "PasswordService", target: "PasswordResetRepository", label: "issues token" },
+      { source: "PasswordService", target: "UserRepository", label: "updates hash" },
+
+      // Token & Session Services
+      { source: "TokenService", target: "RefreshTokenRepository", label: "rotates token" },
+      { source: "TokenService", target: "AuditService", label: "alerts on reuse" },
+      { source: "SessionService", target: "UserSessionRepository", label: "persists session" },
+      { source: "SessionService", target: "UserRepository", label: "resolves user" },
+
+      // AuditService
+      { source: "AuditService", target: "LoginAttemptRepository", label: "logs attempt" },
+      { source: "AuditService", target: "AuthAuditRepository", label: "logs event" },
+
+      // Repositories to Domain Models
+      { source: "UserRepository", target: "IamUser", label: "maps to" },
+      { source: "RoleRepository", target: "IamRole", label: "maps to" },
+      { source: "PermissionRepository", target: "IamPermission", label: "maps to" },
+      { source: "RefreshTokenRepository", target: "IamRefreshToken", label: "maps to" },
+      { source: "UserSessionRepository", target: "IamUserSession", label: "maps to" },
+      { source: "LoginAttemptRepository", target: "IamLoginAttempt", label: "maps to" },
+      { source: "AuthAuditRepository", target: "IamAuthAudit", label: "maps to" },
+      { source: "PasswordHistoryRepository", target: "IamPasswordHistory", label: "maps to" },
+
+      // Repositories to Database & Library
+      { source: "UserRepository", target: "DataAccessLib", label: "delegates SQL" },
+      { source: "RoleRepository", target: "DataAccessLib", label: "delegates SQL" },
+      { source: "PermissionRepository", target: "DataAccessLib", label: "delegates SQL" },
+      { source: "RefreshTokenRepository", target: "DataAccessLib", label: "delegates SQL" },
+      { source: "DataAccessLib", target: "PostgreSqlDB", label: "executes via JDBC" },
+      { source: "SpringContextXml", target: "UserRepository", label: "wires bean" },
+      { source: "SpringContextXml", target: "AuthenticationService", label: "wires bean" }
+    ];
+
+    // Color Palette
+    const layerColors = {
+      controller: "#f43f5e",
+      service: "#3b82f6",
+      repository: "#10b981",
+      domain: "#f59e0b",
+      security: "#ec4899",
+      database: "#8b5cf6"
+    };
+
+    // State
+    const activeLayers = new Set(["controller", "service", "repository", "domain", "security", "database"]);
+    let searchQuery = "";
+    let selectedNode = null;
+    let hoveredNode = null;
+    let isPhysicsRunning = true;
+    let showLabels = true;
+
+    // Canvas setup
+    const container = document.getElementById("canvas-container");
+    const canvas = document.getElementById("graph-canvas");
+    const ctx = canvas.getContext("2d");
+
+    let width = container.clientWidth;
+    let height = container.clientHeight;
+    let transform = { x: width / 2, y: height / 2, k: 0.85 };
+    let isDragging = false;
+    let dragStart = { x: 0, y: 0 };
+    let draggedNode = null;
+
+    function resize() {
+      width = container.clientWidth;
+      height = container.clientHeight;
+      canvas.width = width * window.devicePixelRatio;
+      canvas.height = height * window.devicePixelRatio;
+      canvas.style.width = width + "px";
+      canvas.style.height = height + "px";
+      ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    // Prepare Node Positions
+    const nodes = rawNodes.map((n, i) => {
+      const angle = (i / rawNodes.length) * Math.PI * 2;
+      const radius = 220 + (i % 3) * 80;
+      return {
+        ...n,
+        x: Math.cos(angle) * radius,
+        y: Math.sin(angle) * radius,
+        vx: (Math.random() - 0.5) * 2,
+        vy: (Math.random() - 0.5) * 2,
+        radius: n.layer === "controller" ? 18 : (n.layer === "service" ? 16 : 14)
+      };
+    });
+
+    const nodeMap = new Map(nodes.map(n => [n.id, n]));
+    const links = rawLinks.map(l => ({
+      ...l,
+      sourceNode: nodeMap.get(l.source),
+      targetNode: nodeMap.get(l.target)
+    })).filter(l => l.sourceNode && l.targetNode);
+
+    // Simple Force Physics
+    function updatePhysics() {
+      if (!isPhysicsRunning) return;
+
+      const visibleNodes = nodes.filter(n => activeLayers.has(n.layer));
+      const kRepel = 2400;
+      const kAttract = 0.0035;
+      const dampening = 0.88;
+
+      // Repulsion between all nodes
+      for (let i = 0; i < visibleNodes.length; i++) {
+        for (let j = i + 1; j < visibleNodes.length; j++) {
+          const a = visibleNodes[i];
+          const b = visibleNodes[j];
+          let dx = b.x - a.x;
+          let dy = b.y - a.y;
+          let dist = Math.sqrt(dx * dx + dy * dy) || 1;
+          if (dist < 400) {
+            let force = kRepel / (dist * dist);
+            let fx = (dx / dist) * force;
+            let fy = (dy / dist) * force;
+            if (a !== draggedNode) { a.vx -= fx; a.vy -= fy; }
+            if (b !== draggedNode) { b.vx += fx; b.vy += fy; }
+          }
+        }
+      }
+
+      // Link attraction
+      for (const link of links) {
+        if (!activeLayers.has(link.sourceNode.layer) || !activeLayers.has(link.targetNode.layer)) continue;
+        const a = link.sourceNode;
+        const b = link.targetNode;
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        let dist = Math.sqrt(dx * dx + dy * dy) || 1;
+        let force = (dist - 120) * kAttract;
+        let fx = (dx / dist) * force;
+        let fy = (dy / dist) * force;
+        if (a !== draggedNode) { a.vx += fx; a.vy += fy; }
+        if (b !== draggedNode) { b.vx -= fx; b.vy -= fy; }
+      }
+
+      // Center gravity
+      for (const n of visibleNodes) {
+        if (n !== draggedNode) {
+          n.vx -= n.x * 0.0006;
+          n.vy -= n.y * 0.0006;
+          n.vx *= dampening;
+          n.vy *= dampening;
+          n.x += n.vx;
+          n.y += n.vy;
+        }
+      }
+    }
+
+    // Render loop
+    function render() {
+      ctx.clearRect(0, 0, width, height);
+      ctx.save();
+      ctx.translate(transform.x, transform.y);
+      ctx.scale(transform.k, transform.k);
+
+      const query = searchQuery.trim().toLowerCase();
+
+      // Draw Links
+      for (const link of links) {
+        if (!activeLayers.has(link.sourceNode.layer) || !activeLayers.has(link.targetNode.layer)) continue;
+
+        const isHighlighted = (selectedNode && (link.sourceNode === selectedNode || link.targetNode === selectedNode)) ||
+                              (hoveredNode && (link.sourceNode === hoveredNode || link.targetNode === hoveredNode));
+
+        ctx.beginPath();
+        ctx.moveTo(link.sourceNode.x, link.sourceNode.y);
+        ctx.lineTo(link.targetNode.x, link.targetNode.y);
+        ctx.strokeStyle = isHighlighted ? "#60a5fa" : (selectedNode || hoveredNode ? "rgba(51, 65, 85, 0.2)" : "rgba(51, 65, 85, 0.45)");
+        ctx.lineWidth = isHighlighted ? 2.5 : 1.2;
+        ctx.stroke();
+
+        // Edge label if enabled
+        if (showLabels && isHighlighted && link.label) {
+          const midX = (link.sourceNode.x + link.targetNode.x) / 2;
+          const midY = (link.sourceNode.y + link.targetNode.y) / 2;
+          ctx.font = "9px monospace";
+          ctx.fillStyle = "#93c5fd";
+          ctx.fillText(link.label, midX + 4, midY - 4);
+        }
+      }
+
+      // Draw Nodes
+      for (const node of nodes) {
+        if (!activeLayers.has(node.layer)) continue;
+
+        const isMatchesSearch = query.length > 0 && (
+          node.name.toLowerCase().includes(query) ||
+          node.desc.toLowerCase().includes(query) ||
+          node.details.toLowerCase().includes(query)
+        );
+
+        const isSelected = selectedNode === node;
+        const isHovered = hoveredNode === node;
+        const isNeighbor = (selectedNode && links.some(l => (l.sourceNode === selectedNode && l.targetNode === node) || (l.targetNode === selectedNode && l.sourceNode === node))) ||
+                           (hoveredNode && links.some(l => (l.sourceNode === hoveredNode && l.targetNode === node) || (l.targetNode === hoveredNode && l.sourceNode === node)));
+
+        const color = layerColors[node.layer] || "#94a3b8";
+
+        // Outer Halo for Selected / Search Match
+        if (isSelected || isMatchesSearch || isHovered) {
+          ctx.beginPath();
+          ctx.arc(node.x, node.y, node.radius + 8, 0, Math.PI * 2);
+          ctx.fillStyle = isSelected ? "rgba(59, 130, 246, 0.35)" : (isMatchesSearch ? "rgba(245, 158, 11, 0.35)" : "rgba(255, 255, 255, 0.15)");
+          ctx.fill();
+        }
+
+        // Node Circle
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+        ctx.fillStyle = (selectedNode || hoveredNode || query.length > 0) && !(isSelected || isHovered || isNeighbor || isMatchesSearch)
+          ? "rgba(30, 41, 59, 0.5)"
+          : color;
+        ctx.fill();
+        ctx.strokeStyle = isSelected ? "#fff" : "#1e293b";
+        ctx.lineWidth = isSelected ? 2.5 : 1.5;
+        ctx.stroke();
+
+        // Node Label
+        ctx.font = isSelected ? "bold 13px -apple-system, sans-serif" : "11px -apple-system, sans-serif";
+        ctx.fillStyle = (selectedNode || hoveredNode || query.length > 0) && !(isSelected || isHovered || isNeighbor || isMatchesSearch)
+          ? "#475569"
+          : "#f8fafc";
+        ctx.textAlign = "center";
+        ctx.fillText(node.name, node.x, node.y + node.radius + 14);
+      }
+
+      ctx.restore();
+    }
+
+    // Animation Tick
+    function tick() {
+      updatePhysics();
+      render();
+      requestAnimationFrame(tick);
+    }
+    tick();
+
+    // Mouse Interaction
+    function getMousePos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left - transform.x) / transform.k;
+      const y = (e.clientY - rect.top - transform.y) / transform.k;
+      return { x, y };
+    }
+
+    function findNodeAt(pos) {
+      for (let i = nodes.length - 1; i >= 0; i--) {
+        const n = nodes[i];
+        if (!activeLayers.has(n.layer)) continue;
+        const dx = pos.x - n.x;
+        const dy = pos.y - n.y;
+        if (dx * dx + dy * dy <= (n.radius + 4) * (n.radius + 4)) {
+          return n;
+        }
+      }
+      return null;
+    }
+
+    canvas.addEventListener("mousedown", (e) => {
+      const pos = getMousePos(e);
+      const hit = findNodeAt(pos);
+
+      if (hit) {
+        draggedNode = hit;
+        selectNode(hit);
+      } else {
+        isDragging = true;
+        dragStart = { x: e.clientX - transform.x, y: e.clientY - transform.y };
+      }
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (draggedNode) {
+        const pos = getMousePos(e);
+        draggedNode.x = pos.x;
+        draggedNode.y = pos.y;
+        draggedNode.vx = 0;
+        draggedNode.vy = 0;
+      } else if (isDragging) {
+        transform.x = e.clientX - dragStart.x;
+        transform.y = e.clientY - dragStart.y;
+      } else {
+        const pos = getMousePos(e);
+        hoveredNode = findNodeAt(pos);
+      }
+    });
+
+    window.addEventListener("mouseup", () => {
+      draggedNode = null;
+      isDragging = false;
+    });
+
+    canvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
+      const rect = canvas.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+
+      transform.x = mouseX - (mouseX - transform.x) * zoomFactor;
+      transform.y = mouseY - (mouseY - transform.y) * zoomFactor;
+      transform.k *= zoomFactor;
+      transform.k = Math.max(0.3, Math.min(transform.k, 3));
+    });
+
+    // Inspector Drawer Logic
+    const drawer = document.getElementById("inspector-drawer");
+    const drawerBadge = document.getElementById("drawer-badge");
+    const drawerTitle = document.getElementById("drawer-title");
+    const drawerSubtitle = document.getElementById("drawer-subtitle");
+    const drawerDesc = document.getElementById("drawer-desc");
+    const drawerInbound = document.getElementById("drawer-inbound");
+    const drawerOutbound = document.getElementById("drawer-outbound");
+    const drawerDetails = document.getElementById("drawer-details");
+    const drawerClose = document.getElementById("drawer-close");
+
+    function selectNode(node) {
+      selectedNode = node;
+      drawer.classList.remove("collapsed");
+
+      const color = layerColors[node.layer] || "#3b82f6";
+      drawerBadge.textContent = node.layer.toUpperCase();
+      drawerBadge.style.background = color + "25";
+      drawerBadge.style.color = color;
+      drawerBadge.style.border = `1px solid ${color}60`;
+
+      drawerTitle.textContent = node.name;
+      drawerSubtitle.textContent = node.file;
+      drawerDesc.textContent = node.desc;
+      drawerDetails.textContent = node.details;
+
+      // Inbound
+      const inbounds = links.filter(l => l.targetNode === node).map(l => l.sourceNode);
+      drawerInbound.innerHTML = inbounds.length > 0
+        ? inbounds.map(inNode => `<div class="conn-item" onclick="focusNode('${inNode.id}')"><span style="color:${layerColors[inNode.layer] || '#fff'}">●</span> ${inNode.name}</div>`).join("")
+        : "<span style='font-size:12px; color:#64748b;'>None (Entry Point)</span>";
+
+      // Outbound
+      const outbounds = links.filter(l => l.sourceNode === node).map(l => l.targetNode);
+      drawerOutbound.innerHTML = outbounds.length > 0
+        ? outbounds.map(outNode => `<div class="conn-item" onclick="focusNode('${outNode.id}')"><span style="color:${layerColors[outNode.layer] || '#fff'}">●</span> ${outNode.name}</div>`).join("")
+        : "<span style='font-size:12px; color:#64748b;'>None (Terminal Node)</span>";
+    }
+
+    window.focusNode = function(id) {
+      const node = nodeMap.get(id);
+      if (node) {
+        selectNode(node);
+        // Smooth pan towards node
+        transform.x = width / 2 - node.x * transform.k;
+        transform.y = height / 2 - node.y * transform.k;
+      }
+    };
+
+    drawerClose.addEventListener("click", () => {
+      drawer.classList.add("collapsed");
+      selectedNode = null;
+    });
+
+    // Toolbar Controls
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      transform = { x: width / 2, y: height / 2, k: 0.85 };
+    });
+
+    const btnPhysics = document.getElementById("btn-physics");
+    btnPhysics.addEventListener("click", () => {
+      isPhysicsRunning = !isPhysicsRunning;
+      btnPhysics.textContent = isPhysicsRunning ? "⏸️ Freeze" : "▶️ Run Physics";
+    });
+
+    const btnLabels = document.getElementById("btn-toggle-labels");
+    btnLabels.addEventListener("click", () => {
+      showLabels = !showLabels;
+      btnLabels.style.opacity = showLabels ? "1" : "0.5";
+    });
+
+    // Search input
+    document.getElementById("search-input").addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+    });
+
+    // Filter pills
+    document.querySelectorAll(".filter-pill").forEach(pill => {
+      pill.addEventListener("click", () => {
+        const layer = pill.getAttribute("data-layer");
+        if (activeLayers.has(layer)) {
+          activeLayers.delete(layer);
+          pill.classList.remove("active");
+        } else {
+          activeLayers.add(layer);
+          pill.classList.add("active");
+        }
+      });
+    });
+
+    // Auto-select AuthController on initial load
+    setTimeout(() => {
+      const auth = nodeMap.get("AuthController");
+      if (auth) selectNode(auth);
+    }, 400);
+  </script>
+</body>
+</html>

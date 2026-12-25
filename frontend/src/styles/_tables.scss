@@ -1,0 +1,91 @@
+/* ==========================================================================
+   DESIGN SYSTEM - DATA TABLES
+   Luminous Royal Indigo & Electric Violet Theme
+   ========================================================================== */
+
+.table-container {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+
+  &:hover {
+    box-shadow: var(--shadow-md);
+  }
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  font-size: var(--font-size-sm);
+
+  thead {
+    background-color: var(--bg-subtle);
+    border-bottom: 1px solid var(--border-default);
+
+    th {
+      padding: var(--space-3) var(--space-4);
+      font-weight: var(--font-weight-semibold);
+      font-size: 11px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+      text-wrap: balance;
+      border-bottom: 1px solid var(--border-default);
+
+      &.sortable {
+        cursor: pointer;
+        user-select: none;
+        transition: color var(--transition-fast), background-color var(--transition-fast);
+
+        &:hover {
+          color: var(--color-primary);
+          background-color: var(--bg-surface-hover);
+        }
+      }
+    }
+  }
+
+  tbody {
+    tr {
+      border-bottom: 1px solid var(--border-subtle);
+      transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1);
+
+      &:last-child td {
+        border-bottom: none;
+      }
+
+      &:hover {
+        background-color: var(--bg-surface-hover);
+      }
+
+      &.clickable {
+        cursor: pointer;
+
+        &:hover {
+          background-color: var(--color-primary-light);
+        }
+      }
+    }
+
+    td {
+      padding: 0.75rem var(--space-4);
+      color: var(--text-primary);
+      vertical-align: middle;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+  }
+}
+
+.table-empty {
+  padding: var(--space-12) var(--space-6);
+  text-align: center;
+  color: var(--text-muted);
+}

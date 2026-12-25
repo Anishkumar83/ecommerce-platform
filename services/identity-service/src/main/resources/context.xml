@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans
+                           http://www.springframework.org/schema/beans/spring-beans.xsd">
+
+    <!-- ======================================================== -->
+    <!-- REPOSITORY BEANS (NO CONSTRUCTOR INJECTION - SETTERS)     -->
+    <!-- ======================================================== -->
+
+    <bean id="userRepository" class="com.ecommerce.platform.identity.repository.UserRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+        <property name="paginationExecutor" ref="paginationExecutor"/>
+    </bean>
+
+    <bean id="roleRepository" class="com.ecommerce.platform.identity.repository.RoleRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+        <property name="paginationExecutor" ref="paginationExecutor"/>
+    </bean>
+
+    <bean id="permissionRepository" class="com.ecommerce.platform.identity.repository.PermissionRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+        <property name="paginationExecutor" ref="paginationExecutor"/>
+    </bean>
+
+    <bean id="refreshTokenRepository" class="com.ecommerce.platform.identity.repository.RefreshTokenRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+    </bean>
+
+    <bean id="loginAttemptRepository" class="com.ecommerce.platform.identity.repository.LoginAttemptRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+    </bean>
+
+    <bean id="authAuditRepository" class="com.ecommerce.platform.identity.repository.AuthAuditRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+    </bean>
+
+    <bean id="passwordHistoryRepository" class="com.ecommerce.platform.identity.repository.PasswordHistoryRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+    </bean>
+
+    <bean id="passwordResetRepository" class="com.ecommerce.platform.identity.repository.PasswordResetRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+    </bean>
+
+    <bean id="userSessionRepository" class="com.ecommerce.platform.identity.repository.UserSessionRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+        <property name="paginationExecutor" ref="paginationExecutor"/>
+    </bean>
+
+    <!-- ======================================================== -->
+    <!-- SECURITY INFRASTRUCTURE BEANS                             -->
+    <!-- ======================================================== -->
+
+    <bean id="jwtTokenProvider" class="com.ecommerce.platform.identity.security.JwtTokenProvider" init-method="init">
+        <property name="secretKey" value="${jwt.secret}"/>
+        <property name="accessTokenExpirationSeconds" value="900"/>
+        <property name="refreshTokenExpirationSeconds" value="604800"/>
+    </bean>
+
+    <bean id="jwtAuthenticationFilter" class="com.ecommerce.platform.identity.security.JwtAuthenticationFilter">
+        <property name="jwtTokenProvider" ref="jwtTokenProvider"/>
+    </bean>
+
+    <!-- ======================================================== -->
+    <!-- SERVICE BEANS (NO CONSTRUCTOR INJECTION - SETTERS)        -->
+    <!-- ======================================================== -->
+
+    <bean id="auditService" class="com.ecommerce.platform.identity.service.AuditServiceImpl">
+        <property name="authAuditRepository" ref="authAuditRepository"/>
+        <property name="loginAttemptRepository" ref="loginAttemptRepository"/>
+    </bean>
+
+    <bean id="tokenService" class="com.ecommerce.platform.identity.service.TokenServiceImpl">
+        <property name="refreshTokenRepository" ref="refreshTokenRepository"/>
+        <property name="auditService" ref="auditService"/>
+        <property name="refreshTokenValiditySeconds" value="604800"/>
+    </bean>
+
+    <bean id="passwordService" class="com.ecommerce.platform.identity.service.PasswordServiceImpl">
+        <property name="passwordEncoder" ref="passwordEncoder"/>
+        <property name="userRepository" ref="userRepository"/>
+        <property name="passwordHistoryRepository" ref="passwordHistoryRepository"/>
+        <property name="passwordResetRepository" ref="passwordResetRepository"/>
+        <property name="auditService" ref="auditService"/>
+    </bean>
+
+    <bean id="sessionService" class="com.ecommerce.platform.identity.service.SessionServiceImpl">
+        <property name="userSessionRepository" ref="userSessionRepository"/>
+        <property name="userRepository" ref="userRepository"/>
+        <property name="auditService" ref="auditService"/>
+        <property name="sessionValiditySeconds" value="86400"/>
+    </bean>
+
+    <bean id="roleService" class="com.ecommerce.platform.identity.service.RoleServiceImpl">
+        <property name="roleRepository" ref="roleRepository"/>
+        <property name="permissionRepository" ref="permissionRepository"/>
+        <property name="auditService" ref="auditService"/>
+    </bean>
+
+    <bean id="permissionService" class="com.ecommerce.platform.identity.service.PermissionServiceImpl">
+        <property name="permissionRepository" ref="permissionRepository"/>
+        <property name="auditService" ref="auditService"/>
+    </bean>
+
+    <bean id="userService" class="com.ecommerce.platform.identity.service.UserServiceImpl">
+        <property name="userRepository" ref="userRepository"/>
+        <property name="roleRepository" ref="roleRepository"/>
+        <property name="roleService" ref="roleService"/>
+        <property name="passwordService" ref="passwordService"/>
+        <property name="auditService" ref="auditService"/>
+    </bean>
+
+    <bean id="authenticationService" class="com.ecommerce.platform.identity.service.AuthenticationServiceImpl">
+        <property name="userRepository" ref="userRepository"/>
+        <property name="roleRepository" ref="roleRepository"/>
+        <property name="permissionRepository" ref="permissionRepository"/>
+        <property name="refreshTokenRepository" ref="refreshTokenRepository"/>
+        <property name="tokenService" ref="tokenService"/>
+        <property name="passwordService" ref="passwordService"/>
+        <property name="sessionService" ref="sessionService"/>
+        <property name="auditService" ref="auditService"/>
+        <property name="jwtTokenProvider" ref="jwtTokenProvider"/>
+    </bean>
+
+    <!-- ======================================================== -->
+    <!-- CONTROLLER BEANS (NO CONSTRUCTOR INJECTION - SETTERS)     -->
+    <!-- ======================================================== -->
+
+    <bean id="authController" class="com.ecommerce.platform.identity.controller.AuthController">
+        <property name="authenticationService" ref="authenticationService"/>
+    </bean>
+
+    <bean id="userController" class="com.ecommerce.platform.identity.controller.UserController">
+        <property name="userService" ref="userService"/>
+    </bean>
+
+    <bean id="roleController" class="com.ecommerce.platform.identity.controller.RoleController">
+        <property name="roleService" ref="roleService"/>
+    </bean>
+
+    <bean id="permissionController" class="com.ecommerce.platform.identity.controller.PermissionController">
+        <property name="permissionService" ref="permissionService"/>
+    </bean>
+
+    <bean id="sessionController" class="com.ecommerce.platform.identity.controller.SessionController">
+        <property name="sessionService" ref="sessionService"/>
+    </bean>
+
+</beans>

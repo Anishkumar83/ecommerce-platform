@@ -1,0 +1,260 @@
+{
+  "info": {
+    "_postman_id": "9f27a201-70bf-4f11-9a7e-workflow-engine-01",
+    "name": "Workflow Service API Collection",
+    "description": "Centralized, reusable, configuration-driven Workflow Engine for Enterprise Onboarding, KYC, Approvals, and Task Orchestration. 100% POST endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8083" },
+    { "key": "defRefId", "value": "WDEF20260927000000001" },
+    { "key": "instRefId", "value": "WINST20260927000000001" },
+    { "key": "businessRefId", "value": "PTY202609271200000001" }
+  ],
+  "item": [
+    {
+      "name": "1. Workflow Definitions",
+      "item": [
+        {
+          "name": "Create Workflow Definition",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"workflowCode\": \"PARTY_ONBOARDING\",\n  \"workflowName\": \"Party & Partner Onboarding\",\n  \"description\": \"Comprehensive onboarding process with automated KYC and compliance approval\",\n  \"configuration\": {\n    \"workflowCode\": \"PARTY_ONBOARDING\",\n    \"workflowName\": \"Party & Partner Onboarding\",\n    \"initialState\": \"ORGANIZATION_INFO\",\n    \"states\": [\n      {\n        \"stateCode\": \"ORGANIZATION_INFO\",\n        \"stateName\": \"Organization Information\",\n        \"stateType\": \"INPUT\",\n        \"category\": \"ONBOARDING\",\n        \"layout\": { \"x\": 100, \"y\": 150 },\n        \"fields\": [\n          { \"fieldCode\": \"legalName\", \"fieldName\": \"Legal Entity Name\", \"fieldType\": \"TEXT\", \"required\": true },\n          { \"fieldCode\": \"taxId\", \"fieldName\": \"Tax ID\", \"fieldType\": \"TEXT\", \"required\": true },\n          { \"fieldCode\": \"annualRevenue\", \"fieldName\": \"Annual Revenue\", \"fieldType\": \"NUMBER\", \"required\": true }\n        ],\n        \"actions\": [\n          { \"actionCode\": \"SUBMIT_INFO\", \"actionName\": \"Submit Information\", \"actionType\": \"PRIMARY\" }\n        ],\n        \"transitions\": [\n          { \"transitionCode\": \"T1\", \"fromState\": \"ORGANIZATION_INFO\", \"toState\": \"AUTOMATED_KYC\", \"actionCode\": \"SUBMIT_INFO\", \"priority\": 1 }\n        ]\n      },\n      {\n        \"stateCode\": \"AUTOMATED_KYC\",\n        \"stateName\": \"Automated Sanctions & KYC\",\n        \"stateType\": \"SYSTEM_TASK\",\n        \"category\": \"VERIFICATION\",\n        \"layout\": { \"x\": 380, \"y\": 150 },\n        \"execution\": {\n          \"serviceCode\": \"PARTY_SERVICE\",\n          \"endpoint\": \"/api/v1/parties/verify\",\n          \"httpMethod\": \"POST\",\n          \"handlerType\": \"REST\",\n          \"timeoutMs\": 5000\n        },\n        \"transitions\": [\n          {\n            \"transitionCode\": \"T2\",\n            \"fromState\": \"AUTOMATED_KYC\",\n            \"toState\": \"APPROVED\",\n            \"actionCode\": \"*\",\n            \"priority\": 1,\n            \"condition\": { \"conditionType\": \"EXPRESSION\", \"expression\": \"#data['annualRevenue'] >= 500000\" }\n          },\n          {\n            \"transitionCode\": \"T3\",\n            \"fromState\": \"AUTOMATED_KYC\",\n            \"toState\": \"COMPLIANCE_REVIEW\",\n            \"actionCode\": \"*\",\n            \"priority\": 2,\n            \"condition\": { \"conditionType\": \"ALWAYS_TRUE\" }\n          }\n        ]\n      },\n      {\n        \"stateCode\": \"COMPLIANCE_REVIEW\",\n        \"stateName\": \"Compliance Officer Review\",\n        \"stateType\": \"HUMAN_REVIEW\",\n        \"category\": \"APPROVAL\",\n        \"assigneeRole\": \"COMPLIANCE_OFFICER\",\n        \"layout\": { \"x\": 660, \"y\": 240 },\n        \"actions\": [\n          { \"actionCode\": \"APPROVE\", \"actionName\": \"Approve\", \"actionType\": \"PRIMARY\" },\n          { \"actionCode\": \"REJECT\", \"actionName\": \"Reject\", \"actionType\": \"DANGER\" }\n        ],\n        \"transitions\": [\n          { \"transitionCode\": \"T4\", \"fromState\": \"COMPLIANCE_REVIEW\", \"toState\": \"APPROVED\", \"actionCode\": \"APPROVE\", \"priority\": 1 },\n          { \"transitionCode\": \"T5\", \"fromState\": \"COMPLIANCE_REVIEW\", \"toState\": \"REJECTED\", \"actionCode\": \"REJECT\", \"priority\": 1 }\n        ]\n      },\n      {\n        \"stateCode\": \"APPROVED\",\n        \"stateName\": \"Approved & Active\",\n        \"stateType\": \"TERMINAL_SUCCESS\",\n        \"layout\": { \"x\": 940, \"y\": 150 }\n      },\n      {\n        \"stateCode\": \"REJECTED\",\n        \"stateName\": \"Declined\",\n        \"stateType\": \"TERMINAL_REJECT\",\n        \"layout\": { \"x\": 940, \"y\": 320 }\n      }\n    ]\n  },\n  \"actor\": \"ADMIN\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/workflow/definitions/create", "host": ["{{baseUrl}}"], "path": ["api", "v1", "workflow", "definitions", "create"] }
+          }
+        },
+        {
+          "name": "Validate Workflow Definition Graph",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"referenceId\": \"{{defRefId}}\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/workflow/definitions/validate", "host": ["{{baseUrl}}"], "path": ["api", "v1", "workflow", "definitions", "validate"] }
+          }
+        },
+        {
+          "name": "Publish Workflow Definition",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"referenceId\": \"{{defRefId}}\",\n  \"actor\": \"ADMIN\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/workflow/definitions/publish", "host": ["{{baseUrl}}"], "path": ["api", "v1", "workflow", "definitions", "publish"] }
+          }
+        },
+        {
+          "name": "Get Definition Details",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"workflowCode\": \"PARTY_ONBOARDING\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/workflow/definitions/get", "host": ["{{baseUrl}}"], "path": ["api", "v1", "workflow", "definitions", "get"] }
+          }
+        },
+        {
+          "name": "Search Definitions",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"page\": 0,\n  \"size\": 20\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/workflow/definitions/search", "host": ["{{baseUrl}}"], "path": ["api", "v1", "workflow", "definitions", "search"] }
+          }
+        },
+        {
+          "name": "Definition Catalog Stats",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/workflow/definitions/stats", "host": ["{{baseUrl}}"], "path": ["api", "v1", "workflow", "definitions", "stats"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Workflow Instances",
+      "item": [
+        {
+          "name": "Start Workflow Instance",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"workflowCode\": \"PARTY_ONBOARDING\",\n  \"businessReferenceId\": \"{{businessRefId}}\",\n  \"businessType\": \"PARTY\",\n  \"initialData\": {\n    \"channel\": \"WEB_PORTAL\"\n  },\n  \"actor\": \"ADMIN\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/workflow/instances/start", "host": ["{{baseUrl}}"], "path": ["api", "v1", "workflow", "instances", "start"] }
+          }
+        },
+        {
+          "name": "Execute State Action (Submit Info)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"instanceReferenceId\": \"{{instRefId}}\",\n  \"actionCode\": \"SUBMIT_INFO\",\n  \"data\": {\n    \"legalName\": \"Acme Technologies LLC\",\n    \"taxId\": \"TAX-998877\",\n    \"annualRevenue\": 850000\n  },\n  \"actor\": \"ADMIN\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/workflow/instances/execute-action", "host": ["{{baseUrl}}"], "path": ["api", "v1", "workflow", "instances", "execute-action"] }
+          }
+        },
+        {
+          "name": "Save State Draft Progress (Pause)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"instanceReferenceId\": \"{{instRefId}}\",\n  \"data\": {\n    \"legalName\": \"Draft Company Name\"\n  },\n  \"actor\": \"USER\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/workflow/instances/save-draft", "host": ["{{baseUrl}}"], "path": ["api", "v1", "workflow", "instances", "save-draft"] }
+          }
+        },
+        {
+          "name": "Get Instance Details",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"referenceId\": \"{{instRefId}}\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/workflow/instances/get", "host": ["{{baseUrl}}"], "path": ["api", "v1", "workflow", "instances", "get"] }
+          }
+        },
+        {
+          "name": "Search Instances",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"workflowCode\": \"PARTY_ONBOARDING\",\n  \"page\": 0,\n  \"size\": 20\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/workflow/instances/search", "host": ["{{baseUrl}}"], "path": ["api", "v1", "workflow", "instances", "search"] }
+          }
+        },
+        {
+          "name": "Retry Failed Task",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"instanceReferenceId\": \"{{instRefId}}\",\n  \"actor\": \"ADMIN\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/workflow/instances/retry", "host": ["{{baseUrl}}"], "path": ["api", "v1", "workflow", "instances", "retry"] }
+          }
+        },
+        {
+          "name": "Cancel Instance",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"instanceReferenceId\": \"{{instRefId}}\",\n  \"reason\": \"Applicant requested cancellation\",\n  \"actor\": \"ADMIN\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/workflow/instances/cancel", "host": ["{{baseUrl}}"], "path": ["api", "v1", "workflow", "instances", "cancel"] }
+          }
+        },
+        {
+          "name": "Instance Execution Stats",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/workflow/instances/stats", "host": ["{{baseUrl}}"], "path": ["api", "v1", "workflow", "instances", "stats"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Interactive Simulator",
+      "item": [
+        {
+          "name": "Simulate Workflow Path",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"workflowCode\": \"PARTY_ONBOARDING\",\n  \"initialData\": {\n    \"taxId\": \"TAX-123\",\n    \"annualRevenue\": 1200000\n  },\n  \"actionSequence\": [\n    {\n      \"actionCode\": \"SUBMIT_INFO\",\n      \"stepData\": { \"annualRevenue\": 1200000 }\n    }\n  ],\n  \"autoRunSystemTasks\": true\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/workflow/simulator/run", "host": ["{{baseUrl}}"], "path": ["api", "v1", "workflow", "simulator", "run"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Audit Ledgers",
+      "item": [
+        {
+          "name": "Search Audit Logs",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"page\": 0,\n  \"size\": 50\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/workflow/audits/search", "host": ["{{baseUrl}}"], "path": ["api", "v1", "workflow", "audits", "search"] }
+          }
+        }
+      ]
+    }
+  ]
+}

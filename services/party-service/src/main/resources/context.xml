@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans
+                           http://www.springframework.org/schema/beans/spring-beans.xsd">
+
+    <!-- ======================================================== -->
+    <!-- REPOSITORY BEANS (SETTER INJECTION, DEPENDS ON FLYWAY)   -->
+    <!-- ======================================================== -->
+
+    <bean id="partyRepository" class="com.ecommerce.platform.party.repository.PartyRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+        <property name="paginationExecutor" ref="paginationExecutor"/>
+    </bean>
+
+    <bean id="partyRoleRepository" class="com.ecommerce.platform.party.repository.PartyRoleRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+    </bean>
+
+    <bean id="partyUserRepository" class="com.ecommerce.platform.party.repository.PartyUserRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+        <property name="paginationExecutor" ref="paginationExecutor"/>
+    </bean>
+
+    <bean id="partyRelationRepository" class="com.ecommerce.platform.party.repository.PartyRelationRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+        <property name="paginationExecutor" ref="paginationExecutor"/>
+    </bean>
+
+    <bean id="partyAddressRepository" class="com.ecommerce.platform.party.repository.PartyAddressRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+        <property name="paginationExecutor" ref="paginationExecutor"/>
+    </bean>
+
+    <bean id="partyContactRepository" class="com.ecommerce.platform.party.repository.PartyContactRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+        <property name="paginationExecutor" ref="paginationExecutor"/>
+    </bean>
+
+    <bean id="partyAuditRepository" class="com.ecommerce.platform.party.repository.PartyAuditRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="paginationExecutor" ref="paginationExecutor"/>
+    </bean>
+
+    <!-- ======================================================== -->
+    <!-- CLIENT ADAPTERS                                          -->
+    <!-- ======================================================== -->
+
+    <!-- Mints short-lived service tokens so outbound calls to identity-service are
+         authenticated -- see docs/adr/README.md ADR-0004 and
+         docs/GAPS_AND_IMPROVEMENTS.md item A1. -->
+    <bean id="serviceTokenIssuer" class="com.ecommerce.platform.party.security.ServiceTokenIssuer">
+        <property name="serviceName" value="party-service"/>
+        <property name="secret" value="${jwt.secret}"/>
+    </bean>
+
+    <bean id="identityClient" class="com.ecommerce.platform.party.client.IdentityClientImpl" init-method="init">
+        <property name="serviceUrl" value="http://localhost:8081"/>
+        <property name="connectTimeoutMs" value="3000"/>
+        <property name="readTimeoutMs" value="5000"/>
+        <property name="serviceTokenIssuer" ref="serviceTokenIssuer"/>
+    </bean>
+
+    <!-- ======================================================== -->
+    <!-- SERVICE BEANS (SETTER INJECTION)                         -->
+    <!-- ======================================================== -->
+
+    <bean id="partyAuditService" class="com.ecommerce.platform.party.service.PartyAuditServiceImpl">
+        <property name="partyAuditRepository" ref="partyAuditRepository"/>
+        <property name="partyRepository" ref="partyRepository"/>
+    </bean>
+
+    <bean id="partyRoleService" class="com.ecommerce.platform.party.service.PartyRoleServiceImpl">
+        <property name="partyRepository" ref="partyRepository"/>
+        <property name="partyRoleRepository" ref="partyRoleRepository"/>
+        <property name="partyAuditService" ref="partyAuditService"/>
+    </bean>
+
+    <bean id="partyUserService" class="com.ecommerce.platform.party.service.PartyUserServiceImpl">
+        <property name="partyRepository" ref="partyRepository"/>
+        <property name="partyUserRepository" ref="partyUserRepository"/>
+        <property name="identityClient" ref="identityClient"/>
+        <property name="partyAuditService" ref="partyAuditService"/>
+    </bean>
+
+    <bean id="partyAddressService" class="com.ecommerce.platform.party.service.PartyAddressServiceImpl">
+        <property name="partyRepository" ref="partyRepository"/>
+        <property name="partyAddressRepository" ref="partyAddressRepository"/>
+        <property name="partyAuditService" ref="partyAuditService"/>
+    </bean>
+
+    <bean id="partyContactService" class="com.ecommerce.platform.party.service.PartyContactServiceImpl">
+        <property name="partyRepository" ref="partyRepository"/>
+        <property name="partyContactRepository" ref="partyContactRepository"/>
+        <property name="partyAuditService" ref="partyAuditService"/>
+    </bean>
+
+    <bean id="partyRelationService" class="com.ecommerce.platform.party.service.PartyRelationServiceImpl">
+        <property name="partyRepository" ref="partyRepository"/>
+        <property name="partyRoleRepository" ref="partyRoleRepository"/>
+        <property name="partyRelationRepository" ref="partyRelationRepository"/>
+        <property name="partyAuditService" ref="partyAuditService"/>
+    </bean>
+
+    <bean id="partyService" class="com.ecommerce.platform.party.service.PartyServiceImpl">
+        <property name="partyRepository" ref="partyRepository"/>
+        <property name="partyRoleRepository" ref="partyRoleRepository"/>
+        <property name="partyRoleService" ref="partyRoleService"/>
+        <property name="partyUserService" ref="partyUserService"/>
+        <property name="partyAddressService" ref="partyAddressService"/>
+        <property name="partyContactService" ref="partyContactService"/>
+        <property name="partyAuditService" ref="partyAuditService"/>
+    </bean>
+
+    <bean id="partyNetworkService" class="com.ecommerce.platform.party.service.PartyNetworkServiceImpl">
+        <property name="partyRepository" ref="partyRepository"/>
+        <property name="partyRoleRepository" ref="partyRoleRepository"/>
+        <property name="partyUserRepository" ref="partyUserRepository"/>
+        <property name="partyRelationRepository" ref="partyRelationRepository"/>
+        <property name="partyContactRepository" ref="partyContactRepository"/>
+        <property name="partyAuditService" ref="partyAuditService"/>
+        <property name="partyService" ref="partyService"/>
+    </bean>
+
+    <bean id="partyDemoSeeder" class="com.ecommerce.platform.party.seed.PartyDemoSeeder">
+        <property name="partyRepository" ref="partyRepository"/>
+        <property name="partyRoleRepository" ref="partyRoleRepository"/>
+        <property name="partyUserRepository" ref="partyUserRepository"/>
+        <property name="partyRelationRepository" ref="partyRelationRepository"/>
+    </bean>
+
+    <!-- ======================================================== -->
+    <!-- CONTROLLER BEANS (SETTER INJECTION)                      -->
+    <!-- ======================================================== -->
+
+    <bean id="partyController" class="com.ecommerce.platform.party.controller.PartyController">
+        <property name="partyService" ref="partyService"/>
+    </bean>
+
+    <bean id="partyRoleController" class="com.ecommerce.platform.party.controller.PartyRoleController">
+        <property name="partyRoleService" ref="partyRoleService"/>
+    </bean>
+
+    <bean id="partyUserController" class="com.ecommerce.platform.party.controller.PartyUserController">
+        <property name="partyUserService" ref="partyUserService"/>
+    </bean>
+
+    <bean id="partyAddressController" class="com.ecommerce.platform.party.controller.PartyAddressController">
+        <property name="partyAddressService" ref="partyAddressService"/>
+    </bean>
+
+    <bean id="partyContactController" class="com.ecommerce.platform.party.controller.PartyContactController">
+        <property name="partyContactService" ref="partyContactService"/>
+    </bean>
+
+    <bean id="partyRelationController" class="com.ecommerce.platform.party.controller.PartyRelationController">
+        <property name="partyRelationService" ref="partyRelationService"/>
+    </bean>
+
+    <bean id="partyAuditController" class="com.ecommerce.platform.party.controller.PartyAuditController">
+        <property name="partyAuditService" ref="partyAuditService"/>
+    </bean>
+
+    <bean id="partyNetworkController" class="com.ecommerce.platform.party.controller.PartyNetworkController">
+        <property name="partyNetworkService" ref="partyNetworkService"/>
+    </bean>
+
+</beans>

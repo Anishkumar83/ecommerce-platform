@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans
+                           http://www.springframework.org/schema/beans/spring-beans.xsd">
+
+    <!-- ======================================================== -->
+    <!-- REPOSITORY BEANS (SETTER INJECTION, DEPENDS ON FLYWAY)   -->
+    <!-- ======================================================== -->
+
+    <bean id="workflowDefinitionRepository" class="com.ecommerce.platform.workflow.repository.WorkflowDefinitionRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+        <property name="paginationExecutor" ref="paginationExecutor"/>
+    </bean>
+
+    <bean id="workflowInstanceRepository" class="com.ecommerce.platform.workflow.repository.WorkflowInstanceRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+        <property name="paginationExecutor" ref="paginationExecutor"/>
+    </bean>
+
+    <bean id="workflowInstanceDataRepository" class="com.ecommerce.platform.workflow.repository.WorkflowInstanceDataRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+    </bean>
+
+    <bean id="workflowInstanceAuditRepository" class="com.ecommerce.platform.workflow.repository.WorkflowInstanceAuditRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="paginationExecutor" ref="paginationExecutor"/>
+    </bean>
+
+    <!-- ======================================================== -->
+    <!-- ENGINE & EVALUATOR BEANS                                 -->
+    <!-- ======================================================== -->
+
+    <bean id="conditionEvaluator" class="com.ecommerce.platform.workflow.engine.ConditionEvaluator"/>
+
+    <bean id="workflowValidator" class="com.ecommerce.platform.workflow.engine.WorkflowValidator"/>
+
+    <!-- ======================================================== -->
+    <!-- TASK EXECUTORS                                           -->
+    <!-- ======================================================== -->
+
+    <!-- Mints short-lived service tokens so outbound SYSTEM_TASK calls to other
+         services are authenticated -- see docs/adr/README.md ADR-0004 and
+         docs/GAPS_AND_IMPROVEMENTS.md item A1. -->
+    <bean id="serviceTokenIssuer" class="com.ecommerce.platform.workflow.security.ServiceTokenIssuer">
+        <property name="serviceName" value="workflow-service"/>
+        <property name="secret" value="${jwt.secret}"/>
+    </bean>
+
+    <bean id="restTaskExecutor" class="com.ecommerce.platform.workflow.engine.executor.RestTaskExecutor">
+        <property name="serviceTokenIssuer" ref="serviceTokenIssuer"/>
+        <property name="serviceRegistry">
+            <map>
+                <entry key="PARTY_SERVICE" value="http://localhost:8082"/>
+                <entry key="IDENTITY_SERVICE" value="http://localhost:8081"/>
+                <entry key="PAYMENT_SERVICE" value="http://localhost:8084"/>
+                <entry key="ORDER_SERVICE" value="http://localhost:8085"/>
+            </map>
+        </property>
+    </bean>
+
+    <bean id="notificationTaskExecutor" class="com.ecommerce.platform.workflow.engine.executor.NotificationTaskExecutor"/>
+
+    <bean id="workflowTaskExecutorResolver" class="com.ecommerce.platform.workflow.engine.executor.WorkflowTaskExecutorResolver">
+        <property name="executors">
+            <list>
+                <ref bean="restTaskExecutor"/>
+                <ref bean="notificationTaskExecutor"/>
+            </list>
+        </property>
+    </bean>
+
+    <!-- ======================================================== -->
+    <!-- RETRY & FAILURE ORCHESTRATION BEANS                      -->
+    <!-- ======================================================== -->
+
+    <bean id="backoffCalculator" class="com.ecommerce.platform.workflow.engine.retry.BackoffCalculator"/>
+    <bean id="backoffDelayer" class="com.ecommerce.platform.workflow.engine.retry.ThreadSleepBackoffDelayer"/>
+    <bean id="failureClassifier" class="com.ecommerce.platform.workflow.engine.failure.FailureClassifier"/>
+
+    <!-- ======================================================== -->
+    <!-- ORCHESTRATION ENGINE                                     -->
+    <!-- ======================================================== -->
+
+    <bean id="workflowEngine" class="com.ecommerce.platform.workflow.engine.WorkflowEngineImpl">
+        <property name="workflowInstanceRepository" ref="workflowInstanceRepository"/>
+        <property name="workflowInstanceDataRepository" ref="workflowInstanceDataRepository"/>
+        <property name="workflowInstanceAuditRepository" ref="workflowInstanceAuditRepository"/>
+        <property name="conditionEvaluator" ref="conditionEvaluator"/>
+        <property name="taskExecutorResolver" ref="workflowTaskExecutorResolver"/>
+        <property name="backoffCalculator" ref="backoffCalculator"/>
+        <property name="backoffDelayer" ref="backoffDelayer"/>
+        <property name="failureClassifier" ref="failureClassifier"/>
+    </bean>
+
+    <!-- ======================================================== -->
+    <!-- SERVICE BEANS (SETTER INJECTION)                         -->
+    <!-- ======================================================== -->
+
+    <bean id="workflowDefinitionService" class="com.ecommerce.platform.workflow.service.WorkflowDefinitionServiceImpl">
+        <property name="workflowDefinitionRepository" ref="workflowDefinitionRepository"/>
+        <property name="workflowValidator" ref="workflowValidator"/>
+    </bean>
+
+    <bean id="workflowInstanceService" class="com.ecommerce.platform.workflow.service.WorkflowInstanceServiceImpl">
+        <property name="workflowInstanceRepository" ref="workflowInstanceRepository"/>
+        <property name="workflowDefinitionRepository" ref="workflowDefinitionRepository"/>
+        <property name="workflowInstanceDataRepository" ref="workflowInstanceDataRepository"/>
+        <property name="workflowInstanceAuditRepository" ref="workflowInstanceAuditRepository"/>
+        <property name="workflowEngine" ref="workflowEngine"/>
+        <property name="conditionEvaluator" ref="conditionEvaluator"/>
+    </bean>
+
+    <bean id="workflowSimulatorService" class="com.ecommerce.platform.workflow.service.WorkflowSimulatorServiceImpl">
+        <property name="workflowDefinitionRepository" ref="workflowDefinitionRepository"/>
+        <property name="conditionEvaluator" ref="conditionEvaluator"/>
+        <property name="workflowValidator" ref="workflowValidator"/>
+    </bean>
+
+    <bean id="workflowAuditService" class="com.ecommerce.platform.workflow.service.WorkflowAuditServiceImpl">
+        <property name="workflowInstanceAuditRepository" ref="workflowInstanceAuditRepository"/>
+    </bean>
+
+    <!-- ======================================================== -->
+    <!-- CONTROLLER BEANS (SETTER INJECTION)                      -->
+    <!-- ======================================================== -->
+
+    <bean id="workflowDefinitionController" class="com.ecommerce.platform.workflow.controller.WorkflowDefinitionController">
+        <property name="workflowDefinitionService" ref="workflowDefinitionService"/>
+    </bean>
+
+    <bean id="workflowInstanceController" class="com.ecommerce.platform.workflow.controller.WorkflowInstanceController">
+        <property name="workflowInstanceService" ref="workflowInstanceService"/>
+    </bean>
+
+    <bean id="workflowSimulatorController" class="com.ecommerce.platform.workflow.controller.WorkflowSimulatorController">
+        <property name="workflowSimulatorService" ref="workflowSimulatorService"/>
+        <property name="workflowDefinitionService" ref="workflowDefinitionService"/>
+    </bean>
+
+    <bean id="workflowAuditController" class="com.ecommerce.platform.workflow.controller.WorkflowAuditController">
+        <property name="workflowAuditService" ref="workflowAuditService"/>
+    </bean>
+
+</beans>

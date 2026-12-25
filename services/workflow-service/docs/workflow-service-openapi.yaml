@@ -1,0 +1,615 @@
+openapi: 3.0.3
+info:
+  title: Platform Workflow Service API
+  description: Centralized, reusable, configuration-driven state machine and business process engine for enterprise onboarding, KYC, approvals, and system orchestration.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8083
+    description: Local Workflow Service Instance
+paths:
+  /api/v1/workflow/definitions/create:
+    post:
+      summary: Create a new workflow definition draft
+      description: Persists a new workflow definition in DRAFT status. Automatically assigns version sequence.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWorkflowDefinitionRequest'
+      responses:
+        '200':
+          description: Workflow definition draft created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowDefinitionDetailResponse'
+
+  /api/v1/workflow/definitions/update:
+    post:
+      summary: Update existing workflow definition
+      description: Updates definition schema, states, fields, and routing rules for an existing definition.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateWorkflowDefinitionRequest'
+      responses:
+        '200':
+          description: Workflow definition updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowDefinitionDetailResponse'
+
+  /api/v1/workflow/definitions/publish:
+    post:
+      summary: Publish workflow definition
+      description: Validates graph integrity (reachability, orphan states, dead-ends) and transitions status to PUBLISHED & ACTIVE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishWorkflowDefinitionRequest'
+      responses:
+        '200':
+          description: Definition published and activated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowDefinitionDetailResponse'
+
+  /api/v1/workflow/definitions/validate:
+    post:
+      summary: Validate workflow definition graph
+      description: Evaluates graph structure, reachability from initial state, and field consistency without persisting.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ValidateWorkflowDefinitionRequest'
+      responses:
+        '200':
+          description: Validation result diagnostics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowValidationResponse'
+
+  /api/v1/workflow/definitions/get:
+    post:
+      summary: Get workflow definition details
+      description: Retrieves complete definition and parsed WorkflowConfig by referenceId, workflowCode + version, or id.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowDefinitionDetailRequest'
+      responses:
+        '200':
+          description: Definition details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowDefinitionDetailResponse'
+
+  /api/v1/workflow/definitions/search:
+    post:
+      summary: Search workflow definitions
+      description: Paginated search with query text, status, and code filtering.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowDefinitionSearchRequest'
+      responses:
+        '200':
+          description: Paginated list of definition summaries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageWorkflowDefinitionSummary'
+
+  /api/v1/workflow/definitions/stats:
+    post:
+      summary: Get definition catalog metrics
+      description: Returns counts of total, active, published, and draft definitions.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Catalog metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseMap'
+
+  /api/v1/workflow/instances/start:
+    post:
+      summary: Start a new workflow instance execution
+      description: Instantiates state machine for a business entity (e.g. party, creator, product) starting at initialState.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartWorkflowInstanceRequest'
+      responses:
+        '200':
+          description: Instance started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowInstanceDetailResponse'
+
+  /api/v1/workflow/instances/execute-action:
+    post:
+      summary: Execute an action in the current state
+      description: Submits state data and action trigger. Evaluates transition conditions and advances instance to next state.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecuteActionRequest'
+      responses:
+        '200':
+          description: Action executed and state advanced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowInstanceDetailResponse'
+
+  /api/v1/workflow/instances/save-draft:
+    post:
+      summary: Save state draft data without advancing
+      description: Persists intermediate form inputs for the current state and sets status to PAUSED (pause and resume later).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveInstanceDraftRequest'
+      responses:
+        '200':
+          description: State data draft persisted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowInstanceDetailResponse'
+
+  /api/v1/workflow/instances/get:
+    post:
+      summary: Get live workflow instance details
+      description: Retrieves instance status, current state schema, available action triggers, accumulated payload data, and recent audits.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowInstanceDetailRequest'
+      responses:
+        '200':
+          description: Runtime instance details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowInstanceDetailResponse'
+
+  /api/v1/workflow/instances/search:
+    post:
+      summary: Search runtime workflow instances
+      description: Paginated search filtering by businessReferenceId, workflowCode, businessType, and status.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowInstanceSearchRequest'
+      responses:
+        '200':
+          description: Paginated instances
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageWorkflowInstanceSummary'
+
+  /api/v1/workflow/instances/retry:
+    post:
+      summary: Retry failed system task
+      description: Re-executes the automated service task in the current failed state.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetryTaskRequest'
+      responses:
+        '200':
+          description: Task retried
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowInstanceDetailResponse'
+
+  /api/v1/workflow/instances/cancel:
+    post:
+      summary: Cancel active workflow execution
+      description: Terminates instance execution and sets status to CANCELLED.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelInstanceRequest'
+      responses:
+        '200':
+          description: Instance cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowInstanceDetailResponse'
+
+  /api/v1/workflow/instances/stats:
+    post:
+      summary: Get execution runtime statistics
+      description: Returns telemetry on in-progress, completed, paused, and failed executions.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Runtime telemetry metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowStatsResponse'
+
+  /api/v1/workflow/simulator/run:
+    post:
+      summary: Run dry-run execution simulation
+      description: Simulates complete execution paths or step sequences against mock payloads without database writes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimulateWorkflowRequest'
+      responses:
+        '200':
+          description: Simulation trace and diagnostics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowSimulationResponse'
+
+  /api/v1/workflow/audits/search:
+    post:
+      summary: Search chronological audit ledgers
+      description: Queries audit events by instance ID, state code, or event code.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowAuditSearchRequest'
+      responses:
+        '200':
+          description: Paginated audit records
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageWorkflowAuditSummary'
+
+components:
+  schemas:
+    CreateWorkflowDefinitionRequest:
+      type: object
+      required: [workflowCode, workflowName, configuration]
+      properties:
+        workflowCode:
+          type: string
+          example: PARTY_ONBOARDING
+        workflowName:
+          type: string
+          example: Party & Partner Onboarding
+        description:
+          type: string
+        configuration:
+          type: object
+        actor:
+          type: string
+          example: ADMIN
+
+    UpdateWorkflowDefinitionRequest:
+      type: object
+      required: [referenceId, configuration]
+      properties:
+        referenceId:
+          type: string
+          example: WDEF20260927000000001
+        workflowName:
+          type: string
+        description:
+          type: string
+        configuration:
+          type: object
+        actor:
+          type: string
+
+    PublishWorkflowDefinitionRequest:
+      type: object
+      required: [referenceId]
+      properties:
+        referenceId:
+          type: string
+        actor:
+          type: string
+
+    ValidateWorkflowDefinitionRequest:
+      type: object
+      properties:
+        referenceId:
+          type: string
+        configuration:
+          type: object
+
+    WorkflowDefinitionDetailRequest:
+      type: object
+      properties:
+        referenceId:
+          type: string
+        workflowCode:
+          type: string
+        version:
+          type: integer
+        id:
+          type: integer
+
+    WorkflowDefinitionSearchRequest:
+      type: object
+      properties:
+        query:
+          type: string
+        workflowCode:
+          type: string
+        statusCode:
+          type: string
+        page:
+          type: integer
+          default: 0
+        size:
+          type: integer
+          default: 20
+
+    StartWorkflowInstanceRequest:
+      type: object
+      required: [workflowCode, businessReferenceId, businessType]
+      properties:
+        workflowCode:
+          type: string
+          example: PARTY_ONBOARDING
+        workflowVersion:
+          type: integer
+          example: 1
+        businessReferenceId:
+          type: string
+          example: PTY202609271200000001
+        businessType:
+          type: string
+          example: PARTY
+        initialData:
+          type: object
+        actor:
+          type: string
+
+    ExecuteActionRequest:
+      type: object
+      required: [instanceReferenceId, actionCode]
+      properties:
+        instanceReferenceId:
+          type: string
+          example: WINST202609271200000001
+        actionCode:
+          type: string
+          example: SUBMIT_INFO
+        data:
+          type: object
+        actor:
+          type: string
+
+    SaveInstanceDraftRequest:
+      type: object
+      required: [instanceReferenceId]
+      properties:
+        instanceReferenceId:
+          type: string
+        data:
+          type: object
+        actor:
+          type: string
+
+    WorkflowInstanceDetailRequest:
+      type: object
+      properties:
+        referenceId:
+          type: string
+        businessReferenceId:
+          type: string
+        workflowCode:
+          type: string
+        id:
+          type: integer
+
+    WorkflowInstanceSearchRequest:
+      type: object
+      properties:
+        workflowCode:
+          type: string
+        businessReferenceId:
+          type: string
+        businessType:
+          type: string
+        statusCode:
+          type: string
+        page:
+          type: integer
+          default: 0
+        size:
+          type: integer
+          default: 20
+
+    RetryTaskRequest:
+      type: object
+      required: [instanceReferenceId]
+      properties:
+        instanceReferenceId:
+          type: string
+        actor:
+          type: string
+
+    CancelInstanceRequest:
+      type: object
+      required: [instanceReferenceId]
+      properties:
+        instanceReferenceId:
+          type: string
+        reason:
+          type: string
+        actor:
+          type: string
+
+    SimulateWorkflowRequest:
+      type: object
+      properties:
+        workflowCode:
+          type: string
+        workflowDefinitionReferenceId:
+          type: string
+        configuration:
+          type: object
+        initialData:
+          type: object
+        autoRunSystemTasks:
+          type: boolean
+          default: true
+        actionSequence:
+          type: array
+          items:
+            type: object
+            properties:
+              actionCode:
+                type: string
+              stepData:
+                type: object
+
+    WorkflowAuditSearchRequest:
+      type: object
+      properties:
+        workflowInstanceId:
+          type: integer
+        stateCode:
+          type: string
+        page:
+          type: integer
+          default: 0
+        size:
+          type: integer
+          default: 50
+
+    WorkflowDefinitionDetailResponse:
+      type: object
+      properties:
+        success: { type: boolean }
+        code: { type: string }
+        message: { type: string }
+        data: { type: object }
+
+    WorkflowInstanceDetailResponse:
+      type: object
+      properties:
+        success: { type: boolean }
+        code: { type: string }
+        message: { type: string }
+        data: { type: object }
+
+    WorkflowValidationResponse:
+      type: object
+      properties:
+        success: { type: boolean }
+        data:
+          type: object
+          properties:
+            valid: { type: boolean }
+            errors: { type: array, items: { type: string } }
+            warnings: { type: array, items: { type: string } }
+
+    WorkflowSimulationResponse:
+      type: object
+      properties:
+        success: { type: boolean }
+        data:
+          type: object
+          properties:
+            completed: { type: boolean }
+            finalState: { type: string }
+            finalStatus: { type: string }
+            path: { type: array, items: { type: string } }
+            accumulatedData: { type: object }
+
+    WorkflowStatsResponse:
+      type: object
+      properties:
+        success: { type: boolean }
+        data: { type: object }
+
+    ApiResponseMap:
+      type: object
+      properties:
+        success: { type: boolean }
+        data: { type: object }
+
+    PageWorkflowDefinitionSummary:
+      type: object
+      properties:
+        success: { type: boolean }
+        data:
+          type: object
+          properties:
+            items: { type: array, items: { type: object } }
+            totalElements: { type: integer }
+            totalPages: { type: integer }
+
+    PageWorkflowInstanceSummary:
+      type: object
+      properties:
+        success: { type: boolean }
+        data:
+          type: object
+          properties:
+            items: { type: array, items: { type: object } }
+            totalElements: { type: integer }
+            totalPages: { type: integer }
+
+    PageWorkflowAuditSummary:
+      type: object
+      properties:
+        success: { type: boolean }
+        data:
+          type: object
+          properties:
+            items: { type: array, items: { type: object } }
+            totalElements: { type: integer }
+            totalPages: { type: integer }
