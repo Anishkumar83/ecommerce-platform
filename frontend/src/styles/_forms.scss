@@ -1,0 +1,244 @@
+/* ==========================================================================
+   DESIGN SYSTEM - FORMS & BUTTONS
+   Luminous Royal Indigo & Electric Violet Theme
+   ========================================================================== */
+
+/* Button Hierarchy */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0.55rem 1.15rem;
+  font-family: var(--font-family);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.4;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+  outline: none;
+
+  &:focus-visible {
+    box-shadow: var(--focus-ring);
+  }
+
+  &:disabled, &.disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+}
+
+.btn-primary {
+  background: var(--color-primary-gradient);
+  background-color: var(--color-primary);
+  color: #ffffff !important;
+  border: 1px solid transparent;
+  font-weight: var(--font-weight-semibold);
+  box-shadow: 0 4px 14px -2px rgba(99, 102, 241, 0.45);
+
+  &:hover {
+    background: linear-gradient(135deg var(--in-oklch), #4338ca 0%, #6d28d9 60%, #0891b2 100%);
+    color: #ffffff !important;
+    transform: translateY(-1.5px);
+    box-shadow: 0 6px 20px -2px rgba(99, 102, 241, 0.55);
+  }
+
+  &:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 8px 0 rgba(99, 102, 241, 0.4);
+  }
+}
+
+.btn-secondary {
+  background: var(--bg-surface);
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-default);
+  font-weight: var(--font-weight-semibold);
+  box-shadow: var(--shadow-xs);
+
+  &:hover {
+    background: var(--bg-surface-hover);
+    border-color: var(--border-hover);
+    color: var(--color-primary) !important;
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-sm);
+  }
+
+  &:active {
+    transform: translateY(0);
+    background: var(--bg-surface-active);
+  }
+}
+
+[data-theme="dark"] .btn-secondary {
+  background: rgba(255, 255, 255, 0.06);
+  color: #f8fafc !important;
+  border-color: var(--border-default);
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: var(--border-hover);
+    color: #a5b4fc !important;
+  }
+}
+
+.btn-ghost {
+  background: var(--color-primary-light);
+  color: var(--color-primary) !important;
+  border: 1px solid var(--color-primary-border);
+  font-weight: var(--font-weight-semibold);
+
+  &:hover {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: #ffffff !important;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px 0 rgba(99, 102, 241, 0.35);
+  }
+}
+
+.btn-danger {
+  background: var(--color-danger);
+  color: #ffffff !important;
+  border-color: var(--color-danger);
+  box-shadow: 0 2px 8px -1px rgba(244, 63, 94, 0.35);
+
+  &:hover {
+    background: var(--color-danger-hover);
+    border-color: var(--color-danger-hover);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px -1px rgba(244, 63, 94, 0.45);
+  }
+}
+
+.btn-sm {
+  padding: 0.35rem 0.8rem;
+  font-size: var(--font-size-xs);
+  border-radius: var(--radius-sm);
+}
+
+.btn-lg {
+  padding: 0.75rem 1.5rem;
+  font-size: var(--font-size-base);
+  border-radius: var(--radius-lg);
+}
+
+.btn-icon {
+  padding: 0.5rem;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+
+  &:hover {
+    background: var(--bg-surface-hover);
+    color: var(--text-primary);
+  }
+
+  &.active {
+    background: var(--color-primary-light);
+    color: var(--color-primary);
+    border-color: var(--color-primary-border);
+  }
+}
+
+/* Form Controls */
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+}
+
+.form-label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  .required {
+    color: var(--color-danger);
+    margin-left: 2px;
+  }
+}
+
+.form-control {
+  width: 100%;
+  padding: 0.6rem 0.85rem;
+  font-family: var(--font-family);
+  font-size: var(--font-size-base);
+  color: var(--text-primary);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  outline: none;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast);
+
+  &::placeholder {
+    color: var(--text-muted);
+  }
+
+  &:hover:not(:disabled) {
+    border-color: var(--border-hover);
+  }
+
+  &:focus {
+    border-color: var(--border-focus);
+    box-shadow: var(--focus-ring);
+  }
+
+  &:disabled, &[readonly] {
+    background-color: var(--bg-inset);
+    color: var(--text-muted);
+    cursor: not-allowed;
+  }
+
+  &.is-invalid {
+    border-color: var(--color-danger);
+    &:focus {
+      box-shadow: var(--focus-ring-danger);
+    }
+  }
+
+  /* Modern Web Guidance: validate-input-after-interaction */
+  &:user-invalid {
+    border-color: var(--color-danger);
+    background-color: var(--color-danger-bg);
+  }
+
+  &:user-valid:not([readonly]) {
+    border-color: var(--color-success);
+  }
+}
+
+.form-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23818cf8' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 16px 12px;
+  padding-right: 2.25rem;
+}
+
+.form-hint {
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.form-error {
+  font-size: var(--font-size-xs);
+  color: var(--color-danger);
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}

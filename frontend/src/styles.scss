@@ -1,0 +1,65 @@
+/* ==========================================================================
+   GLOBAL STYLES & DESIGN SYSTEM BUNDLE
+   E-Commerce Platform Enterprise UI
+   ========================================================================== */
+
+@use './styles/variables';
+@use './styles/typography';
+@use './styles/layout';
+@use './styles/forms';
+@use './styles/tables';
+@use './styles/animations';
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+/* Reset default link styling */
+a {
+  color: var(--color-primary);
+  text-decoration: none;
+  transition: color var(--transition-fast);
+
+  &:hover {
+    color: var(--color-primary-hover);
+  }
+}
+
+/* Global scrollbar styling - Modern standard with fallback */
+html, body {
+  scrollbar-color: var(--border-default) transparent;
+  scrollbar-width: thin;
+}
+
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-default);
+    border-radius: var(--radius-full);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--border-strong);
+  }
+}
+
+/* Workflow Designer Full-Bleed Layout Override */
+.page-viewport:has(app-workflow-designer) {
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.page-viewport:has(app-workflow-designer) .page-content,
+.page-viewport:has(app-workflow-designer) .container-fluid {
+  max-width: 100% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  height: calc(100vh - var(--navbar-height, 64px));
+}
+

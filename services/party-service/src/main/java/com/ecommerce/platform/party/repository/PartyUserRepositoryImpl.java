@@ -1,0 +1,152 @@
+package com.ecommerce.platform.party.repository;
+
+import com.ecommerce.platform.data.jdbc.query.JdbcQueryExecutor;
+import com.ecommerce.platform.data.jdbc.update.JdbcUpdateExecutor;
+import com.ecommerce.platform.data.pagination.PageRequest;
+import com.ecommerce.platform.data.pagination.PageResult;
+import com.ecommerce.platform.data.pagination.PaginationExecutor;
+import com.ecommerce.platform.party.domain.PartyUser;
+import com.ecommerce.platform.party.dto.request.PartyUserSearchRequest;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.springframework.jdbc.core.RowMapper;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+@Setter
+@NoArgsConstructor
+public class PartyUserRepositoryImpl implements PartyUserRepository {
+
+    private JdbcQueryExecutor jdbcQueryExecutor;
+    private JdbcUpdateExecutor jdbcUpdateExecutor;
+    private PaginationExecutor paginationExecutor;
+
+    public static final RowMapper<PartyUser> ROW_MAPPER = (rs, rowNum) -> {
+        PartyUser u = new PartyUser();
+        u.setId(rs.getLong("id"));
+        u.setReferenceId(rs.getString("reference_id"));
+        u.setPartyId(rs.getLong("party_id"));
+        u.setUserId(rs.getLong("user_id"));
+        u.setUserReferenceId(rs.getString("user_reference_id"));
+        u.setRelationCode(rs.getString("relation_code"));
+        u.setStatusCode(rs.getString("status_code"));
+        u.setActiveCode(rs.getString("active_code"));
+        u.setVersion(rs.getLong("version"));
+        Timestamp ca = rs.getTimestamp("created_at");
+        u.setCreatedAt(ca != null ? ca.toInstant() : null);
+        Timestamp ua = rs.getTimestamp("updated_at");
+        u.setUpdatedAt(ua != null ? ua.toInstant() : null);
+        u.setCreatedBy(rs.getString("created_by"));
+        u.setUpdatedBy(rs.getString("updated_by"));
+        return u;
+    };
+
+    @Override
+    public PartyUser save(PartyUser partyUser) {
+        String sql = "INSERT INTO party_mgmt.party_user (reference_id, party_id, user_id, user_reference_id, " +
+                "relation_code, status_code, active_code, version, created_at, updated_at, created_by, updated_by) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id";
+
+        Instant now = Instant.now();
+        if (partyUser.getCreatedAt() == null) partyUser.setCreatedAt(now);
+        if (partyUser.getUpdatedAt() == null) partyUser.setUpdatedAt(now);
+        if (partyUser.getVersion() == null) partyUser.setVersion(0L);
+        if (partyUser.getStatusCode() == null) partyUser.setStatusCode("ACTIVE");
+        if (partyUser.getActiveCode() == null) partyUser.setActiveCode("ACTV");
+        if (partyUser.getCreatedBy() == null) partyUser.setCreatedBy("SYSTEM");
+        if (partyUser.getUpdatedBy() == null) partyUser.setUpdatedBy("SYSTEM");
+
+        Long id = jdbcQueryExecutor.queryForObject(
+                sql,
+                (rs, rowNum) -> rs.getLong(1),
+                partyUser.getReferenceId(),
+                partyUser.getPartyId(),
+                partyUser.getUserId(),
+                partyUser.getUserReferenceId(),
+                partyUser.getRelationCode(),
+                partyUser.getStatusCode(),
+                partyUser.getActiveCode(),
+                partyUser.getVersion(),
+                Timestamp.from(partyUser.getCreatedAt()),
+                Timestamp.from(partyUser.getUpdatedAt()),
+                partyUser.getCreatedBy(),
+                partyUser.getUpdatedBy()
+        );
+        partyUser.setId(id);
+        return partyUser;
+    }
+
+    @Override
+    public int updateStatus(Long id, String statusCode, String activeCode, Long expectedVersion) {
+        String sql = "UPDATE party_mgmt.party_user SET status_code = ?, active_code = ?, version = version + 1, " +
+                "updated_at = CURRENT_TIMESTAMP WHERE id = ? AND version = ?";
+        return jdbcUpdateExecutor.update(sql, statusCode, activeCode, id, expectedVersion);
+    }
+
+    @Override
+    public Optional<PartyUser> findById(Long id) {
+        String sql = "SELECT * FROM party_mgmt.party_user WHERE id = ?";
+        return jdbcQueryExecutor.queryForOptional(sql, ROW_MAPPER, id);
+    }
+
+    @Override
+    public Optional<PartyUser> findByReferenceId(String referenceId) {
+        String sql = "SELECT * FROM party_mgmt.party_user WHERE reference_id = ?";
+        return jdbcQueryExecutor.queryForOptional(sql, ROW_MAPPER, referenceId);
+    }
+
+    @Override
+    public Optional<PartyUser> findByPartyIdAndUserIdAndRelationCode(Long partyId, Long userId, String relationCode) {
+        String sql = "SELECT * FROM party_mgmt.party_user WHERE party_id = ? AND user_id = ? AND relation_code = ?";
+        return jdbcQueryExecutor.queryForOptional(sql, ROW_MAPPER, partyId, userId, relationCode);
+    }
+
+    @Override
+    public List<PartyUser> findByPartyId(Long partyId) {
+        String sql = "SELECT * FROM party_mgmt.party_user WHERE party_id = ? ORDER BY id ASC";
+        return jdbcQueryExecutor.queryForList(sql, ROW_MAPPER, partyId);
+    }
+
+    @Override
+    public List<PartyUser> findActiveByPartyId(Long partyId) {
+        String sql = "SELECT * FROM party_mgmt.party_user WHERE party_id = ? AND active_code = 'ACTV' ORDER BY id ASC";
+        return jdbcQueryExecutor.queryForList(sql, ROW_MAPPER, partyId);
+    }
+
+    @Override
+    public List<PartyUser> findByUserId(Long userId) {
+        String sql = "SELECT * FROM party_mgmt.party_user WHERE user_id = ? AND active_code = 'ACTV' ORDER BY id ASC";
+        return jdbcQueryExecutor.queryForList(sql, ROW_MAPPER, userId);
+    }
+
+    @Override
+    public PageResult<PartyUser> search(PartyUserSearchRequest request, Long partyId) {
+        StringBuilder sql = new StringBuilder("SELECT * FROM party_mgmt.party_user WHERE 1=1");
+        List<Object> params = new ArrayList<>();
+
+        if (partyId != null) {
+            sql.append(" AND party_id = ?");
+            params.add(partyId);
+        }
+        if (request.getUserReferenceId() != null && !request.getUserReferenceId().isBlank()) {
+            sql.append(" AND user_reference_id = ?");
+            params.add(request.getUserReferenceId());
+        }
+        if (request.getRelationCode() != null && !request.getRelationCode().isBlank()) {
+            sql.append(" AND relation_code = ?");
+            params.add(request.getRelationCode());
+        }
+        if (request.getActiveCode() != null && !request.getActiveCode().isBlank()) {
+            sql.append(" AND active_code = ?");
+            params.add(request.getActiveCode());
+        }
+
+        sql.append(" ORDER BY id DESC");
+        PageRequest pageRequest = PageRequest.of(request.getPage(), request.getSize());
+        return paginationExecutor.paginate(sql.toString(), pageRequest, ROW_MAPPER, params.toArray());
+    }
+}

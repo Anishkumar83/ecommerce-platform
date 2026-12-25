@@ -1,0 +1,30 @@
+package com.ecommerce.platform.party.domain;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
+
+import java.time.Instant;
+
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@ToString
+public class PartyRole {
+    private Long id;
+    private String referenceId;
+    private Long partyId;
+    private String roleCode;     // CUSTOMER, PARTNER, CREATOR, INFLUENCER, SELLER
+    private String statusCode;   // ACTIVE, INACTIVE
+    private String activeCode;   // ACTV, INACTV
+    private Long version;
+    private Instant createdAt;
+    private Instant updatedAt;
+    private String createdBy;
+    private String updatedBy;
+}

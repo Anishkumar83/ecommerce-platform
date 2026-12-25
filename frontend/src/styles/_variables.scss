@@ -1,0 +1,283 @@
+/* ==========================================================================
+   DESIGN SYSTEM - CSS VARIABLES & THEME TOKENS
+   Pure SCSS architecture for E-Commerce Platform UI
+   Luminous Royal Indigo & Electric Violet Enterprise Theme
+   ========================================================================== */
+
+:root {
+  /* Color interpolation space capability tokens (progressive enhancement) */
+  --in-oklab: ;
+  --in-oklch: ;
+}
+
+@supports (linear-gradient(in oklab, white, black)) {
+  :root {
+    --in-oklab: in oklab;
+    --in-oklch: in oklch;
+  }
+}
+
+:root {
+  /* Brand Primary - Luminous Royal Indigo & Electric Violet Palette */
+  --color-primary-50: #eef2ff;
+  --color-primary-100: #e0e7ff;
+  --color-primary-200: #c7d2fe;
+  --color-primary-300: #a5b4fc;
+  --color-primary-400: #818cf8;
+  --color-primary-500: #6366f1;
+  --color-primary: #4f46e5;
+  --color-primary-hover: #4338ca;
+  --color-primary-active: #3730a3;
+  --color-primary-light: rgba(99, 102, 241, 0.10);
+  --color-primary-border: rgba(99, 102, 241, 0.28);
+  --color-primary-gradient: linear-gradient(135deg var(--in-oklch), #4f46e5 0%, #7c3aed 55%, #06b6d4 100%);
+  --color-primary-gradient-subtle: linear-gradient(135deg var(--in-oklab), #f5f3ff 0%, #eef2ff 100%);
+  --color-primary-glow: rgba(99, 102, 241, 0.35);
+
+  /* Brand Secondary / Radiant Accents */
+  --color-accent: #06b6d4;
+  --color-accent-hover: #0891b2;
+  --color-accent-gradient: linear-gradient(135deg var(--in-oklch), #6366f1 0%, #06b6d4 100%);
+  --color-accent-pink: #ec4899;
+  --color-accent-violet: #8b5cf6;
+
+  /* Semantic - Success (Emerald Mint) */
+  --color-success: #10b981;
+  --color-success-hover: #059669;
+  --color-success-bg: rgba(16, 185, 129, 0.09);
+  --color-success-border: rgba(16, 185, 129, 0.28);
+  --color-success-gradient: linear-gradient(135deg var(--in-oklch), #10b981 0%, #059669 100%);
+
+  /* Semantic - Warning (Warm Honey Amber) */
+  --color-warning: #f59e0b;
+  --color-warning-hover: #d97706;
+  --color-warning-bg: rgba(245, 158, 11, 0.09);
+  --color-warning-border: rgba(245, 158, 11, 0.28);
+  --color-warning-gradient: linear-gradient(135deg var(--in-oklch), #f59e0b 0%, #d97706 100%);
+
+  /* Semantic - Danger/Error (Vibrant Rose Coral) */
+  --color-danger: #f43f5e;
+  --color-danger-hover: #e11d48;
+  --color-danger-bg: rgba(244, 63, 94, 0.09);
+  --color-danger-border: rgba(244, 63, 94, 0.28);
+  --color-danger-gradient: linear-gradient(135deg var(--in-oklch), #f43f5e 0%, #be123c 100%);
+
+  /* Semantic - Info (Sapphire Blue) */
+  --color-info: #3b82f6;
+  --color-info-hover: #2563eb;
+  --color-info-bg: rgba(59, 130, 246, 0.09);
+  --color-info-border: rgba(59, 130, 246, 0.28);
+
+  /* Status Badges - Light Mode */
+  --status-active: #059669;
+  --status-active-bg: #ecfdf5;
+  --status-active-border: #a7f3d0;
+
+  --status-inactive: #64748b;
+  --status-inactive-bg: #f8fafc;
+  --status-inactive-border: #e2e8f0;
+
+  --status-locked: #e11d48;
+  --status-locked-bg: #fff1f2;
+  --status-locked-border: #fecdd3;
+
+  --status-suspended: #d97706;
+  --status-suspended-bg: #fffbeb;
+  --status-suspended-border: #fde68a;
+
+  --status-disabled: #64748b;
+  --status-disabled-bg: #f1f5f9;
+  --status-disabled-border: #e2e8f0;
+
+  --status-pending: #4f46e5;
+  --status-pending-bg: #eef2ff;
+  --status-pending-border: #c7d2fe;
+
+  --status-expired: #7c3aed;
+  --status-expired-bg: #f5f3ff;
+  --status-expired-border: #ddd6fe;
+
+  /* Typography */
+  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', Menlo, Monaco, Consolas, monospace;
+
+  --font-size-xs: 0.75rem;    /* 12px */
+  --font-size-sm: 0.84375rem; /* 13.5px */
+  --font-size-base: 0.9375rem;/* 15px */
+  --font-size-md: 1rem;       /* 16px */
+  --font-size-lg: 1.125rem;   /* 18px */
+  --font-size-xl: 1.25rem;    /* 20px */
+  --font-size-2xl: 1.5rem;    /* 24px */
+  --font-size-3xl: 1.875rem;  /* 30px */
+
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --line-height-tight: 1.25;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.625;
+
+  /* Spacing Scale */
+  --space-0: 0px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Border Radii */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --radius-full: 9999px;
+
+  /* Layout Dimensions */
+  --sidebar-width-expanded: 260px;
+  --sidebar-width-collapsed: 72px;
+  --navbar-height: 64px;
+  --content-max-width: 1440px;
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow: 350ms cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-spring: 280ms cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Light Theme (Default) - Luxurious Porcelain & Crisp Alabaster with Indigo Highlights */
+  color-scheme: light;
+  --bg-canvas: #f6f8fb;
+  --bg-surface: #ffffff;
+  --bg-surface-hover: #f8fafd;
+  --bg-surface-active: #f1f4f9;
+  --bg-subtle: #f9fbfe;
+  --bg-inset: #f1f4f9;
+  --bg-overlay: rgba(15, 23, 42, 0.55);
+
+  /* Glassmorphism Frosted Surfaces */
+  --glass-bg: rgba(255, 255, 255, 0.88);
+  --glass-border: rgba(226, 232, 240, 0.85);
+  --glass-blur: blur(16px);
+  --glass-shadow: 0 4px 28px -2px rgba(15, 23, 42, 0.06);
+
+  /* Designer Sidebar Tokens */
+  --side-bg: var(--bg-surface);
+  --side-border: var(--border-default);
+  --side-text-primary: var(--text-primary);
+  --side-text-secondary: var(--text-secondary);
+  --side-card-bg: var(--bg-subtle);
+  --side-card-border: var(--border-subtle);
+  --side-card-hover: var(--bg-surface-hover);
+
+  /* Canvas Visuals */
+  --canvas-bg: #f8fafc;
+  --canvas-dots: #cbd5e1;
+
+  --border-subtle: #f1f5f9;
+  --border-default: #e5e9f2;
+  --border-strong: #cbd5e1;
+  --border-hover: #6366f1;
+  --border-focus: #4f46e5;
+
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --text-inverse: #ffffff;
+  --text-bright: var(--text-primary);
+
+  /* Focus States */
+  --focus-ring: 0 0 0 3px rgba(99, 102, 241, 0.25);
+  --focus-ring-danger: 0 0 0 3px rgba(244, 63, 94, 0.25);
+
+  /* Multi-stop Ambient & Key Layered Shadows */
+  --shadow-xs: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 1px 3px 0 rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(99, 102, 241, 0.04);
+  --shadow-md: 0 4px 14px -2px rgba(15, 23, 42, 0.07), 0 2px 6px -2px rgba(99, 102, 241, 0.04);
+  --shadow-lg: 0 12px 28px -4px rgba(15, 23, 42, 0.09), 0 4px 10px -2px rgba(99, 102, 241, 0.05);
+  --shadow-xl: 0 24px 44px -6px rgba(15, 23, 42, 0.12), 0 8px 18px -4px rgba(99, 102, 241, 0.06);
+  --shadow-glow: 0 0 32px 2px rgba(99, 102, 241, 0.30);
+  --shadow-glow-success: 0 0 28px 2px rgba(16, 185, 129, 0.32);
+}
+
+/* ==========================================================================
+   Dark Theme Overrides - Cosmic Obsidian & Luminous Indigo Highlights
+   ========================================================================== */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #090d16;
+  --bg-surface: #111827;
+  --bg-surface-hover: #1e293b;
+  --bg-surface-active: #283548;
+  --bg-subtle: #141d2e;
+  --bg-inset: #0c121e;
+  --bg-overlay: rgba(0, 0, 0, 0.75);
+
+  /* Glassmorphism Dark */
+  --glass-bg: rgba(17, 24, 39, 0.88);
+  --glass-border: rgba(45, 55, 72, 0.75);
+  --glass-blur: blur(16px);
+  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+
+  /* Canvas Visuals Dark */
+  --canvas-bg: #0b1120;
+  --canvas-dots: #1e293b;
+
+  --border-subtle: #1e293b;
+  --border-default: #1f293d;
+  --border-strong: #374151;
+  --border-hover: #818cf8;
+  --border-focus: #818cf8;
+
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --text-inverse: #0f172a;
+  --text-bright: var(--text-primary);
+
+  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.45);
+  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.55), 0 2px 4px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 10px -1px rgba(0, 0, 0, 0.6), 0 2px 6px -2px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 14px 24px -3px rgba(0, 0, 0, 0.65), 0 4px 10px -4px rgba(0, 0, 0, 0.5);
+  --shadow-xl: 0 26px 36px -5px rgba(0, 0, 0, 0.75), 0 8px 14px -6px rgba(0, 0, 0, 0.55);
+  --shadow-glow: 0 0 32px 2px rgba(129, 140, 248, 0.35);
+  --shadow-glow-success: 0 0 28px 2px rgba(16, 185, 129, 0.35);
+
+  /* Dark mode badge adjustments */
+  --status-active: #34d399;
+  --status-active-bg: rgba(16, 185, 129, 0.16);
+  --status-active-border: rgba(16, 185, 129, 0.38);
+
+  --status-inactive: #94a3b8;
+  --status-inactive-bg: rgba(148, 163, 184, 0.14);
+  --status-inactive-border: rgba(148, 163, 184, 0.28);
+
+  --status-locked: #fb7185;
+  --status-locked-bg: rgba(244, 63, 94, 0.16);
+  --status-locked-border: rgba(244, 63, 94, 0.38);
+
+  --status-suspended: #fbbf24;
+  --status-suspended-bg: rgba(245, 158, 11, 0.16);
+  --status-suspended-border: rgba(245, 158, 11, 0.38);
+
+  --status-disabled: #9ca3af;
+  --status-disabled-bg: rgba(107, 114, 128, 0.16);
+  --status-disabled-border: rgba(107, 114, 128, 0.32);
+
+  --status-pending: #a5b4fc;
+  --status-pending-bg: rgba(99, 102, 241, 0.16);
+  --status-pending-border: rgba(99, 102, 241, 0.38);
+
+  --status-expired: #c084fc;
+  --status-expired-bg: rgba(168, 85, 247, 0.16);
+  --status-expired-border: rgba(168, 85, 247, 0.38);
+
+  --focus-ring: 0 0 0 3px rgba(129, 140, 248, 0.3);
+}

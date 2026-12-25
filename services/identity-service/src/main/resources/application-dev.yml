@@ -1,0 +1,6 @@
+logging:
+  level:
+    root: INFO
+    com.ecommerce.platform: DEBUG
+    org.springframework.security: INFO
+    org.springframework.jdbc: DEBUG
