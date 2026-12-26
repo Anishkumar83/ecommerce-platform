@@ -51,10 +51,30 @@ class WorkflowRepositoriesIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void dailyRunsCountsRunsStartedToday() {
+        long before = instances.getDailyRuns().getLast().started();
+        newInstance();
+        var days = instances.getDailyRuns();
+        assertEquals(30, days.size());
+        assertEquals(before + 1, days.getLast().started());
+    }
+
+    @Test
     void seededOnboardingDefinitionKeepsRuntimePlaceholders() {
         WorkflowDefinition seeded = definitions.findLatestActiveByWorkflowCode("PARTNER_ONBOARDING").orElseThrow();
         assertEquals(2L, seeded.getVersion());
         assertTrue(seeded.getConfigurationJson().contains("${businessReferenceId}"));
+    }
+
+    @Test
+    void draftNeverReplacesThePublishedVersionForNewRuns() {
+        WorkflowDefinition published = newDefinition();
+        published.setStatusCode("PUBLISHED");
+        definitions.update(published);
+        definitions.save(WorkflowDefinition.builder().referenceId(unique("WDEF")).workflowCode(published.getWorkflowCode())
+                .workflowName("Next").version(99L).statusCode("DRAFT").activeCode("ACTV").configurationJson("{}")
+                .createdBy("IT").updatedBy("IT").build());
+        assertEquals(published.getReferenceId(), definitions.findLatestActiveByWorkflowCode(published.getWorkflowCode()).orElseThrow().getReferenceId());
     }
 
     @Test

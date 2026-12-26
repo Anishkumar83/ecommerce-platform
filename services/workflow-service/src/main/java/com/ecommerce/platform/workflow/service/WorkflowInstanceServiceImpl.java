@@ -302,6 +302,7 @@ public class WorkflowInstanceServiceImpl implements WorkflowInstanceService {
                 .pausedInstances(pausedInst)
                 .statusDistribution(statusDist)
                 .workflowDistribution(wfDist)
+                .dailyRuns(workflowInstanceRepository.getDailyRuns())
                 .build();
     }
 

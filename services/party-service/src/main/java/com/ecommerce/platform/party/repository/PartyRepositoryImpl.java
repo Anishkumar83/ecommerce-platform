@@ -1,5 +1,6 @@
 package com.ecommerce.platform.party.repository;
 
+import com.ecommerce.platform.party.dto.response.DailyPartyCount;
 import com.ecommerce.platform.data.exception.DataAccessOptimisticLockException;
 import com.ecommerce.platform.data.filter.FieldWhitelist;
 import com.ecommerce.platform.data.filter.FilterCriteria;
@@ -221,6 +222,21 @@ public class PartyRepositoryImpl implements PartyRepository {
     @Override
     public long countTotalParties() {
         return jdbcQueryExecutor.queryForObject("SELECT COUNT(1) FROM party_mgmt.party", (rs, rowNum) -> rs.getLong(1));
+    }
+
+    @Override
+    public List<DailyPartyCount> getDailyGrowth() {
+        String sql = """
+                SELECT to_char(d.day, 'YYYY-MM-DD') AS day,
+                       COUNT(p.id) FILTER (WHERE p.created_at >= d.day) AS added,
+                       COUNT(p.id) AS total
+                  FROM generate_series((CURRENT_DATE - 29)::timestamptz, CURRENT_DATE::timestamptz, INTERVAL '1 day') AS d(day)
+                  LEFT JOIN party_mgmt.party p ON p.created_at < d.day + INTERVAL '1 day'
+                 GROUP BY d.day
+                 ORDER BY d.day
+                """;
+        return jdbcQueryExecutor.queryForList(sql,
+                (rs, rowNum) -> new DailyPartyCount(rs.getString("day"), rs.getLong("added"), rs.getLong("total")));
     }
 
     @Override

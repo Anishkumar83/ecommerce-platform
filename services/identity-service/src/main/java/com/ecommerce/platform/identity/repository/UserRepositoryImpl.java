@@ -202,7 +202,7 @@ public class UserRepositoryImpl implements UserRepository {
         }
         FilterResult filter = FILTER_ENGINE.build(filters.build(), SEARCH_FIELDS);
 
-        String sql = "SELECT * FROM identity.iam_user " + filter.whereClause();
+        String sql = "SELECT * FROM identity.iam_user " + filter.whereClause() + " ORDER BY id";
         return paginationExecutor.paginate(sql, pageRequest, filter.parameters(), ROW_MAPPER);
     }
 

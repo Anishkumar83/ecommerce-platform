@@ -177,7 +177,7 @@ public class PermissionRepositoryImpl implements PermissionRepository {
         }
         FilterResult filter = FILTER_ENGINE.build(filters.build(), SEARCH_FIELDS);
 
-        String sql = "SELECT * FROM identity.iam_permission " + filter.whereClause();
+        String sql = "SELECT * FROM identity.iam_permission " + filter.whereClause() + " ORDER BY id";
         return paginationExecutor.paginate(sql, pageRequest, filter.parameters(), ROW_MAPPER);
     }
 

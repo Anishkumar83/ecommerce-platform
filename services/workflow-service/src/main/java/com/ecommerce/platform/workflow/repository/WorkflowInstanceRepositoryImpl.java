@@ -1,5 +1,6 @@
 package com.ecommerce.platform.workflow.repository;
 
+import com.ecommerce.platform.workflow.dto.response.DailyRunCount;
 import com.ecommerce.platform.data.exception.DataAccessOptimisticLockException;
 import com.ecommerce.platform.data.filter.FieldWhitelist;
 import com.ecommerce.platform.data.filter.FilterCriteria;
@@ -213,6 +214,22 @@ public class WorkflowInstanceRepositoryImpl implements WorkflowInstanceRepositor
     @Override
     public long countTotal() {
         return jdbcQueryExecutor.queryForObject("SELECT COUNT(*) FROM workflow.workflow_instance", (rs, rowNum) -> rs.getLong(1));
+    }
+
+    @Override
+    public List<DailyRunCount> getDailyRuns() {
+        String sql = """
+                SELECT to_char(d.day, 'YYYY-MM-DD') AS day,
+                       (SELECT COUNT(*) FROM workflow.workflow_instance i
+                         WHERE i.started_at >= d.day AND i.started_at < d.day + INTERVAL '1 day') AS started,
+                       (SELECT COUNT(*) FROM workflow.workflow_instance i
+                         WHERE i.completed_at >= d.day AND i.completed_at < d.day + INTERVAL '1 day'
+                           AND i.status_code = 'COMPLETED') AS completed
+                  FROM generate_series((CURRENT_DATE - 29)::timestamp, CURRENT_DATE::timestamp, INTERVAL '1 day') AS d(day)
+                 ORDER BY d.day
+                """;
+        return jdbcQueryExecutor.queryForList(sql,
+                (rs, rowNum) -> new DailyRunCount(rs.getString("day"), rs.getLong("started"), rs.getLong("completed")));
     }
 
     @Override

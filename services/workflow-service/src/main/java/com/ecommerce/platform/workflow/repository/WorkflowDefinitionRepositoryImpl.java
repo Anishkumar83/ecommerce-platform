@@ -126,8 +126,9 @@ public class WorkflowDefinitionRepositoryImpl implements WorkflowDefinitionRepos
 
     @Override
     public Optional<WorkflowDefinition> findLatestActiveByWorkflowCode(String workflowCode) {
+        // A newer draft must never replace the published version for new runs.
         String sql = "SELECT * FROM workflow.workflow_definition WHERE workflow_code = ? AND active_code = 'ACTV' " +
-                "ORDER BY version DESC LIMIT 1";
+                "ORDER BY (status_code = 'PUBLISHED') DESC, version DESC LIMIT 1";
         return jdbcQueryExecutor.queryForOptional(sql, ROW_MAPPER, workflowCode);
     }
 

@@ -39,6 +39,7 @@ class IdentityRepositoriesIntegrationTest extends AbstractIntegrationTest {
     @Autowired private PasswordHistoryRepository passwordHistory;
     @Autowired private PasswordResetRepository passwordResets;
     @Autowired private UserSessionRepository sessions;
+    @Autowired private com.ecommerce.platform.identity.service.DashboardService dashboard;
 
     private static String unique(String prefix) {
         return prefix + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
@@ -52,6 +53,17 @@ class IdentityRepositoriesIntegrationTest extends AbstractIntegrationTest {
 
     private static Instant inOneHour() {
         return Instant.now().plus(1, ChronoUnit.HOURS);
+    }
+
+    @Test
+    void dailyActivitySplitsGoodAndFailedSignIns() {
+        var before = dashboard.getStats().getDailyActivity().getLast();
+        loginAttempts.save(IamLoginAttempt.builder().referenceId(unique("LAT")).username("someone").attemptType("PASSWORD").success(true).attemptedAt(Instant.now()).createdAt(Instant.now()).build());
+        loginAttempts.save(IamLoginAttempt.builder().referenceId(unique("LAT")).username("someone").attemptType("PASSWORD").success(false).attemptedAt(Instant.now()).createdAt(Instant.now()).build());
+        var days = dashboard.getStats().getDailyActivity();
+        assertEquals(30, days.size());
+        assertEquals(before.signIns() + 1, days.getLast().signIns());
+        assertEquals(before.failedSignIns() + 1, days.getLast().failedSignIns());
     }
 
     @Test

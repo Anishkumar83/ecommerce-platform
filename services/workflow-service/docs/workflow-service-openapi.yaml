@@ -717,7 +717,18 @@ components:
       type: object
       properties:
         success: { type: boolean }
-        data: { type: object }
+        data:
+          type: object
+          properties:
+            dailyRuns:
+              type: array
+              description: The last 30 days, oldest first, with quiet days as zeros
+              items:
+                type: object
+                properties:
+                  day: { type: string, format: date }
+                  started: { type: integer }
+                  completed: { type: integer }
 
     ApiResponseMap:
       type: object

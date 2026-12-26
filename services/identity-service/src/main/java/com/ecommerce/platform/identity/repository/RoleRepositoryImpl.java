@@ -172,7 +172,7 @@ public class RoleRepositoryImpl implements RoleRepository {
         }
         FilterResult filter = FILTER_ENGINE.build(filters.build(), SEARCH_FIELDS);
 
-        String sql = "SELECT * FROM identity.iam_role " + filter.whereClause();
+        String sql = "SELECT * FROM identity.iam_role " + filter.whereClause() + " ORDER BY id";
         return paginationExecutor.paginate(sql, pageRequest, filter.parameters(), ROW_MAPPER);
     }
 

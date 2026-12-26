@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.List;
 import java.util.Map;
 
 @Getter
@@ -27,4 +28,6 @@ public class WorkflowStatsResponse {
     
     private Map<String, Long> statusDistribution;
     private Map<String, Long> workflowDistribution;
+    /** The last 30 days, oldest first, with quiet days as zeros. */
+    private List<DailyRunCount> dailyRuns;
 }

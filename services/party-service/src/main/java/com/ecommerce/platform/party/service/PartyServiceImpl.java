@@ -275,6 +275,7 @@ public class PartyServiceImpl implements PartyService {
                 .draftParties(draft)
                 .roleDistribution(roleDist)
                 .statusDistribution(statusDist)
+                .dailyGrowth(partyRepository.getDailyGrowth())
                 .build();
     }
 }

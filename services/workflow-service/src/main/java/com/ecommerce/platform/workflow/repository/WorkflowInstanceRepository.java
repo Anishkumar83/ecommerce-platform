@@ -16,6 +16,8 @@ public interface WorkflowInstanceRepository {
     Optional<WorkflowInstance> findActiveByBusinessReferenceIdAndWorkflowCode(String businessReferenceId, String workflowCode);
     PageResult<WorkflowInstance> search(WorkflowInstanceSearchRequest request);
     long countTotal();
+    /** One entry per day for the last 30 days, oldest first. */
+    java.util.List<com.ecommerce.platform.workflow.dto.response.DailyRunCount> getDailyRuns();
     long countByStatusCode(String statusCode);
     long countByWorkflowCode(String workflowCode);
     Map<String, Long> getStatusDistribution();

@@ -51,6 +51,16 @@ class PartyRepositoriesIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void dailyGrowthCountsTodayAndEndsAtTheTotal() {
+        long addedBefore = parties.getDailyGrowth().getLast().added();
+        newParty();
+        var days = parties.getDailyGrowth();
+        assertEquals(30, days.size());
+        assertEquals(addedBefore + 1, days.getLast().added());
+        assertEquals(parties.countTotalParties(), days.getLast().total());
+    }
+
+    @Test
     void partyRoundTripAndVersionConflict() {
         Party party = newParty();
         Party stale = parties.findById(party.getId()).orElseThrow();

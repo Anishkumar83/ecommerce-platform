@@ -230,7 +230,7 @@ To guarantee idempotency enforcement, secure non-caching in browser proxies, aud
 | `/api/v1/party/update` | `UpdatePartyRequest` | `ApiResponse<Party>` | Updates displayName and legalName |
 | `/api/v1/party/detail` | `{ referenceId }` | `ApiResponse<Party>` | Fetches full party with child collections |
 | `/api/v1/party/search` | `PartySearchRequest` | `ApiResponse<PageDto<PartySummary>>` | Multi-filter pagination search |
-| `/api/v1/party/stats` | `{}` | `ApiResponse<PartyStats>` | Real-time ecosystem KPI telemetry |
+| `/api/v1/party/stats` | `{}` | `ApiResponse<PartyStats>` | Totals by type, status and role, plus `dailyGrowth` (parties added and running total for each of the last 30 days) |
 | `/api/v1/party/status` | `PartyStatusRequest` | `ApiResponse<Party>` | Updates lifecycle status with audit notes |
 | `/api/v1/party/role/assign` | `AssignPartyRoleRequest` | `ApiResponse<PartyRole>` | Assigns new business role |
 | `/api/v1/party/role/revoke` | `RevokePartyRoleRequest` | `ApiResponse<PartyRole>` | Revokes business role |

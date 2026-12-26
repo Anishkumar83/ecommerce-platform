@@ -487,6 +487,7 @@ public class PartyNetworkServiceImpl implements PartyNetworkService {
                 .metadata(r.getMetadata())
                 .statusCode(r.getStatusCode())
                 .activeCode(r.getActiveCode())
+                .version(r.getVersion())
                 .createdAt(r.getCreatedAt())
                 .updatedAt(r.getUpdatedAt())
                 .build();
