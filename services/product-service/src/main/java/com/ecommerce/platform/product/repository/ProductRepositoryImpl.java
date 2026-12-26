@@ -7,6 +7,7 @@ import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.data.pagination.PaginationExecutor;
 import com.ecommerce.platform.product.domain.Product;
 import com.ecommerce.platform.product.dto.request.ProductSearchRequest;
+import com.ecommerce.platform.product.dto.request.ShopSearchRequest;
 import com.ecommerce.platform.product.dto.response.DailyStockChange;
 import com.ecommerce.platform.product.dto.response.NamedCount;
 import com.ecommerce.platform.product.dto.response.ProductStatsResponse;
@@ -20,7 +21,9 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Setter
 @NoArgsConstructor
@@ -136,9 +139,81 @@ public class ProductRepositoryImpl implements ProductRepository {
 
     @Override
     public void addMovement(Long productId, String referenceId, int change, String reasonCode, String note, String createdBy) {
+        addMovement(productId, referenceId, change, reasonCode, note, createdBy, null);
+    }
+
+    @Override
+    public void addMovement(Long productId, String referenceId, int change, String reasonCode, String note, String createdBy, String sourceReference) {
         // Reads the quantity back under the row lock the update took in the same transaction.
-        jdbcUpdateExecutor.update("INSERT INTO product.stock_movement (reference_id, product_id, quantity_change, quantity_after, reason_code, note, created_by) "
-                + "SELECT ?, id, ?, stock_quantity, ?, ?, ? FROM product.product WHERE id = ?", referenceId, change, reasonCode, note, createdBy, productId);
+        jdbcUpdateExecutor.update("INSERT INTO product.stock_movement (reference_id, product_id, quantity_change, quantity_after, reason_code, note, created_by, source_reference) "
+                + "SELECT ?, id, ?, stock_quantity, ?, ?, ?, ? FROM product.product WHERE id = ?", referenceId, change, reasonCode, note, createdBy, sourceReference, productId);
+    }
+
+    @Override
+    public Map<Long, Integer> lockUnitsTakenBy(String sourceReference) {
+        RowMapper<Long> id = (rs, rowNum) -> rs.getLong("id");
+        jdbcQueryExecutor.queryForList("SELECT id FROM product.product WHERE id IN (SELECT product_id FROM product.stock_movement WHERE source_reference = ?) "
+                + "ORDER BY id FOR UPDATE", id, sourceReference);
+        RowMapper<long[]> taken = (rs, rowNum) -> new long[]{rs.getLong("product_id"), rs.getLong("taken")};
+        return jdbcQueryExecutor.queryForList("SELECT product_id, -SUM(quantity_change) AS taken FROM product.stock_movement WHERE source_reference = ? "
+                        + "GROUP BY product_id HAVING SUM(quantity_change) < 0", taken, sourceReference)
+                .stream().collect(Collectors.toMap(r -> r[0], r -> (int) r[1]));
+    }
+
+    @Override
+    public String findReferenceId(Long productId) {
+        RowMapper<String> reference = (rs, rowNum) -> rs.getString("reference_id");
+        return jdbcQueryExecutor.queryForOptional("SELECT reference_id FROM product.product WHERE id = ?", reference, productId).orElseThrow();
+    }
+
+    @Override
+    public PageResult<Product> searchShop(ShopSearchRequest request, Collection<String> sellers) {
+        StringBuilder sql = new StringBuilder(SELECT).append(" AND p.status_code = 'ACTIVE'");
+        List<Object> params = new ArrayList<>();
+        limitTo(sellers, sql, params);
+        if (hasText(request.getQuery())) {
+            // Every word has to appear somewhere, in any order.
+            for (String word : request.getQuery().trim().split("\\s+")) {
+                sql.append(" AND (p.name ILIKE ? OR p.description ILIKE ? OR c.name ILIKE ? OR p.seller_name ILIKE ?)");
+                params.addAll(Collections.nCopies(4, "%" + word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"));
+            }
+        }
+        if (hasText(request.getCategoryReferenceId())) {
+            sql.append(" AND c.reference_id = ?");
+            params.add(request.getCategoryReferenceId());
+        }
+        if (Boolean.TRUE.equals(request.getInStockOnly())) {
+            sql.append(" AND p.stock_quantity > 0");
+        }
+        sql.append(switch (request.getSort() == null ? "" : request.getSort()) {
+            case "PRICE_LOW" -> " ORDER BY p.price, p.id DESC";
+            case "PRICE_HIGH" -> " ORDER BY p.price DESC, p.id DESC";
+            default -> " ORDER BY p.id DESC";
+        });
+        return paginationExecutor.paginate(sql.toString(), PageRequest.of(request.getPage(), request.getSize()), ROW_MAPPER, params.toArray());
+    }
+
+    @Override
+    public List<Product> findOnSale(Collection<String> referenceIds, Collection<String> sellers) {
+        if (referenceIds.isEmpty()) {
+            return List.of();
+        }
+        StringBuilder sql = new StringBuilder(SELECT).append(" AND p.status_code = 'ACTIVE'");
+        List<Object> params = new ArrayList<>();
+        limitTo(sellers, sql, params);
+        sql.append(" AND p.reference_id IN (").append(String.join(", ", Collections.nCopies(referenceIds.size(), "?"))).append(") ORDER BY p.id");
+        params.addAll(referenceIds);
+        return jdbcQueryExecutor.queryForList(sql.toString(), ROW_MAPPER, params.toArray());
+    }
+
+    @Override
+    public List<NamedCount> findShopCategories(Collection<String> sellers) {
+        StringBuilder sql = new StringBuilder("SELECT c.reference_id, c.name, COUNT(*) AS n FROM product.product p "
+                + "JOIN product.category c ON c.id = p.category_id WHERE p.status_code = 'ACTIVE'");
+        List<Object> params = new ArrayList<>();
+        limitTo(sellers, sql, params);
+        RowMapper<NamedCount> named = (rs, rowNum) -> new NamedCount(rs.getString("reference_id"), rs.getString("name"), rs.getLong("n"));
+        return jdbcQueryExecutor.queryForList(sql + " GROUP BY c.reference_id, c.name, c.sort_order ORDER BY c.sort_order, c.name", named, params.toArray());
     }
 
     @Override

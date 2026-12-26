@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Sorvane</title>
+  <base href="/">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2a0716">
+  <meta name="description" content="Clothes, jewellery and things for the home. Pay when they arrive.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2370143a' d='M0 0h32v32H0z'/%3E%3Cpath fill='none' stroke='%23c5daf3' stroke-width='3' d='M22 10c-2-3-12-3-12 2 0 6 12 3 12 9 0 5-11 5-13 1'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400..600&family=Hanken+Grotesk:wght@400..700&display=swap" rel="stylesheet">
+  <style>
+    /* The opening curtain. It is plain HTML, so it shows before any script has loaded. */
+    #curtain { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #2a0716; color: #f4e9ee; transition: transform .9s cubic-bezier(.76, 0, .18, 1); }
+    #curtain.up { transform: translateY(-101%); }
+    #curtain div { display: flex; overflow: hidden; font: 400 clamp(2.4rem, 9vw, 6rem)/1.15 'Bodoni Moda', 'Bodoni 72', Didot, serif; font-variation-settings: 'opsz' 18; }
+    #curtain span { padding-inline: .12em; animation: curtain-letter .7s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(var(--i) * 55ms); }
+    #curtain::after { content: ''; position: absolute; inset: auto 0 0; height: 3px; background: #c5daf3; transform-origin: left; animation: curtain-line 1.1s ease-out backwards; }
+    @keyframes curtain-letter { from { transform: translateY(110%); } }
+    @keyframes curtain-line { from { transform: scaleX(0); } }
+    @media (prefers-reduced-motion: reduce) { #curtain, #curtain * { animation: none; transition: none; } }
+  </style>
+</head>
+<body>
+  <div id="curtain" aria-hidden="true"><div><span style="--i:0">S</span><span style="--i:1">o</span><span style="--i:2">r</span><span style="--i:3">v</span><span style="--i:4">a</span><span style="--i:5">n</span><span style="--i:6">e</span></div></div>
+  <shop-root></shop-root>
+</body>
+</html>

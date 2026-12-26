@@ -15,8 +15,18 @@
         <property name="paginationExecutor" ref="paginationExecutor"/>
     </bean>
 
+    <bean id="productImageRepository" class="com.ecommerce.platform.product.repository.ProductImageRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+    </bean>
+
+    <bean id="serviceTokenIssuer" class="com.ecommerce.platform.product.security.ServiceTokenIssuer">
+        <property name="secret" value="${jwt.secret}"/>
+    </bean>
+
     <bean id="partyClient" class="com.ecommerce.platform.product.client.PartyClientImpl" init-method="init">
         <property name="serviceUrl" value="${product.party.service-url}"/>
+        <property name="serviceTokenIssuer" ref="serviceTokenIssuer"/>
     </bean>
 
     <bean id="categoryService" class="com.ecommerce.platform.product.service.CategoryServiceImpl">
@@ -25,13 +35,25 @@
 
     <bean id="productService" class="com.ecommerce.platform.product.service.ProductServiceImpl">
         <property name="productRepository" ref="productRepository"/>
+        <property name="productImageRepository" ref="productImageRepository"/>
         <property name="categoryRepository" ref="categoryRepository"/>
         <property name="partyClient" ref="partyClient"/>
+    </bean>
+
+    <bean id="shopService" class="com.ecommerce.platform.product.service.ShopServiceImpl">
+        <property name="productRepository" ref="productRepository"/>
+        <property name="productImageRepository" ref="productImageRepository"/>
+        <property name="partyClient" ref="partyClient"/>
+    </bean>
+
+    <bean id="shopController" class="com.ecommerce.platform.product.controller.ShopController">
+        <property name="shopService" ref="shopService"/>
     </bean>
 
     <bean id="productController" class="com.ecommerce.platform.product.controller.ProductController">
         <property name="productService" ref="productService"/>
         <property name="categoryService" ref="categoryService"/>
+        <property name="shopService" ref="shopService"/>
     </bean>
 
     <beans profile="dev,local,default">
@@ -39,6 +61,7 @@
             <property name="enabled" value="${demo.seed.enabled:true}"/>
             <property name="categoryRepository" ref="categoryRepository"/>
             <property name="productRepository" ref="productRepository"/>
+            <property name="productImageRepository" ref="productImageRepository"/>
         </bean>
     </beans>
 </beans>

@@ -11,13 +11,20 @@ flowchart TD
         UI_PTY["Party Admin UI\n/parties/*"]
         UI_WF["Workflow Admin UI\n/workflow/*"]
         UI_PRD["Products UI\n/product/*"]
-        UI_STUB["Order / Payment / Campaign / Reporting UI\n(scaffold only, no live wiring)"]
+        UI_ORD["Orders UI\n/order/*"]
+        UI_STUB["Payment / Campaign / Reporting UI\n(scaffold only, no live wiring)"]
+    end
+
+    subgraph Shop["Customer shop, Angular 21 (port 4300)"]
+        SH["Browse / cart / checkout / own orders"]
     end
 
     subgraph Proxy["Vite dev proxy (frontend/proxy.conf.json) — no gateway in prod"]
         P1["/api/v1/party/** -> 8082"]
         P2["/api/v1/workflow/** -> 8083"]
         P4["/api/v1/product/** -> 8084"]
+        P5["/api/v1/shop/** -> 8084"]
+        P6["/api/v1/order/** -> 8085"]
         P3["/api/** (catch-all) -> 8081"]
     end
 
@@ -38,6 +45,14 @@ flowchart TD
         WF_INST["Instances / Audit"]
     end
 
+    subgraph Product["product-service :8084 (schema product)"]
+        PRD_CORE["Products / Pictures / Stock / Public shop"]
+    end
+
+    subgraph Order["order-service :8085 (schema orders)"]
+        ORD_CORE["Checkout / Orders"]
+    end
+
     subgraph Shared["shared/common/data-access (Maven dependency, not a running service)"]
         DA["JdbcQueryExecutor / JdbcUpdateExecutor / PaginationExecutor\nRetryExecutor / FilterEngine (unused) / CacheCoordinator (unused)"]
     end
@@ -45,6 +60,14 @@ flowchart TD
     UI_IAM --> P3 --> Identity
     UI_PTY --> P1 --> Party
     UI_WF --> P2 --> Workflow
+    UI_PRD --> P4 --> Product
+    UI_ORD --> P6 --> Order
+    SH --> P5 --> Product
+    SH --> P6
+    SH --> P3
+    Order -.->|"service JWT: reserve / release stock"| Product
+    Order -.->|"caller's JWT: own sellers"| Party
+    Product -.->|"active sellers"| Party
 
     Party -.->|"unauthenticated HTTP\n/api/v1/users/detail"| Identity
     Workflow -.->|"unauthenticated HTTP\nSYSTEM_TASK dispatch\n(only PARTY_SERVICE, IDENTITY_SERVICE configured)"| Party
@@ -68,10 +91,12 @@ flowchart TD
 | identity-service | 8081 | `identity` | AuthN/AuthZ, users, roles, permissions, sessions, audit | `data-access` only |
 | party-service | 8082 | `party_mgmt` | Real-world participants, business roles, relationships, addresses, contacts | `data-access`; HTTP → identity-service |
 | workflow-service | 8083 | `workflow` | Generic state-machine/process engine | `data-access`; HTTP → party-service, identity-service (registry only covers these two) |
-| product-service | 8084 | `product` | Products, categories, stock | `data-access`; HTTP → party-service |
+| product-service | 8084 | `product` | Products, categories, pictures, stock, and the public shop catalogue | `data-access`; HTTP → party-service |
+| order-service | 8085 | `orders` | Checkout and orders | `data-access`; HTTP → product-service, party-service |
 | shared/common/data-access | n/a | n/a | JDBC execution library (no entities, no DataSource ownership) | none — pure library |
 | shared/common/web | n/a | n/a | Response envelopes, correlation filter, base exception handler, Jackson setup | `data-access` |
-| frontend | 4200 | n/a | Angular 21 SPA | all four services via dev proxy |
+| frontend | 4200 | n/a | Back office | all services via dev proxy |
+| frontend/projects/shop | 4300 | n/a | Customer shop | identity-, product- and order-service via dev proxy |
 
 ## 3. Cross-Cutting Architecture (true of all backend services)
 

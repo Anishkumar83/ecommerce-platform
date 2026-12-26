@@ -6,7 +6,7 @@ import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 /**
- * Enforces {@link RequiresPermission}. A platform endpoint without the annotation is refused,
+ * Enforces {@link RequiresPermission}. A platform endpoint with neither that nor {@link PublicEndpoint} is refused,
  * so a forgotten annotation shows up as a broken endpoint and not as an open one.
  */
 public class PermissionInterceptor implements HandlerInterceptor {
@@ -16,6 +16,9 @@ public class PermissionInterceptor implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         if (!(handler instanceof HandlerMethod method) || !method.getBeanType().getName().startsWith(PLATFORM_PACKAGE)) {
+            return true;
+        }
+        if (method.hasMethodAnnotation(PublicEndpoint.class)) {
             return true;
         }
         RequiresPermission required = method.getMethodAnnotation(RequiresPermission.class);

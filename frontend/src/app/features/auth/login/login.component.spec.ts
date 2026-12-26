@@ -22,7 +22,8 @@ describe('LoginComponent', () => {
         provideHttpClientTesting(),
         provideRouter([
           { path: 'admin/dashboard', component: LoginComponent },
-          { path: 'party/dashboard', component: LoginComponent }
+          { path: 'party/dashboard', component: LoginComponent },
+          { path: 'party/people', component: LoginComponent }
         ])
       ]
     }).compileComponents();

@@ -144,6 +144,7 @@
     <!-- ======================================================== -->
 
     <bean id="authController" class="com.ecommerce.platform.identity.controller.AuthController">
+        <property name="userService" ref="userService"/>
         <property name="authenticationService" ref="authenticationService"/>
     </bean>
 

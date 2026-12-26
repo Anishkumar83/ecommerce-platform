@@ -6,6 +6,9 @@ import {
   Product, ProductCategory, ProductSearchRequest, ProductSeller, ProductStats, SaveCategoryRequest, SaveProductRequest, StockMovement,
 } from '../models/product.models';
 
+/** Pictures are public, so an <img> can load them without a token. */
+export const imageUrl = (imageReference: string) => `/api/v1/shop/images/${imageReference}`;
+
 @Injectable({ providedIn: 'root' })
 export class ProductService {
   private readonly http = inject(HttpClient);
@@ -28,6 +31,21 @@ export class ProductService {
 
   updateStatus(referenceId: string, version: number, statusCode: string) {
     return this.post<Product>('status', { referenceId, version, statusCode });
+  }
+
+  uploadImage(referenceId: string, file: Blob) {
+    const form = new FormData();
+    form.set('referenceId', referenceId);
+    form.set('file', file, 'picture');
+    return this.post<Product>('image/upload', form);
+  }
+
+  deleteImage(referenceId: string, imageReferenceId: string) {
+    return this.post<Product>('image/delete', { referenceId, imageReferenceId });
+  }
+
+  makeMainImage(referenceId: string, imageReferenceId: string) {
+    return this.post<Product>('image/main', { referenceId, imageReferenceId });
   }
 
   getStats() {

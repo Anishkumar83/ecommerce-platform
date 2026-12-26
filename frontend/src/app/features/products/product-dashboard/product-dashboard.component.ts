@@ -13,6 +13,7 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { SkeletonComponent } from '../../../shared/components/skeleton/skeleton.component';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { ProductThumbComponent } from '../product-thumb.component';
 import { productStatus, stockState } from '../product-labels';
 
 /** What is moving, and what will run out next. */
@@ -21,7 +22,7 @@ import { productStatus, stockState } from '../product-labels';
   standalone: true,
   imports: [
     CurrencyPipe, RouterModule, DashHeroComponent, DonutChartComponent, EmptyStateComponent, IconComponent, SkeletonComponent,
-    StatCardComponent, StatusBadgeComponent, TrendChartComponent,
+    ProductThumbComponent, StatCardComponent, StatusBadgeComponent, TrendChartComponent,
   ],
   template: `
     <div class="page">
@@ -60,7 +61,7 @@ import { productStatus, stockState } from '../product-labels';
             } @else {
               @for (p of restock(); track p.referenceId) {
                 <a class="line" [routerLink]="['/product/list', p.referenceId]">
-                  <span><span class="cell-main">{{ p.name }}</span><span class="cell-sub">{{ p.sellerName }}</span></span>
+                  <span class="person"><app-product-thumb [image]="p.imageReferences[0]" /><span><span class="cell-main">{{ p.name }}</span><span class="cell-sub">{{ p.sellerName }}</span></span></span>
                   <app-status-badge [status]="stockState(p.stockState).badge" [customLabel]="p.stockQuantity ? p.stockQuantity + ' left' : 'Out of stock'" />
                 </a>
               } @empty {
@@ -83,6 +84,7 @@ import { productStatus, stockState } from '../product-labels';
             <div class="newest">
               @for (p of newest(); track p.referenceId) {
                 <a class="tile" [routerLink]="['/product/list', p.referenceId]">
+                  <app-product-thumb [image]="p.imageReferences[0]" [size]="120" />
                   <span class="cell-main">{{ p.name }}</span>
                   <span class="cell-sub">{{ p.categoryName }}, {{ p.sellerName }}</span>
                   <span class="foot"><b>{{ p.price | currency: p.currencyCode }}</b><app-status-badge [status]="productStatus(p.statusCode).badge" [customLabel]="productStatus(p.statusCode).label" /></span>
@@ -106,6 +108,7 @@ import { productStatus, stockState } from '../product-labels';
       .newest { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: var(--space-3); padding: var(--space-4); }
       .tile { display: flex; flex-direction: column; gap: 2px; padding: var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); color: inherit; transition: border-color var(--transition-fast), box-shadow var(--transition-normal), transform var(--transition-spring); }
       .tile:hover { border-color: var(--color-primary-border); box-shadow: var(--shadow-lift); transform: translateY(-2px); color: inherit; }
+      .tile app-product-thumb { margin-bottom: var(--space-3); }
       .foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: auto; padding-top: var(--space-3); }
     `,
   ],

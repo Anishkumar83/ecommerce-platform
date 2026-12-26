@@ -1,6 +1,9 @@
 package com.ecommerce.platform.product.controller;
 
 import com.ecommerce.platform.product.dto.request.AdjustStockRequest;
+import com.ecommerce.platform.product.dto.request.ProductImageRequest;
+import com.ecommerce.platform.product.dto.request.ReleaseStockRequest;
+import com.ecommerce.platform.product.dto.request.ReserveStockRequest;
 import com.ecommerce.platform.product.dto.request.ProductReferenceRequest;
 import com.ecommerce.platform.product.dto.request.ProductSearchRequest;
 import com.ecommerce.platform.product.dto.request.ProductStatusRequest;
@@ -11,10 +14,12 @@ import com.ecommerce.platform.product.dto.request.StockHistoryRequest;
 import com.ecommerce.platform.product.dto.response.CategoryResponse;
 import com.ecommerce.platform.product.dto.response.ProductResponse;
 import com.ecommerce.platform.product.dto.response.ProductStatsResponse;
+import com.ecommerce.platform.product.dto.response.ReservedLineResponse;
 import com.ecommerce.platform.product.dto.response.SellerResponse;
 import com.ecommerce.platform.product.dto.response.StockMovementResponse;
 import com.ecommerce.platform.product.service.CategoryService;
 import com.ecommerce.platform.product.service.ProductService;
+import com.ecommerce.platform.product.service.ShopService;
 import com.ecommerce.platform.web.dto.response.ApiResponse;
 import com.ecommerce.platform.web.dto.response.PageDto;
 import com.ecommerce.platform.web.security.RequiresPermission;
@@ -24,8 +29,11 @@ import lombok.Setter;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.List;
 
 @RestController
@@ -36,6 +44,7 @@ public class ProductController {
 
     private ProductService productService;
     private CategoryService categoryService;
+    private ShopService shopService;
 
     @PostMapping("/create")
     @RequiresPermission("PRODUCT_WRITE")
@@ -89,6 +98,38 @@ public class ProductController {
     @RequiresPermission("PRODUCT_READ")
     public ApiResponse<PageDto<StockMovementResponse>> stockHistory(@Valid @RequestBody StockHistoryRequest request) {
         return ApiResponse.success(PageDto.from(productService.getStockHistory(request)), "Stock history retrieved");
+    }
+
+    @PostMapping("/image/upload")
+    @RequiresPermission("PRODUCT_WRITE")
+    public ApiResponse<ProductResponse> imageUpload(@RequestParam("referenceId") String referenceId, @RequestParam("file") MultipartFile file) throws IOException {
+        return ApiResponse.success(productService.addImage(referenceId, file.getBytes()), "Picture added");
+    }
+
+    @PostMapping("/image/delete")
+    @RequiresPermission("PRODUCT_WRITE")
+    public ApiResponse<ProductResponse> imageDelete(@Valid @RequestBody ProductImageRequest request) {
+        return ApiResponse.success(productService.deleteImage(request), "Picture removed");
+    }
+
+    @PostMapping("/image/main")
+    @RequiresPermission("PRODUCT_WRITE")
+    public ApiResponse<ProductResponse> imageMain(@Valid @RequestBody ProductImageRequest request) {
+        return ApiResponse.success(productService.makeMainImage(request), "Main picture changed");
+    }
+
+    /** For order-service. Sellers cannot call these two: they lack PRODUCT_ALL. */
+    @PostMapping("/stock/reserve")
+    @RequiresPermission({"PRODUCT_WRITE", "PRODUCT_ALL"})
+    public ApiResponse<List<ReservedLineResponse>> stockReserve(@Valid @RequestBody ReserveStockRequest request) {
+        return ApiResponse.success(shopService.reserve(request), "Stock reserved");
+    }
+
+    @PostMapping("/stock/release")
+    @RequiresPermission({"PRODUCT_WRITE", "PRODUCT_ALL"})
+    public ApiResponse<Void> stockRelease(@Valid @RequestBody ReleaseStockRequest request) {
+        shopService.release(request);
+        return ApiResponse.success(null, "Stock released");
     }
 
     @PostMapping("/category/save")

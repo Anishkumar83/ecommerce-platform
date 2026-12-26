@@ -179,7 +179,7 @@ public class IdentityDemoSeeder implements CommandLineRunner {
 
         // Seller Operator
         roleRepository.findByCode("SELLER_OPERATOR").ifPresent(role -> {
-            for (String permCode : List.of("PARTY_READ", "PARTY_RELATION_READ", "NETWORK_READ", "PRODUCT_READ", "ORDER_READ")) {
+            for (String permCode : List.of("PARTY_READ", "PARTY_RELATION_READ", "NETWORK_READ", "PRODUCT_READ", "ORDER_READ", "ORDER_WRITE")) {
                 assignPermissionIfMissing(role.getId(), permCode);
             }
         });
@@ -200,7 +200,7 @@ public class IdentityDemoSeeder implements CommandLineRunner {
 
         // Customer
         roleRepository.findByCode("CUSTOMER").ifPresent(role -> {
-            for (String permCode : List.of("PARTY_READ", "PRODUCT_READ", "ORDER_READ")) {
+            for (String permCode : List.of("ORDER_PLACE")) {
                 assignPermissionIfMissing(role.getId(), permCode);
             }
         });

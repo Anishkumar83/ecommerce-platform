@@ -17,7 +17,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 
 /**
- * Requires a valid platform JWT on every request except actuator probes, and records the
+ * Requires a valid platform JWT on every request except actuator probes and the public shop, and records the
  * {@link Caller}, whose permissions PermissionInterceptor checks on every endpoint.
  */
 @Slf4j
@@ -30,7 +30,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return request.getRequestURI().startsWith("/actuator/");
+        return request.getRequestURI().startsWith("/actuator/") || request.getRequestURI().startsWith("/api/v1/shop/");
     }
 
     @Override

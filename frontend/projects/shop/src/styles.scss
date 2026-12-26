@@ -1,0 +1,157 @@
+/* The shop has its own face: bordeaux acts, powder blue reassures, pictures are tall and corners are sharp.
+   Only the structure of the tokens and the form controls is shared with the back office. */
+@use '../../../src/styles/variables';
+@use '../../../src/styles/typography';
+@use '../../../src/styles/layout';
+@use '../../../src/styles/forms';
+@use '../../../src/styles/animations';
+
+:root {
+  --shop-width: 1360px;
+  --font-family: 'Hanken Grotesk', 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Bodoni Moda', 'Bodoni 72', Didot, 'Times New Roman', serif;
+
+  --wine: #2a0716;        /* deepest bordeaux: footer, hero, curtain */
+  --wine-line: #55213a;
+  --wine-text: #e3cdd6;
+  --powder: #c5daf3;      /* always with dark text */
+  --on-powder: #1d1420;
+
+  --bg-canvas: #f5f3f7;
+  --bg-surface: #ffffff;
+  --bg-surface-hover: #f8f5f9;
+  --bg-surface-active: #f4e6ec;
+  --bg-surface-elevated: #ffffff;
+  --bg-subtle: #f8f6f9;
+  --bg-inset: #f3f1f6;
+  --border-subtle: #ebe7ee;
+  --border-default: #d9d3dd;
+  --border-strong: #a79dad;
+  --border-hover: #796d80;
+  --border-focus: #70143a;
+  --text-primary: #1d1420;
+  --text-secondary: #4a3f4f;
+  --text-muted: #6b5f71;
+  --color-primary: #70143a;
+  --color-primary-hover: #560d2a;
+  --color-primary-active: #420a1f;
+  --color-primary-dark: #560d2a;
+  --color-primary-light: #f8ecf1;
+  --color-primary-border: #d9a7ba;
+  --on-primary: #ffffff;
+  --color-signal: var(--powder);
+  --color-info-bg: #eaf2fb;
+  --color-info-border: #b4cdea;
+  --shadow-md: 0 4px 14px rgba(42, 7, 22, 0.1);
+  --shadow-lift: 0 22px 44px -18px rgba(42, 7, 22, 0.35);
+  --shadow-xl: 0 24px 70px rgba(42, 7, 22, 0.28);
+
+  --radius-xs: 0; --radius-sm: 0; --radius-md: 0; --radius-lg: 0; --radius-xl: 0; --radius-2xl: 0;
+  --swift: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --drape: cubic-bezier(0.76, 0, 0.18, 1);
+}
+[data-theme='dark'] {
+  --bg-canvas: #120a0f;
+  --bg-surface: #180f15;
+  --bg-surface-hover: #21161d;
+  --bg-surface-active: #3a1626;
+  --bg-surface-elevated: #21161d;
+  --bg-subtle: #150c12;
+  --bg-inset: #23171f;
+  --border-subtle: #2b1d26;
+  --border-default: #3d2b36;
+  --border-strong: #6b5561;
+  --border-hover: #907884;
+  --border-focus: #f0a6be;
+  --text-primary: #f5edf1;
+  --text-secondary: #cfc0c8;
+  --text-muted: #a6949e;
+  --color-primary: #f0a6be;
+  --color-primary-hover: #f7c3d3;
+  --color-primary-active: #fad6e1;
+  --color-primary-dark: #f7c3d3;
+  --color-primary-light: #3a1626;
+  --color-primary-border: #6e3049;
+  --on-primary: #33091a;
+  --color-info-bg: #1a2635;
+  --color-info-border: #34506e;
+  --shadow-lift: 0 22px 44px -18px #000;
+  .btn-primary { --sheet: #a62a58; &, &:hover, &:active { background: #8a1f48; color: #fff; } }
+}
+
+html, body { height: auto; min-height: 100%; }
+/* Bodoni drawn for large print has hairlines that vanish on screens. This is its sturdier cut.
+   Important, because every `font` shorthand would switch it back. */
+* { font-variation-settings: 'opsz' 18 !important; }
+input[type='search']::-webkit-search-cancel-button { display: none; }
+body { background: var(--bg-surface); font-family: var(--font-family); font-size: 1rem; }
+body:has(dialog[open]) { overflow: hidden; }
+p { font-size: inherit; }
+a { color: var(--color-primary); text-decoration: none; }
+a:hover { color: var(--color-primary-hover); }
+::selection { background: var(--powder); color: var(--on-powder); }
+:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 3px; }
+
+.wrap { width: 100%; max-width: calc(var(--shop-width) + 2 * var(--space-8)); margin-inline: auto; padding-inline: var(--space-8); }
+@media (max-width: 700px) { .wrap { padding-inline: var(--space-4); } }
+.page { gap: var(--space-10); padding-block: var(--space-10) 96px; }
+h1, .h1, h2, .h2 { font-family: var(--font-display); font-weight: 400; font-stretch: 100%; letter-spacing: -0.015em; text-wrap: balance; }
+h1, .h1 { font-size: clamp(2.3rem, 1.5rem + 3vw, 4rem); line-height: 1.02; }
+h2, .h2 { font-size: clamp(1.7rem, 1.3rem + 1.6vw, 2.6rem); line-height: 1.08; }
+.price { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-primary); white-space: nowrap; }
+.low { color: var(--color-warning); font-size: var(--font-size-sm); font-weight: 550; }
+.gone { color: var(--color-danger); font-size: var(--font-size-sm); font-weight: 550; }
+.lines { list-style: none; margin: 0; padding: 0; }
+.link { padding: 6px 0; border: 0; background: none; color: var(--color-primary); font: inherit; font-size: var(--font-size-md); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; cursor: pointer; }
+.section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-6); margin-bottom: var(--space-6); }
+.shelf { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-10) var(--space-5); }
+@media (max-width: 1080px) { .shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8) var(--space-3); } }
+.two-col { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: var(--space-16); align-items: start; }
+@media (max-width: 1000px) { .two-col { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); } }
+
+/* Buttons: a sheet of colour slides up on hover, the press sinks in, and the click leaves a ripple (core/motion.ts). */
+.btn { position: relative; isolation: isolate; overflow: hidden; border-radius: 0; transition: transform 180ms var(--swift), color 220ms, border-color 220ms, box-shadow 220ms; }
+.btn::before { content: ''; position: absolute; inset: -1px; z-index: -1; background: var(--sheet, transparent); transform: translateY(102%); transition: transform 420ms var(--swift); }
+.btn:hover:not(:disabled)::before { transform: none; }
+.btn:active:not(:disabled) { transform: scale(0.965); }
+.btn-lg { height: 54px; padding: 0 30px; font-size: 1rem; font-weight: 600; }
+.btn-primary { --sheet: var(--color-primary-hover); &:hover { background: var(--color-primary); box-shadow: none; } }
+.btn-signal { --sheet: #fff; color: var(--on-powder); &:hover { background: var(--powder); color: var(--on-powder); box-shadow: none; } }
+.btn-secondary { --sheet: var(--text-primary); border-color: var(--text-primary); background: transparent; &:hover:not(:disabled) { background: transparent; border-color: var(--text-primary); color: var(--bg-surface); } }
+.ripple { position: absolute; z-index: 0; border-radius: 50%; background: currentColor; opacity: 0.28; pointer-events: none; transform: translate(-50%, -50%) scale(0); animation: ripple 620ms ease-out forwards; }
+@keyframes ripple { to { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+.round { position: relative; display: inline-grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 1px solid var(--border-default); border-radius: 50%; background: var(--bg-surface); color: var(--text-primary); cursor: pointer; transition: background 220ms, color 220ms, border-color 220ms, transform 220ms var(--swift); }
+.round:hover:not(:disabled) { background: var(--color-primary); border-color: var(--color-primary); color: var(--on-primary); }
+.round:active:not(:disabled) { transform: scale(0.88); }
+.round:disabled { opacity: 0.35; cursor: default; }
+
+/* Form fields: one line, and the label lifts out of the way. */
+.form-control { height: 50px; padding-inline: 14px; font-size: 1rem; border-color: var(--border-strong); transition: border-color 200ms, box-shadow 200ms; }
+.form-control:focus { border-color: var(--color-primary); box-shadow: inset 0 -2px 0 var(--color-primary); outline: none; }
+.form-label { font-size: var(--font-size-md); font-weight: 550; }
+.form-hint, .form-error { font-size: var(--font-size-sm); }
+.segmented { border-color: var(--text-primary); }
+.segmented > button { transition: background 260ms, color 260ms; }
+.segmented > button[aria-pressed='true'] { background: var(--text-primary); color: var(--bg-surface); }
+
+.skeleton-box { background: linear-gradient(100deg, var(--bg-inset) 35%, var(--bg-surface-active) 50%, var(--bg-inset) 65%) 0 0 / 300% 100%; animation: shimmer 1.5s linear infinite; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+
+/* Sections rise as they scroll in. Browsers without scroll timelines simply show them. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .rise { animation: rise linear backwards; animation-timeline: view(); animation-range: entry 0% entry 45%; }
+    @keyframes rise { from { transform: translateY(70px); } }
+  }
+}
+
+/* Going from page to page: the old one lifts away, the new one settles in, and the picture you chose travels along. */
+::view-transition-old(root) { animation: page-out 240ms ease-in both; }
+::view-transition-new(root) { animation: page-in 460ms 60ms var(--swift) both; }
+@keyframes page-out { to { opacity: 0; transform: translateY(-14px); } }
+@keyframes page-in { from { opacity: 0; transform: translateY(26px); } }
+::view-transition-group(chosen) { animation-duration: 560ms; animation-timing-function: var(--drape); z-index: 2; }
+::view-transition-old(chosen), ::view-transition-new(chosen) { height: 100%; object-fit: cover; overflow: clip; }
+::view-transition-group(site-header) { z-index: 3; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }

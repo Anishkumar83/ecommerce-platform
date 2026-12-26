@@ -100,6 +100,7 @@ Endpoints are protected by Spring Security method security:
 | Endpoint Path | Required Authority | Description |
 | :--- | :--- | :--- |
 | `POST /api/v1/auth/login` | *Public* | Authenticates credentials. |
+| `POST /api/v1/auth/register` | *Public* | Creates a `CUSTOMER` account and signs it in. No other role can be asked for. |
 | `POST /api/v1/auth/refresh-token` | *Public* | Refreshes access token. |
 | `POST /api/v1/auth/forgot-password` | *Public* | Generates reset token. |
 | `POST /api/v1/auth/reset-password` | *Public* | Updates password via reset token. |

@@ -12,6 +12,7 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
 import { SearchBarComponent } from '../../../shared/components/search-bar/search-bar.component';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
 import { PRODUCT_STATUSES, productStatus, stockState } from '../product-labels';
+import { ProductThumbComponent } from '../product-thumb.component';
 import { StockDialogComponent } from '../stock-dialog/stock-dialog.component';
 
 /** The product list. /product/inventory is the same list with stock in the foreground. */
@@ -20,7 +21,7 @@ import { StockDialogComponent } from '../stock-dialog/stock-dialog.component';
   standalone: true,
   imports: [
     CurrencyPipe, DatePipe, FormsModule, RouterModule, DataTableComponent, FilterBarComponent, IconComponent, PageHeaderComponent,
-    SearchBarComponent, StatusBadgeComponent, StockDialogComponent,
+    ProductThumbComponent, SearchBarComponent, StatusBadgeComponent, StockDialogComponent,
   ],
   template: `
     <div class="page">
@@ -80,8 +81,13 @@ import { StockDialogComponent } from '../stock-dialog/stock-dialog.component';
           <ng-template #cellTemplate let-val let-row="row" let-col="column">
             @switch (col.key) {
               @case ('name') {
-                <a class="cell-main" [routerLink]="['/product/list', row.referenceId]" (click)="$event.stopPropagation()">{{ val }}</a>
-                <span class="cell-sub ref">{{ row.sku }}</span>
+                <span class="person">
+                  <app-product-thumb [image]="row.imageReferences?.[0]" />
+                  <span>
+                    <a class="cell-main" [routerLink]="['/product/list', row.referenceId]" (click)="$event.stopPropagation()">{{ val }}</a>
+                    <span class="cell-sub ref">{{ row.sku }}</span>
+                  </span>
+                </span>
               }
               @case ('price') {
                 <span class="nowrap">{{ val | currency: row.currencyCode }}</span>

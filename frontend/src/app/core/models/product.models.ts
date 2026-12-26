@@ -20,6 +20,8 @@ export interface Product {
   createdAt: string;
   updatedAt: string;
   updatedBy: string;
+  /** Main picture first. */
+  imageReferences: string[];
 }
 
 export interface SaveProductRequest {

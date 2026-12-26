@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans
+                           http://www.springframework.org/schema/beans/spring-beans.xsd">
+
+    <bean id="orderRepository" class="com.ecommerce.platform.order.repository.OrderRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+        <property name="paginationExecutor" ref="paginationExecutor"/>
+    </bean>
+
+    <bean id="serviceTokenIssuer" class="com.ecommerce.platform.order.security.ServiceTokenIssuer">
+        <property name="secret" value="${jwt.secret}"/>
+    </bean>
+
+    <bean id="partyClient" class="com.ecommerce.platform.order.client.PartyClientImpl">
+        <property name="serviceUrl" value="${order.party.service-url}"/>
+    </bean>
+
+    <bean id="productClient" class="com.ecommerce.platform.order.client.ProductClientImpl">
+        <property name="serviceUrl" value="${order.product.service-url}"/>
+        <property name="serviceTokenIssuer" ref="serviceTokenIssuer"/>
+    </bean>
+
+    <bean id="checkoutService" class="com.ecommerce.platform.order.service.CheckoutServiceImpl">
+        <property name="orderRepository" ref="orderRepository"/>
+        <property name="productClient" ref="productClient"/>
+        <property name="transactionTemplate" ref="transactionTemplate"/>
+    </bean>
+
+    <bean id="orderService" class="com.ecommerce.platform.order.service.OrderServiceImpl">
+        <property name="orderRepository" ref="orderRepository"/>
+        <property name="checkoutService" ref="checkoutService"/>
+        <property name="partyClient" ref="partyClient"/>
+        <property name="transactionTemplate" ref="transactionTemplate"/>
+    </bean>
+
+    <bean id="orderController" class="com.ecommerce.platform.order.controller.OrderController">
+        <property name="orderService" ref="orderService"/>
+    </bean>
+</beans>

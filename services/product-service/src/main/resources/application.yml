@@ -10,6 +10,10 @@ spring:
     allow-bean-definition-overriding: true
   profiles:
     active: dev
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   jackson:
     deserialization:
       fail-on-null-for-primitives: false

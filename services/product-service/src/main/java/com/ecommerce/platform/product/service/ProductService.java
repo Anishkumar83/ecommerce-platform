@@ -2,6 +2,7 @@ package com.ecommerce.platform.product.service;
 
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.product.dto.request.AdjustStockRequest;
+import com.ecommerce.platform.product.dto.request.ProductImageRequest;
 import com.ecommerce.platform.product.dto.request.ProductSearchRequest;
 import com.ecommerce.platform.product.dto.request.ProductStatusRequest;
 import com.ecommerce.platform.product.dto.request.SaveProductRequest;
@@ -31,6 +32,13 @@ public interface ProductService {
     ProductResponse adjustStock(AdjustStockRequest request);
 
     PageResult<StockMovementResponse> getStockHistory(StockHistoryRequest request);
+
+    /** @param content a JPEG, PNG or WebP file */
+    ProductResponse addImage(String referenceId, byte[] content);
+
+    ProductResponse deleteImage(ProductImageRequest request);
+
+    ProductResponse makeMainImage(ProductImageRequest request);
 
     /** Who the caller may add products for. */
     List<SellerResponse> getSellers(String query);

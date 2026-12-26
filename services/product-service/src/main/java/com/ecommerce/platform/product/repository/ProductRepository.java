@@ -3,10 +3,14 @@ package com.ecommerce.platform.product.repository;
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.product.domain.Product;
 import com.ecommerce.platform.product.dto.request.ProductSearchRequest;
+import com.ecommerce.platform.product.dto.request.ShopSearchRequest;
+import com.ecommerce.platform.product.dto.response.NamedCount;
 import com.ecommerce.platform.product.dto.response.ProductStatsResponse;
 import com.ecommerce.platform.product.dto.response.StockMovementResponse;
 
 import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /** Where a method takes sellers, null means every seller and an empty collection means none. */
@@ -28,6 +32,21 @@ public interface ProductRepository {
     boolean adjustStock(Long productId, int change, String updatedBy);
 
     void addMovement(Long productId, String referenceId, int change, String reasonCode, String note, String createdBy);
+
+    void addMovement(Long productId, String referenceId, int change, String reasonCode, String note, String createdBy, String sourceReference);
+
+    /** Units the source took and has not given back, by product id. Locks those products until the transaction ends. */
+    Map<Long, Integer> lockUnitsTakenBy(String sourceReference);
+
+    String findReferenceId(Long productId);
+
+    /** Products on sale from these sellers. */
+    PageResult<Product> searchShop(ShopSearchRequest request, Collection<String> sellers);
+
+    List<Product> findOnSale(Collection<String> referenceIds, Collection<String> sellers);
+
+    /** Categories with something on sale, in shop order. */
+    List<NamedCount> findShopCategories(Collection<String> sellers);
 
     PageResult<StockMovementResponse> findMovements(Long productId, int page, int size);
 

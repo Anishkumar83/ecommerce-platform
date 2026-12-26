@@ -5,6 +5,7 @@ import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.identity.constants.ReferenceIdPrefix;
 import com.ecommerce.platform.identity.domain.IamRole;
 import com.ecommerce.platform.identity.domain.IamUser;
+import com.ecommerce.platform.identity.dto.request.RegisterCustomerRequest;
 import com.ecommerce.platform.identity.dto.request.AssignUserRoleRequest;
 import com.ecommerce.platform.identity.dto.request.CreateUserRequest;
 import com.ecommerce.platform.identity.dto.request.GetUserRolesRequest;
@@ -180,6 +181,20 @@ public class UserServiceImpl implements UserService {
             return roleService.getRolesForUserReferenceId(request.getUserReferenceId().trim());
         }
         return List.of();
+    }
+
+    @Override
+    @Transactional
+    public void registerCustomer(RegisterCustomerRequest request) {
+        UserResponse created = createUser(CreateUserRequest.builder()
+                .username(request.getEmail())
+                .email(request.getEmail())
+                .password(request.getPassword())
+                .build());
+        IamUser user = userRepository.findByReferenceId(created.getReferenceId()).orElseThrow();
+        IamRole customer = roleRepository.findByCode("CUSTOMER")
+                .orElseThrow(() -> new IllegalStateException("The CUSTOMER role is missing"));
+        roleRepository.assignRoleToUser(user.getId(), customer.getId(), "SELF");
     }
 
     @Override

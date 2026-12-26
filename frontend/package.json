@@ -3,10 +3,11 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
-    "build": "ng build",
-    "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "start": "ng serve frontend",
+    "build": "ng build frontend && ng build shop",
+    "watch": "ng build frontend --watch --configuration development",
+    "test": "ng test frontend --watch=false && ng test shop --watch=false",
+    "start:shop": "ng serve shop"
   },
   "private": true,
   "packageManager": "npm@11.5.1",

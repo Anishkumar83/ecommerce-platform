@@ -11,6 +11,7 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
 import { SkeletonComponent } from '../../../shared/components/skeleton/skeleton.component';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
 import { productStatus, reasonLabel, stockState } from '../product-labels';
+import { ProductImagesComponent } from '../product-images/product-images.component';
 import { StockDialogComponent } from '../stock-dialog/stock-dialog.component';
 
 @Component({
@@ -18,7 +19,7 @@ import { StockDialogComponent } from '../stock-dialog/stock-dialog.component';
   standalone: true,
   imports: [
     CurrencyPipe, DatePipe, RouterModule, ConfirmDialogComponent, DataTableComponent, PageHeaderComponent, SkeletonComponent,
-    StatusBadgeComponent, StockDialogComponent,
+    ProductImagesComponent, StatusBadgeComponent, StockDialogComponent,
   ],
   template: `
     <div class="page">
@@ -83,6 +84,8 @@ import { StockDialogComponent } from '../stock-dialog/stock-dialog.component';
             </div>
           </section>
         </div>
+
+        <app-product-images [product]="p" [canEdit]="canEdit && p.statusCode !== 'ARCHIVED'" (changed)="product.set($event)" />
 
         @if (historyError()) {
           <div class="notice notice-danger flex-wrap items-center justify-between" role="alert">

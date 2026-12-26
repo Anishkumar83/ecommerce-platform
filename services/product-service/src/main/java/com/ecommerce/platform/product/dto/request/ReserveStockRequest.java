@@ -1,0 +1,19 @@
+package com.ecommerce.platform.product.dto.request;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+/** @param sourceReference the checkout, so its stock can be given back later */
+public record ReserveStockRequest(@NotBlank String sourceReference, @NotEmpty @Valid List<Line> lines) {
+
+    /** @param expectedPrice what the customer saw. The reservation fails if the price has changed since */
+    public record Line(@NotBlank String productReferenceId, @Min(1) @Max(99) int quantity, @NotNull BigDecimal expectedPrice) {
+    }
+}

@@ -23,4 +23,7 @@ export const CURRENCIES = ['USD', 'EUR', 'GBP', 'INR'];
 
 export const productStatus = (code: string) => PRODUCT_STATUSES.find((s) => s.value === code) ?? PRODUCT_STATUSES[1];
 export const stockState = (code: string) => STOCK_STATES.find((s) => s.value === code) ?? STOCK_STATES[0];
-export const reasonLabel = (code: string) => STOCK_REASONS.find((r) => r.value === code)?.label ?? code;
+/** Written by the shop. Nobody picks these by hand. */
+const SHOP_REASONS: Record<string, string> = { SOLD: 'Sold', CANCELLED: 'Order cancelled' };
+
+export const reasonLabel = (code: string) => SHOP_REASONS[code] ?? STOCK_REASONS.find((r) => r.value === code)?.label ?? code;

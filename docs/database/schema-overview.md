@@ -51,15 +51,27 @@ Full dictionary: [`workflow-schema.md`](workflow-schema.md). **Gap**: that doc a
 - `V8__add_workflow_instance_active_unique_index.sql` — partial unique index enforcing one active instance per `(workflow_code, business_reference_id)`, load-bearing for idempotent-start semantics (covered by `WorkflowInstanceServiceTest`'s concurrent-race test).
 - `V9__seed_partner_onboarding_definition.sql` — seeds the canonical `PARTNER_ONBOARDING` definition (currently non-functional at runtime; see `platform-architecture.md` §5).
 
-## 3a. Schema: `product` (3 tables, V1)
+## 3a. Schema: `product` (4 tables, V2)
 
 | Table | Purpose | Key | Foreign keys | Versioned |
 |---|---|---|---|---|
 | `category` | Product groups in shop order | `id` | — | Yes |
 | `product` | One item a seller offers, with price and stock | `id` | `category_id→category` | Yes |
 | `stock_movement` | Append-only stock history | `id` | `product_id→product` | No |
+| `product_image` | Pictures, stored in the database | `id` | `product_id→product` | No |
 
 Full dictionary: [`product-schema.md`](product-schema.md).
+
+## 3b. Schema: `orders` (4 tables, V1)
+
+| Table | Purpose | Key | Foreign keys | Versioned |
+|---|---|---|---|---|
+| `checkout` | One press of "Place order" | `id` | — | No, guarded by its status |
+| `customer_order` | What one customer bought from one seller | `id` | `checkout_id→checkout` | Yes |
+| `order_line` | Products as they were when bought | `id` | `order_id→customer_order` | No |
+| `order_event` | Append-only order history | `id` | `order_id→customer_order` | No |
+
+Full dictionary: [`order-schema.md`](order-schema.md).
 
 ## 4. Cross-Service Drift (consolidated — not a library concern, since `data-access` is intentionally column-name-agnostic; this is organic per-service drift)
 

@@ -1,0 +1,69 @@
+import { CurrencyPipe } from '@angular/common';
+import { Component, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { CartProducts } from '../core/cart-products';
+import { CartService } from '../core/cart.service';
+import { PictureComponent } from './product-picture.component';
+import { QuantityComponent } from './quantity.component';
+
+/** The bag at a glance. Created anew each time it opens, so prices and stock are current. */
+@Component({
+  selector: 'shop-bag-drawer',
+  imports: [CurrencyPipe, RouterLink, PictureComponent, QuantityComponent],
+  providers: [CartProducts],
+  template: `
+    @if (!cart.count()) {
+      <div class="empty"><p>Nothing in here yet.</p><a routerLink="/search" class="btn btn-primary btn-lg">Start shopping</a></div>
+    } @else if (data.failed()) {
+      <div class="empty"><p>Your bag did not load. Nothing is lost.</p><button type="button" class="btn btn-primary btn-lg" (click)="data.load()">Try again</button></div>
+    } @else if (data.priced(); as c) {
+      <ul class="lines">
+        @for (parcel of c.parcels; track parcel.sellerName + $index) {
+          @for (line of parcel.lines; track line.product.referenceId) {
+            <li animate.leave="leaving">
+              <a [routerLink]="['/product', line.product.referenceId]" tabindex="-1" aria-hidden="true"><shop-picture [image]="line.product.imageReferences[0]" /></a>
+              <div>
+                <a class="name" [routerLink]="['/product', line.product.referenceId]">{{ line.product.name }}</a>
+                <span class="price">{{ line.amount | currency: line.product.currencyCode }}</span>
+                <div class="act">
+                  <shop-quantity [value]="line.quantity" [max]="line.product.maxQuantity" [of]="line.product.name" (changed)="cart.set(line.product.referenceId, $event)" />
+                  <button type="button" class="link" [attr.aria-label]="'Remove ' + line.product.name" (click)="cart.remove(line.product.referenceId)">Remove</button>
+                </div>
+              </div>
+            </li>
+          }
+        }
+      </ul>
+      <div class="foot">
+        @for (t of c.totals; track t.currencyCode) { <p><span>Total</span><span class="price">{{ t.amount | currency: t.currencyCode }}</span></p> }
+        @if (data.ready()) { <a routerLink="/checkout" class="btn btn-primary btn-lg">Check out</a> } @else { <p class="gone">Something in your bag has changed.</p> }
+        <a routerLink="/cart" class="btn btn-secondary btn-lg">View bag</a>
+      </div>
+    } @else {
+      <div class="empty" aria-busy="true"><div class="skeleton-box" style="height: 130px; width: 100%"></div></div>
+    }
+  `,
+  styles: [
+    `
+      :host { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+      .lines { flex: 1; overflow-y: auto; padding-inline: var(--space-6); }
+      li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--space-4); padding-block: var(--space-5); border-bottom: 1px solid var(--border-subtle); animation: line-in 480ms var(--swift) backwards; }
+      li:nth-child(2) { animation-delay: 60ms; } li:nth-child(3) { animation-delay: 120ms; } li:nth-child(n + 4) { animation-delay: 180ms; }
+      li.leaving { animation: line-out 280ms ease-in forwards; }
+      li > div { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+      .name { color: var(--text-primary); font-weight: 550; }
+      .act { display: flex; align-items: center; gap: var(--space-4); margin-top: auto; }
+      .act shop-quantity { zoom: 0.8; }
+      .foot { display: grid; gap: var(--space-3); padding: var(--space-5) var(--space-6) var(--space-6); border-top: 1px solid var(--border-default); }
+      .foot p { display: flex; align-items: baseline; justify-content: space-between; max-width: none; }
+      .foot .price { font-size: 1.5rem; }
+      .empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-5); padding: var(--space-6); }
+      @keyframes line-in { from { opacity: 0; transform: translateX(40px); } }
+      @keyframes line-out { to { opacity: 0; transform: translateX(60px); } }
+    `,
+  ],
+})
+export class BagDrawerComponent {
+  readonly cart = inject(CartService);
+  readonly data = inject(CartProducts);
+}

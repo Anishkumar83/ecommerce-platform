@@ -197,7 +197,7 @@ export const APPLICATION_CATALOG: Application[] = [
   {
     code: 'ORDER',
     name: 'Orders',
-    description: 'Manage orders and fulfillment',
+    description: 'See what customers bought and send it out',
     icon: 'shopping-cart',
     route: '/order/dashboard',
     accentColor: '#06b6d4', // vivid cyan
@@ -209,7 +209,6 @@ export const APPLICATION_CATALOG: Application[] = [
       'ORDER_OPERATOR',
       'SELLER_ADMIN',
       'SELLER_OPERATOR',
-      'PARTNER_ADMIN',
     ],
     navigation: [
       {
@@ -223,18 +222,6 @@ export const APPLICATION_CATALOG: Application[] = [
         label: 'All orders',
         icon: 'shopping-cart',
         route: '/order/list',
-      },
-      {
-        code: 'order-fulfill',
-        label: 'Fulfillment & shipping',
-        icon: 'truck',
-        route: '/order/fulfillment',
-      },
-      {
-        code: 'order-returns',
-        label: 'Returns & claims',
-        icon: 'returns',
-        route: '/order/returns',
       },
     ],
   },

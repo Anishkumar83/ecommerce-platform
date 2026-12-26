@@ -561,6 +561,12 @@ Schema: `identity`. V1–V12 are described in `services/identity-service/docs/im
 - Adds the permission codes that party-, workflow- and product-service check, including the new `PARTY_ALL`, `WORKFLOW_EXECUTE` and `PRODUCT_ALL`, and grants them to `PLATFORM_ADMIN`, `PLATFORM_OPERATOR` and `SUPPORT`. Codes that exist are left as they are.
 - Sign in again after this migration: permissions are read from the token, which is issued at sign-in or refresh.
 
+## V15 — Add Customer Accounts
+
+**File:** `V15__add_customer_accounts.sql`
+- Adds the `CUSTOMER` role where it is missing, because shoppers now create their own accounts.
+- Adds `ORDER_PLACE` (granted to `CUSTOMER`) and `ORDER_ALL` (granted to `PLATFORM_ADMIN`, `PLATFORM_OPERATOR` and `SUPPORT`).
+
 ---
 
 # Product Service — SQL Changelog
@@ -571,3 +577,20 @@ Schema: `product`.
 
 **File:** `V1__create_product_schema.sql`
 - Creates `category`, `product` and `stock_movement` with their checks, indexes and comments.
+
+## V2 — Add Images and Order Stock
+
+**File:** `V2__add_images_and_order_stock.sql`
+- Creates `product_image`.
+- `stock_movement` gets `source_reference` with an index, and accepts the reason `CANCELLED`. Existing rows are unchanged.
+
+---
+
+# Order Service — SQL Changelog
+
+Schema: `orders`.
+
+## V1 — Create Orders Schema
+
+**File:** `V1__create_orders_schema.sql`
+- Creates `checkout`, `customer_order`, `order_line` and `order_event` with their checks, indexes and comments.

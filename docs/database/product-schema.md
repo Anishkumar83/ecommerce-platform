@@ -34,5 +34,18 @@ Append-only, so it has no `version`.
 | `product_id` | BIGINT | → `product` |
 | `quantity_change` | INTEGER | Positive adds, negative removes, never zero |
 | `quantity_after` | INTEGER | Stock right after this change |
-| `reason_code` | VARCHAR(30) | `RECEIVED`, `SOLD`, `RETURNED`, `DAMAGED`, `CORRECTION` |
+| `reason_code` | VARCHAR(30) | `RECEIVED`, `SOLD`, `RETURNED`, `DAMAGED`, `CORRECTION`, `CANCELLED` (order cancelled in the shop) |
 | `note` | VARCHAR(500) | |
+| `source_reference` | VARCHAR(100) | Checkout in order-service that caused the change, by value only |
+
+## `product_image`
+
+A picture never changes, so it has no `version`: replacing one means a new row.
+
+| Column | Type | Notes |
+|---|---|---|
+| `reference_id` | VARCHAR(100) | Part of a public address, so it ends in 128 random bits |
+| `product_id` | BIGINT | → `product` |
+| `position` | INTEGER | Lowest is the main picture |
+| `content_type` | VARCHAR(50) | `image/jpeg`, `image/png`, `image/webp`, found from the file's first bytes |
+| `data` | BYTEA | The file, at most 5 MB |

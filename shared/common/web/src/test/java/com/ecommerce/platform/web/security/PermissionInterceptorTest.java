@@ -17,6 +17,7 @@ class PermissionInterceptorTest {
 
     static class Endpoints {
         @RequiresPermission({"THING_READ", "THING_ALL"}) public void guarded() { }
+        @PublicEndpoint public void open() { }
         public void forgotten() { }
     }
 
@@ -47,6 +48,11 @@ class PermissionInterceptorTest {
     void administratorsPassButStillNotOnUndeclaredEndpoints() throws Exception {
         assertTrue(call("guarded", caller(List.of("PLATFORM_ADMIN"), List.of())));
         assertThrows(AccessDeniedException.class, () -> call("forgotten", caller(List.of("PLATFORM_ADMIN"), List.of())));
+    }
+
+    @Test
+    void publicEndpointsNeedNoCaller() throws Exception {
+        assertTrue(call("open", null));
     }
 
     @Test

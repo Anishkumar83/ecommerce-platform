@@ -17,6 +17,18 @@
     "changeOrigin": true,
     "logLevel": "debug"
   },
+  "/api/v1/shop": {
+    "target": "http://localhost:8084",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+  "/api/v1/order": {
+    "target": "http://localhost:8085",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
   "/api": {
     "target": "http://localhost:8081",
     "secure": false,

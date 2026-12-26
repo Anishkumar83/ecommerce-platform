@@ -1,0 +1,206 @@
+import { CurrencyPipe } from '@angular/common';
+import { Component, computed, effect, ElementRef, inject, input, signal, untracked } from '@angular/core';
+import { Title } from '@angular/platform-browser';
+import { RouterLink } from '@angular/router';
+import { CartService } from '../core/cart.service';
+import { Product } from '../core/models';
+import { ShopService } from '../core/shop.service';
+import { IconComponent } from '../../../../../src/app/shared/components/icon/icon.component';
+import { MotionService } from '../core/motion.service';
+import { Panels } from '../core/panels';
+import { HeartComponent } from '../parts/heart.component';
+import { MessageComponent } from '../parts/message.component';
+import { ProductCardComponent } from '../parts/product-card.component';
+import { PictureComponent } from '../parts/product-picture.component';
+import { QuantityComponent } from '../parts/quantity.component';
+
+@Component({
+  selector: 'shop-product',
+  imports: [CurrencyPipe, RouterLink, HeartComponent, IconComponent, MessageComponent, PictureComponent, ProductCardComponent, QuantityComponent],
+  template: `
+    @if (problem() === 'gone') {
+      <shop-message title="This product is no longer for sale" text="The seller may have run out or taken it down."><a routerLink="/search" class="btn btn-primary btn-lg">See everything</a></shop-message>
+    } @else if (problem()) {
+      <shop-message title="The product did not load" text="Check your connection and try again."><button type="button" class="btn btn-primary btn-lg" (click)="load(id())">Try again</button></shop-message>
+    } @else if (product(); as p) {
+      <div class="page">
+        <div class="show">
+          <div class="pictures">
+            <div class="stage" (pointermove)="look($event)" (pointerleave)="lens.set('')">
+              @for (ref of [p.imageReferences[shown()]]; track ref) {
+                <shop-picture class="stage-picture" [class.turned]="turned()" [image]="ref" [alt]="p.name" [eager]="true" [style.--at]="lens() || null" [class.near]="lens()" />
+              }
+            </div>
+            @if (p.imageReferences.length > 1) {
+              <div class="strip">
+                @for (ref of p.imageReferences; track ref; let i = $index) {
+                  <button type="button" [attr.aria-label]="'Picture ' + (i + 1)" [attr.aria-pressed]="shown() === i" (click)="turn(i)"><shop-picture [image]="ref" /></button>
+                }
+              </div>
+            }
+          </div>
+          <div class="buy">
+            <a class="aisle" routerLink="/search" [queryParams]="{ category: p.categoryReferenceId }">{{ p.categoryName }}</a>
+            <h1>{{ p.name }}</h1>
+            <p class="price">{{ p.price | currency: p.currencyCode }}</p>
+            @if (p.description) { <p class="about">{{ p.description }}</p> }
+            @if (p.inStock) {
+              <p class="stock" [class.low]="p.onlyLeft"><i aria-hidden="true"></i>{{ p.onlyLeft ? 'Only ' + p.onlyLeft + ' left' : 'In stock' }}</p>
+              @if (room() > 0) {
+                <div class="act">
+                  <shop-quantity [value]="quantity()" [max]="room()" [of]="p.name" (changed)="quantity.set($event)" />
+                  <button type="button" class="btn btn-primary btn-lg add" [class.added]="added()" (click)="add(p)">
+                    <span class="swap"><span>Add to bag</span><span aria-hidden="true"><app-icon name="check" [size]="20" />In your bag</span></span>
+                  </button>
+                  <shop-heart [id]="p.referenceId" [name]="p.name" />
+                </div>
+              } @else {
+                <div class="act"><p>All that can be ordered right now is in your bag.</p><shop-heart [id]="p.referenceId" [name]="p.name" /></div>
+              }
+            } @else {
+              <div class="act"><p class="gone">Sold out</p><shop-heart [id]="p.referenceId" [name]="p.name" /></div>
+            }
+            <div class="note" aria-live="polite">@if (inCart()) { <button type="button" class="link" (click)="panels.open.set('bag')">{{ inCart() }} in your bag. Open it</button> }</div>
+            <div class="know">
+              <details open><summary>Who sends it<app-icon name="plus" [size]="18" /></summary><p>{{ p.sellerName }} packs it and hands it to the carrier. You get the tracking number as soon as it leaves.</p></details>
+              <details><summary>How you pay<app-icon name="plus" [size]="18" /></summary><p>When it arrives, to the carrier. You do not enter a card here.</p></details>
+              <details><summary>If you change your mind<app-icon name="plus" [size]="18" /></summary><p>Open the order and cancel it. That works until the seller has packed it.</p></details>
+            </div>
+          </div>
+        </div>
+        @if (similar().length) {
+          <section class="rise">
+            <div class="section-head"><h2>More from {{ p.categoryName.toLowerCase() }}</h2><a class="link" routerLink="/search" [queryParams]="{ category: p.categoryReferenceId }">See all</a></div>
+            <div class="shelf">@for (s of similar(); track s.referenceId) { <shop-product-card [product]="s" /> }</div>
+          </section>
+        }
+      </div>
+    } @else {
+      <div class="page show" aria-busy="true"><div class="skeleton-box ghost"></div><div class="skeleton-box ghost"></div></div>
+    }
+  `,
+  styles: [
+    `
+      .show { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 72px; align-items: start; }
+      .pictures { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: var(--space-4); }
+      .stage { grid-column: 2; grid-row: 1; overflow: hidden; background: var(--bg-inset); cursor: zoom-in; }
+      .pictures:not(:has(.strip)) .stage { grid-column: 1 / -1; }
+      .stage-picture { max-height: 82vh; width: 100%; view-transition-name: chosen; }
+      .stage-picture.turned { animation: draw 620ms var(--drape); }
+      .stage-picture ::ng-deep img { transform-origin: var(--at, 50% 50%); }
+      .stage-picture.near ::ng-deep img { transform: scale(2); }
+      @keyframes draw { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+      .strip { display: grid; align-content: start; gap: var(--space-3); }
+      .strip button { padding: 0; border: 0; background: none; opacity: 0.55; cursor: pointer; transition: opacity 260ms, box-shadow 260ms; }
+      .strip button:hover, .strip button[aria-pressed='true'] { opacity: 1; }
+      .strip button[aria-pressed='true'] { box-shadow: 0 5px 0 -2px var(--color-primary); }
+      .buy { position: sticky; top: 150px; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); }
+      .buy > * { animation: up 620ms var(--swift) backwards; }
+      .buy > :nth-child(2) { animation-delay: 60ms; } .buy > :nth-child(3) { animation-delay: 120ms; } .buy > :nth-child(4) { animation-delay: 180ms; } .buy > :nth-child(n + 5) { animation-delay: 240ms; }
+      @keyframes up { from { opacity: 0; transform: translateY(26px); } }
+      .aisle { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+      h1 { font-size: clamp(2.3rem, 1.4rem + 2.6vw, 3.9rem); }
+      .price { font-size: 1.6rem; font-weight: 500; }
+      .about { max-width: 46ch; font-size: 1.1rem; line-height: 1.6; white-space: pre-line; }
+      .stock { display: flex; align-items: center; gap: var(--space-2); font-size: var(--font-size-md); }
+      .stock i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; color: var(--color-success); }
+      .stock.low i { color: var(--color-warning); }
+      .act { display: flex; align-items: center; gap: var(--space-3); width: 100%; }
+      .act > p { flex: 1; } .act ::ng-deep .round { width: 54px; height: 54px; }
+      .add { flex: 1; min-width: 0; padding: 0 var(--space-3); }
+      /* The label rolls over to a tick once the product is in the bag. */
+      .swap { display: grid; height: 24px; overflow: hidden; line-height: 24px; }
+      .swap > span { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); height: 24px; transition: transform 460ms var(--drape); }
+      .added .swap > span { transform: translateY(-24px); }
+      .note:empty { display: none; }
+      .know { width: 100%; border-top: 1px solid var(--border-default); interpolate-size: allow-keywords; }
+      details { border-bottom: 1px solid var(--border-default); }
+      details::details-content { height: 0; overflow: clip; transition: height 380ms var(--swift), content-visibility 380ms allow-discrete; }
+      details[open]::details-content { height: auto; }
+      summary { display: flex; align-items: center; justify-content: space-between; padding-block: var(--space-4); font-weight: 600; list-style: none; cursor: pointer; }
+      summary::-webkit-details-marker { display: none; }
+      summary app-icon { transition: rotate 380ms var(--swift); } details[open] summary app-icon { rotate: 135deg; }
+      summary:hover { color: var(--color-primary); }
+      details p { padding-bottom: var(--space-5); }
+      .ghost { aspect-ratio: 3 / 4; max-height: 82vh; } .ghost + .ghost { aspect-ratio: auto; height: 320px; }
+      @media (max-width: 900px) {
+        .show { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+        .pictures { grid-template-columns: minmax(0, 1fr); margin-inline: calc(-1 * var(--space-4)); } .stage { grid-column: 1; grid-row: auto; }
+        .strip { grid-auto-flow: column; justify-content: start; padding-inline: var(--space-4); } .strip button { width: 64px; }
+        .buy { position: static; }
+        .page { padding-top: 0; }
+      }
+    `,
+  ],
+})
+export class ProductPage {
+  private readonly shop = inject(ShopService);
+  private readonly title = inject(Title);
+  private readonly motion = inject(MotionService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  readonly panels = inject(Panels);
+  readonly cart = inject(CartService);
+  readonly id = input.required<string>();
+
+  readonly product = signal<Product | null>(null);
+  readonly similar = signal<Product[]>([]);
+  readonly problem = signal<'' | 'gone' | 'failed'>('');
+  readonly shown = signal(0);
+  /** Pictures only draw themselves in after somebody has chosen one. */
+  readonly turned = signal(false);
+  /** Where the pointer looks at the picture closely, or nothing. */
+  readonly lens = signal('');
+  readonly added = signal(false);
+  readonly quantity = signal(1);
+  readonly inCart = computed(() => this.cart.quantityOf(this.id()));
+  readonly room = computed(() => (this.product()?.maxQuantity ?? 0) - this.inCart());
+
+  constructor() {
+    effect(() => {
+      const id = this.id();
+      untracked(() => this.load(id));
+    });
+  }
+
+  load(id: string): void {
+    // Coming from a list, the product is known already and shows at once. Price and stock follow.
+    this.product.set(this.shop.known(id));
+    this.turned.set(false);
+    this.added.set(false);
+    this.similar.set([]);
+    this.problem.set('');
+    this.shown.set(0);
+    this.quantity.set(1);
+    this.shop.product(id).subscribe({
+      next: (product) => {
+        if (id !== this.id()) return;
+        this.product.set(product);
+        this.title.setTitle(product.name);
+        this.shop.search({ categoryReferenceId: product.categoryReferenceId, size: 5 }).subscribe({
+          next: (page) => id === this.id() && this.similar.set(page.items.filter((p) => p.referenceId !== id).slice(0, 4)),
+          error: () => undefined, // The page works without suggestions.
+        });
+      },
+      error: (err) => id === this.id() && this.problem.set(err.status === 404 ? 'gone' : 'failed'),
+    });
+  }
+
+  turn(to: number): void {
+    this.turned.set(true);
+    this.shown.set(to);
+  }
+
+  look(event: PointerEvent): void {
+    if (event.pointerType !== 'mouse') return;
+    const box = (event.currentTarget as Element).getBoundingClientRect();
+    this.lens.set(`${((event.clientX - box.left) / box.width) * 100}% ${((event.clientY - box.top) / box.height) * 100}%`);
+  }
+
+  add(product: Product): void {
+    if (!this.cart.add(product, this.quantity())) return;
+    this.quantity.set(1);
+    this.motion.toBag(this.host.nativeElement.querySelector('.stage'));
+    this.added.set(true);
+    setTimeout(() => this.added.set(false), 1900);
+  }
+}

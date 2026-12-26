@@ -9,7 +9,9 @@ import com.ecommerce.platform.identity.dto.request.ValidateTokenRequest;
 import com.ecommerce.platform.web.dto.response.ApiResponse;
 import com.ecommerce.platform.identity.dto.response.LoginResponse;
 import com.ecommerce.platform.identity.dto.response.TokenValidationResponse;
+import com.ecommerce.platform.identity.dto.request.RegisterCustomerRequest;
 import com.ecommerce.platform.identity.service.AuthenticationService;
+import com.ecommerce.platform.identity.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.NoArgsConstructor;
@@ -28,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private AuthenticationService authenticationService;
+    private UserService userService;
 
     @PostMapping("/login")
     public ApiResponse<LoginResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
@@ -36,6 +39,17 @@ public class AuthController {
         String userAgent = httpRequest.getHeader("User-Agent");
         LoginResponse response = authenticationService.login(request, ipAddress, userAgent);
         return ApiResponse.success(response, "Login successful");
+    }
+
+    /** Creates a customer account and signs it in. */
+    @PostMapping("/register")
+    public ApiResponse<LoginResponse> register(@Valid @RequestBody RegisterCustomerRequest request, HttpServletRequest httpRequest) {
+        userService.registerCustomer(request);
+        LoginRequest login = new LoginRequest();
+        login.setUsername(request.getEmail());
+        login.setPassword(request.getPassword());
+        login.setDeviceId(request.getDeviceId());
+        return ApiResponse.success(authenticationService.login(login, getClientIp(httpRequest), httpRequest.getHeader("User-Agent")), "Account created");
     }
 
     @PostMapping("/refresh-token")

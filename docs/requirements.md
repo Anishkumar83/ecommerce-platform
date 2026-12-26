@@ -72,7 +72,9 @@ A Party may hold several of these roles concurrently; an identity-service `iam_u
 | FR-UI-03 | Full party-service admin UI: dashboard, directory/search, 8-step creation wizard, detail workspace (8 tabs), relationship explorer, onboarding Kanban | Implemented |
 | FR-UI-04 | Workflow designer, instance list/runtime form, and simulator UI | Implemented (substantial — `features/workflow` ~11.6k lines) |
 | FR-UI-07 | Product, category and inventory UI | **Implemented** — backed by product-service |
-| FR-UI-05 | Order, payment, campaign, and reporting UIs | **Not implemented** — scaffolded placeholders only, no live API wiring confirmed |
+| FR-UI-08 | Back office for orders: dashboard, list, detail, packing, shipping, cancelling | **Implemented** — backed by order-service |
+| FR-UI-09 | Customer shop: browse, search, cart, create account, pay-on-delivery checkout, follow and cancel own orders | **Implemented** — `frontend/projects/shop` |
+| FR-UI-05 | Payment, campaign, and reporting UIs | **Not implemented** — scaffolded placeholders only, no live API wiring confirmed |
 | FR-UI-06 | Audit-log REST consumption and an aggregated dashboard-stats endpoint | **Not implemented on the backend** — frontend already has graceful fallbacks for both (mock audit data; client-side `forkJoin` of 4 separate searches instead of one stats call), documented in `frontend/README.md` §4 "Rule 40 Compliance" |
 
 ## 7. Non-Functional Requirements
@@ -91,4 +93,4 @@ A Party may hold several of these roles concurrently; an identity-service `iam_u
 
 ## 8. Out of scope (today)
 
-The customer shop, payments, order management, campaigns, notifications, and any event-driven/async integration (Kafka, EventBridge) are referenced in docs and UI scaffolding as intended future scope but have no real backend implementation. Treat any request to "wire up" these areas as net-new work, not a bug fix.
+Online payments, returns, campaigns, notifications, and any event-driven/async integration (Kafka, EventBridge) are referenced in docs and UI scaffolding as intended future scope but have no real backend implementation. Treat any request to "wire up" these areas as net-new work, not a bug fix.

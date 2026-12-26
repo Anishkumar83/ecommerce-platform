@@ -109,3 +109,13 @@ The engine itself (`WorkflowEngineImpl`, `WorkflowValidator`) knows nothing abou
 **Decision**: One root `pom.xml` (packaging `pom`) declares all four Java modules (`shared/common/data-access`, `services/identity-service`, `services/party-service`, `services/workflow-service`) at a single version (`1.0.0-SNAPSHOT`). The shared library is built as part of the same reactor and consumed via `${project.version}` — it has never been independently released.
 
 **Consequences**: Simple local dev loop (`./mvnw install` builds everything in the right order), no artifact-repository dependency. Cost: there is no way to run two services against different versions of the shared library, and no CI/release pipeline for the library alone exists — if/when the services need independently-versioned deploys, this decision will need revisiting (e.g. splitting the shared library into its own repo/artifact, or adopting a BOM + semantic-versioned releases).
+
+## ADR-0010 — Product pictures are read with GET
+
+**Status**: Accepted (implemented)
+
+**Context**: Every endpoint is `POST` (ADR-0003). Browsers load `<img>` with `GET` and cache nothing that comes from `POST`, so a shop page would download each picture again on every visit.
+
+**Decision**: `GET /api/v1/shop/images/{reference}` in product-service is the only exception. It needs no sign-in, returns the bytes instead of the `ApiResponse` envelope, and may be cached for a year, because a picture never changes under the same reference. Pictures are stored in PostgreSQL, so there is no extra system to run or back up.
+
+**Consequences**: A picture can be opened by anybody who has its address, also while the product is a draft. The reference carries 128 random bits, so it cannot be guessed. A removed picture can stay in browser caches. When pictures outgrow the database, only `ProductImageRepositoryImpl` has to change.

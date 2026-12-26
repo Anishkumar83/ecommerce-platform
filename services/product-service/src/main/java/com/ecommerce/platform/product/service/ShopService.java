@@ -1,0 +1,33 @@
+package com.ecommerce.platform.product.service;
+
+import com.ecommerce.platform.data.pagination.PageResult;
+import com.ecommerce.platform.product.domain.ProductImage;
+import com.ecommerce.platform.product.dto.request.ReleaseStockRequest;
+import com.ecommerce.platform.product.dto.request.ReserveStockRequest;
+import com.ecommerce.platform.product.dto.request.ShopSearchRequest;
+import com.ecommerce.platform.product.dto.response.NamedCount;
+import com.ecommerce.platform.product.dto.response.ReservedLineResponse;
+import com.ecommerce.platform.product.dto.response.ShopProductResponse;
+
+import java.util.List;
+
+/** What customers see and buy: products on sale from sellers who may trade. */
+public interface ShopService {
+
+    PageResult<ShopProductResponse> search(ShopSearchRequest request);
+
+    /** Products that are not on sale are left out. */
+    List<ShopProductResponse> findOnSale(List<String> referenceIds);
+
+    ShopProductResponse getDetail(String referenceId);
+
+    List<NamedCount> getCategories();
+
+    ProductImage getImage(String referenceId);
+
+    /** Takes the stock for a checkout: all of it, or none. */
+    List<ReservedLineResponse> reserve(ReserveStockRequest request);
+
+    /** Gives back what a checkout took. Doing it twice changes nothing. */
+    void release(ReleaseStockRequest request);
+}

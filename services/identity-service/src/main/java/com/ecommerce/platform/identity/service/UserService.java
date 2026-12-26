@@ -1,6 +1,7 @@
 package com.ecommerce.platform.identity.service;
 
 import com.ecommerce.platform.data.pagination.PageResult;
+import com.ecommerce.platform.identity.dto.request.RegisterCustomerRequest;
 import com.ecommerce.platform.identity.dto.request.AssignUserRoleRequest;
 import com.ecommerce.platform.identity.dto.request.CreateUserRequest;
 import com.ecommerce.platform.identity.dto.request.GetUserRolesRequest;
@@ -19,6 +20,9 @@ public interface UserService {
     UserResponse getUserDetail(UserDetailRequest request);
     UserResponse updateUserStatus(UpdateUserStatusRequest request);
     List<RoleResponse> getUserRoles(GetUserRolesRequest request);
+    /** Creates an account that can only shop, with the email address as its username. */
+    void registerCustomer(RegisterCustomerRequest request);
+
     void assignRoleToUser(AssignUserRoleRequest request, String assignedBy);
     void revokeRoleFromUser(RevokeUserRoleRequest request);
 }

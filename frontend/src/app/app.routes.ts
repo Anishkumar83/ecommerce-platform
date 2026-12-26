@@ -280,15 +280,11 @@ export const routes: Routes = [
           },
           {
             path: 'list',
-            loadComponent: () => import('./features/orders/order-feature.component').then(m => m.OrderFeatureComponent)
+            loadComponent: () => import('./features/orders/order-list/order-list.component').then(m => m.OrderListComponent)
           },
           {
-            path: 'fulfillment',
-            loadComponent: () => import('./features/orders/order-feature.component').then(m => m.OrderFeatureComponent)
-          },
-          {
-            path: 'returns',
-            loadComponent: () => import('./features/orders/order-feature.component').then(m => m.OrderFeatureComponent)
+            path: 'list/:id',
+            loadComponent: () => import('./features/orders/order-detail/order-detail.component').then(m => m.OrderDetailComponent)
           }
         ]
       },

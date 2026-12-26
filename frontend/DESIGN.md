@@ -92,6 +92,17 @@ Page header with `[meta]` status, a `.facts` summary, then `app-tabs` if there i
 
 Global classes: `.page .panel .panel-head .panel-body .panel-foot .row-list .facts .split .stack .tag .notice .meter .segmented .choice .btn* .form-* .cell-main .cell-sub .ref`.
 
+## The shop
+
+`projects/shop` has its own face and shares only token names, form controls and icons with the back office. Its values are in `projects/shop/src/styles.scss`.
+
+- **Colour:** bordeaux acts (buttons, links, focus). Powder blue is the calm second colour and always carries dark text. Deep wine is for the hero, the footer and the opening curtain. Everything else is white, so the pictures carry the colour.
+- **Shape:** sharp corners everywhere. Only round icon buttons (`.round`) are round. Pictures are 3:4.
+- **Type:** Bodoni Moda for headings, totals and the name of the shop. Hanken Grotesk for everything else.
+- **Motion:** each movement answers something: a press ripples, a chosen picture travels to the next page, an added product drops into the bag. All of it stops under `prefers-reduced-motion`, and nothing waits for it.
+- **Name:** in `core/brand.ts` and `index.html`.
+- **Honest:** no invented reviews, discounts, countdowns or "others are looking at this". Stock and prices are real.
+
 ## Words
 
 Say what the thing does in the user's terms. "Create user", not "Provision identity". No marketing, no "enterprise", "governance", "telemetry" or port numbers. Buttons name the action, and the toast repeats it.

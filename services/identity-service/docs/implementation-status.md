@@ -31,6 +31,7 @@ The **Identity Service** (`identity-service`) microservice implementation is **1
 
 ### 2.1 Authentication Controller (`/api/v1/auth`)
 - [x] `POST /api/v1/auth/login` - Authenticates user, issues access token & refresh token, creates session.
+- [x] `POST /api/v1/auth/register` - Creates a customer account for the shop and signs it in.
 - [x] `POST /api/v1/auth/refresh-token` - Validates & rotates refresh token, detects reuse attacks, issues new JWT.
 - [x] `POST /api/v1/auth/logout` - Revokes single or all active user sessions.
 - [x] `POST /api/v1/auth/validate-token` - Parses JWT and returns embedded claims and validity.
