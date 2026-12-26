@@ -4,16 +4,17 @@ This file orients any coding agent (or new engineer) working in `ecommerce-platf
 
 ## 1. What this repo is
 
-A Java 25 / Spring Boot 4.1.1 **microservices e-commerce platform**, built as a single Maven multi-module reactor, plus one Angular frontend. Three backend services exist today:
+A Java 25 / Spring Boot 4.1.1 **microservices e-commerce platform**, built as a single Maven multi-module reactor, plus one Angular frontend. Four backend services exist today:
 
 | Service | Port | Owns | Status |
 |---|---|---|---|
 | `services/identity-service` | 8081 | AuthN/AuthZ, users, roles, permissions, sessions, JWT | Most mature; 23 endpoints, 18 test files |
 | `services/party-service` | 8082 | Real-world participants (Person/Entity), business roles, relationships, addresses, contacts | Mature; 100% POST, no auth of its own |
 | `services/workflow-service` | 8083 | Generic configuration-driven state-machine/workflow engine | Mature engine, thin on registered downstream services |
+| `services/product-service` | 8084 | Products, categories, stock and its history | New; 11 endpoints, back office only |
 | `shared/common/data-access` | — | Shared JDBC execution library (no ORM, no entities) | Used by all services; `CrudExecutor` backs 11 of 20 repositories |
-| `shared/common/web` | — | Response envelopes, `CorrelationIdFilter`, base exception handler, Jackson setup | Used by all services |
-| `frontend/` (Angular 21) | 4200 | Admin/ops web UI | Identity + Party + Workflow modules real; Product/Order/Payment/Campaign/Reporting are scaffolds only |
+| `shared/common/web` | — | Response envelopes, `CorrelationIdFilter`, permission checks (`security` package), base exception handler, Jackson setup | Used by all services |
+| `frontend/` (Angular 21) | 4200 | Admin/ops web UI | Identity, Party, Workflow and Product modules real; Order/Payment/Campaign/Reporting are scaffolds only. For staff, sellers and partners: customers are kept out |
 
 There is **no API gateway, no message broker, no distributed cache** in this system today. Services call each other directly over plain HTTP, authenticated with a short-lived service JWT.
 
@@ -24,20 +25,20 @@ Full platform architecture: [`docs/architecture/platform-architecture.md`](docs/
 ## 2. Build & run
 
 ```bash
-./mvnw -pl shared/common/data-access,shared/common/web,services/identity-service,services/party-service,services/workflow-service -am install   # build everything; integration tests need Docker running
+./mvnw -pl shared/common/data-access,shared/common/web,services/identity-service,services/party-service,services/workflow-service,services/product-service -am install   # build everything; integration tests need Docker running
 ./mvnw -pl services/identity-service spring-boot:run   # run one service (repeat per service, per port above)
 ```
 
-Each service needs a local PostgreSQL `ecommerce` database; each owns its own schema (`identity`, `party_mgmt`, `workflow`) and runs its own Flyway migrations on startup (`baseline-on-migrate: true`). **Dev datasource credentials are committed as fallback defaults in each service's `application.yml` (override with `DB_URL`/`DB_USER`/`DB_PASSWORD`)** — do not copy this pattern into anything that could reach a shared/staging environment; see gap doc.
+Each service needs a local PostgreSQL `ecommerce` database; each owns its own schema (`identity`, `party_mgmt`, `workflow`, `product`) and runs its own Flyway migrations on startup (`baseline-on-migrate: true`). **Dev datasource credentials are committed as fallback defaults in each service's `application.yml` (override with `DB_URL`/`DB_USER`/`DB_PASSWORD`)** — do not copy this pattern into anything that could reach a shared/staging environment; see gap doc.
 
-Frontend: `cd frontend && npm install && npm start` — dev server proxies `/api/v1/party` → 8082, `/api/v1/workflow` → 8083, everything else under `/api` → 8081 (`frontend/proxy.conf.json`). There is no production build/deploy pipeline in this repo yet.
+Frontend: `cd frontend && npm install && npm start` — dev server proxies `/api/v1/party` → 8082, `/api/v1/workflow` → 8083, `/api/v1/product` → 8084, everything else under `/api` → 8081 (`frontend/proxy.conf.json`). There is no production build/deploy pipeline in this repo yet.
 
 ## 3. Repository-wide conventions (verified, not aspirational — follow these)
 
-These hold across all three backend services. Breaking them silently makes your code the odd one out.
+These hold across all backend services. Breaking them silently makes your code the odd one out.
 
 1. **No JPA/Hibernate, anywhere.** Domain classes are plain Lombok POJOs (`@Builder @Getter @Setter`), persisted via hand-written SQL in `*RepositoryImpl` classes using the shared `data-access` library's `JdbcQueryExecutor`/`JdbcUpdateExecutor`/`PaginationExecutor`. Do not add `spring-boot-starter-data-jpa` or `@Entity` to any service.
-2. **100% POST-only REST APIs.** Every endpoint across identity/party/workflow is `@PostMapping`; GET/PUT/DELETE/PATCH return 405. All responses wrap in a uniform `ApiResponse<T>` envelope carrying `code`, `executionId`, `correlationId`. Paginated results use `PageDto<T>`/`PageResponse<T>`. New endpoints must follow this, even though it means lookups are POST (e.g. `/detail`, `/search`).
+2. **100% POST-only REST APIs.** Every endpoint is `@PostMapping`; GET/PUT/DELETE/PATCH return 405. All responses wrap in a uniform `ApiResponse<T>` envelope carrying `code`, `executionId`, `correlationId`. Paginated results use `PageDto<T>`/`PageResponse<T>`. New endpoints must follow this, even though it means lookups are POST (e.g. `/detail`, `/search`).
 3. **Optimistic locking via a `version BIGINT` column**, manually incremented (`UPDATE ... SET version = version + 1 WHERE id = ? AND version = ?`), raising `OptimisticLockException` on zero affected rows. Applied to every mutable table; append-only audit/log tables correctly omit it.
 4. **Reference IDs, not raw numeric IDs, cross any boundary.** Every entity has an internal `BIGSERIAL id` (never exposed) and an external `reference_id VARCHAR` with a service-specific prefix generated as `[PREFIX][yyyyMMddHHmmss][4-HEX]` (e.g. `PTY...`, `WDEF...`). APIs, logs, and cross-service calls use reference IDs only.
 5. **Schema-per-service, zero cross-schema foreign keys.** `party_mgmt.party_user.user_id` references an identity-service user by value only, never by DB FK. Cross-service lookups go through plain HTTP client calls carrying a service JWT (e.g. `IdentityClientImpl` in party-service). Do not add a cross-schema FK no matter how tempting.
@@ -50,12 +51,13 @@ These hold across all three backend services. Breaking them silently makes your 
 - **identity-service** — `services/identity-service/docs/` has the deepest internal documentation (architecture, security, error-handling, retry, observability, testing, configuration, extension-points, implementation-status) plus an `obsidian-vault/` cross-reference and a Postman collection. Read `docs/security.md` before touching auth.
 - **party-service** — architecture/schema live at root (`docs/architecture/party-service-architecture.md`, `docs/database/party-schema.md`) rather than inside the module. It implements the enterprise *Party pattern*: a `Party` (PERSON/ENTITY) can hold multiple simultaneous `PartyRole`s.
 - **workflow-service** — generic engine, no Flowable/Camunda, hand-rolled in `engine/WorkflowEngineImpl.java` with SpEL conditions, FORK/JOIN states, retry/backoff, and SSRF-hardened outbound task execution (service codes must be allow-listed in `WorkflowValidator.ALLOWED_SERVICES`, but the actual registered base-URL registry lives in `context.xml`'s `restTaskExecutor` bean, not `application.yml`). The OpenAPI spec is `docs/workflow-service-openapi.yaml`; update it with every endpoint change. The seeded `PARTNER_ONBOARDING` definition (V9) was non-functional — targeted an unconfigured `PARTNER_SERVICE` and had a `failurePolicy` using the wrong JSON field names, silently dropped by Jackson. V10 retires it and publishes a working v2 against `PARTY_SERVICE`'s real `/detail` and `/status` endpoints, closing the loop into `party.status_code`.
+- **product-service** — [`docs/architecture/product-service-architecture.md`](docs/architecture/product-service-architecture.md). Asks party-service which sellers the caller may see, using the caller's own token. Stock only changes through `/stock/adjust`, which writes a history row in the same transaction. The customer-facing shop will need its own read endpoint; do not open these to customers.
 - **shared/common/data-access** — has its own ADR series at `shared/common/data-access/docs/adr/` (library-internal decisions: data-access boundary, JdbcTemplate choice, connection/transaction ownership, resolver strategy, retry policy, pagination dialects, filter engine, cache abstraction, no-domain-repositories rule). Read `ADR-010-no-domain-repositories.md` before suggesting the library should own entity classes — it deliberately doesn't. Use `CrudExecutor`/`FilterEngine` for new repositories; keep explicit SQL only where a `::jsonb`/`::inet` cast or an upsert is needed. `CacheCoordinator` is built but unused.
-- **frontend** — `frontend/README.md` describes the identity-service UI in detail but is out of date on scope: `features/parties` and `features/workflow` are large, real, working modules already, not "future consumers." `features/products|orders|payments|campaigns|reporting` show labelled sample data on one list page and "Not available yet" elsewhere — treat them as unstarted. Read `frontend/DESIGN.md` before changing any page.
+- **frontend** — `frontend/README.md` describes the identity-service UI in detail but is out of date on scope: `features/parties` and `features/workflow` are large, real, working modules already, not "future consumers." `features/products` is real too. `features/orders|payments|campaigns|reporting` show labelled sample data on one list page and "Not available yet" elsewhere — treat them as unstarted. Read `frontend/DESIGN.md` before changing any page.
 
 ## 5. Things an agent must not assume
 
-- Every request to party-service and workflow-service now requires a valid platform JWT (`JwtAuthenticationFilter` in each service's `security` package) — either a user token forwarded by the frontend or a service token minted by that service's own `ServiceTokenIssuer` for its outbound calls. There is still no fine-grained authorization (permission/role checks) on either service, no gateway, and all three services share one HS256 secret (`JWT_SECRET`, with a committed development default).
+- Every request to party-, workflow- and product-service requires a valid platform JWT (`JwtAuthenticationFilter` in each service's `security` package) — either a user token forwarded by the frontend or a service token minted by that service's own `ServiceTokenIssuer` for its outbound calls. **Every endpoint there must declare `@RequiresPermission(...)`; one without it is refused.** `PARTY_ALL` / `PRODUCT_ALL` mark staff: without them a login only reaches parties linked to it in `party_user`, and the products of those parties. The frontend hides what the server would refuse, but only the server decides. New permission codes need an identity-service migration (see V14). There is no gateway, and all services share one HS256 secret (`JWT_SECRET`, with a committed development default).
 - Don't trust a root-level architecture/schema doc to be current for party-service or workflow-service without cross-checking migrations and controllers — both have confirmed doc drift (see `docs/GAPS_AND_IMPROVEMENTS.md`).
 - Don't add a new column/table without updating the matching `docs/database/*-schema.md` and `docs/database/SQL_CHANGELOG.md` — the existing drift happened exactly because migrations V8/V9 (workflow) and V12/V13 (party) shipped without a doc update, and the SQL_CHANGELOG.md's own stated rule ("every schema change must be documented") was violated as a result.
 - `active_code` values are **not** identical across services: identity-service accepts `('ACTV','INAC','INACTV')`, party-service and workflow-service only `('ACTV','INACTV')`. Don't copy one service's constraint list into another.

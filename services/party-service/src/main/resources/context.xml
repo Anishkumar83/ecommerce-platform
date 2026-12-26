@@ -72,6 +72,14 @@
         <property name="serviceTokenIssuer" ref="serviceTokenIssuer"/>
     </bean>
 
+    <!-- Limits people who are not staff to the parties their login is linked to. -->
+    <bean id="partyAccess" class="com.ecommerce.platform.party.security.PartyAccess">
+        <property name="partyRepository" ref="partyRepository"/>
+        <property name="partyUserRepository" ref="partyUserRepository"/>
+        <property name="partyAddressRepository" ref="partyAddressRepository"/>
+        <property name="partyContactRepository" ref="partyContactRepository"/>
+    </bean>
+
     <!-- ======================================================== -->
     <!-- SERVICE BEANS (SETTER INJECTION)                         -->
     <!-- ======================================================== -->
@@ -145,34 +153,42 @@
     <!-- ======================================================== -->
 
     <bean id="partyController" class="com.ecommerce.platform.party.controller.PartyController">
+        <property name="partyAccess" ref="partyAccess"/>
         <property name="partyService" ref="partyService"/>
     </bean>
 
     <bean id="partyRoleController" class="com.ecommerce.platform.party.controller.PartyRoleController">
+        <property name="partyAccess" ref="partyAccess"/>
         <property name="partyRoleService" ref="partyRoleService"/>
     </bean>
 
     <bean id="partyUserController" class="com.ecommerce.platform.party.controller.PartyUserController">
+        <property name="partyAccess" ref="partyAccess"/>
         <property name="partyUserService" ref="partyUserService"/>
     </bean>
 
     <bean id="partyAddressController" class="com.ecommerce.platform.party.controller.PartyAddressController">
+        <property name="partyAccess" ref="partyAccess"/>
         <property name="partyAddressService" ref="partyAddressService"/>
     </bean>
 
     <bean id="partyContactController" class="com.ecommerce.platform.party.controller.PartyContactController">
+        <property name="partyAccess" ref="partyAccess"/>
         <property name="partyContactService" ref="partyContactService"/>
     </bean>
 
     <bean id="partyRelationController" class="com.ecommerce.platform.party.controller.PartyRelationController">
+        <property name="partyAccess" ref="partyAccess"/>
         <property name="partyRelationService" ref="partyRelationService"/>
     </bean>
 
     <bean id="partyAuditController" class="com.ecommerce.platform.party.controller.PartyAuditController">
+        <property name="partyAccess" ref="partyAccess"/>
         <property name="partyAuditService" ref="partyAuditService"/>
     </bean>
 
     <bean id="partyNetworkController" class="com.ecommerce.platform.party.controller.PartyNetworkController">
+        <property name="partyAccess" ref="partyAccess"/>
         <property name="partyNetworkService" ref="partyNetworkService"/>
     </bean>
 

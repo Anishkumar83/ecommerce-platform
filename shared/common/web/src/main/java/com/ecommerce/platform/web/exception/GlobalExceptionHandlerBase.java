@@ -1,5 +1,6 @@
 package com.ecommerce.platform.web.exception;
 
+import com.ecommerce.platform.web.security.AccessDeniedException;
 import com.ecommerce.platform.data.exception.PlatformDataAccessException;
 import com.ecommerce.platform.web.dto.response.ApiResponse;
 import com.ecommerce.platform.web.filter.CorrelationIdFilter;
@@ -63,6 +64,13 @@ public abstract class GlobalExceptionHandlerBase {
         log.warn("Method not allowed: {}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
                 .body(ApiResponse.error("METHOD_NOT_ALLOWED", "HTTP method not supported. Only POST is allowed.", getExecutionId(), getCorrelationId()));
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiResponse<Void>> handlePlatformAccessDenied(AccessDeniedException ex) {
+        log.warn("Access denied: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ApiResponse.error("ACCESS_DENIED", ex.getMessage(), getExecutionId(), getCorrelationId()));
     }
 
     @ExceptionHandler(PlatformDataAccessException.class)

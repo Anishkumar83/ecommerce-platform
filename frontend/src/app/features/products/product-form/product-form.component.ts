@@ -1,0 +1,318 @@
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { forkJoin, of } from 'rxjs';
+import { Product, ProductCategory, ProductSeller } from '../../../core/models/product.models';
+import { NotificationService } from '../../../core/services/notification.service';
+import { ProductService } from '../../../core/services/product.service';
+import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { SkeletonComponent } from '../../../shared/components/skeleton/skeleton.component';
+import { CURRENCIES } from '../product-labels';
+
+/** Adds a product, or edits one when the address names it. */
+@Component({
+  selector: 'app-product-form',
+  standalone: true,
+  imports: [ReactiveFormsModule, RouterModule, PageHeaderComponent, SkeletonComponent],
+  template: `
+    <div class="page">
+      <app-page-header
+        [title]="refId ? 'Edit product' : 'Add product'"
+        [subtitle]="refId ? '' : 'It is saved as a draft. You put it on sale when it is ready.'"
+        [breadcrumbs]="[{ label: 'Products', url: '/product/list' }, { label: product()?.name ?? 'Add product' }]"
+      />
+      @if (error()) {
+        <div class="notice notice-danger flex-wrap items-center justify-between" role="alert">
+          <span>{{ error() }}</span>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="load()">Try again</button>
+        </div>
+      } @else if (loading()) {
+        <div class="panel panel-body"><app-skeleton [lines]="8" height="2.2rem" gap="18px" /></div>
+      } @else if (!sellers().length) {
+        <div class="notice notice-warning">
+          Your account is not linked to a seller, so there is nobody to add products for. Ask an administrator to link
+          you.
+        </div>
+      } @else {
+        <form class="panel" [formGroup]="form" (ngSubmit)="save()" novalidate>
+          <section class="form-section">
+            <div class="form-section-intro">
+              <h2>What it is</h2>
+              <p>Customers will see the name and description.</p>
+            </div>
+            <div class="form-fields">
+              <div class="form-group field-wide">
+                <label for="name" class="form-label">Name<span class="required">*</span></label>
+                <input
+                  id="name"
+                  formControlName="name"
+                  [class.is-invalid]="invalid('name')"
+                  [attr.aria-invalid]="invalid('name')"
+                  aria-describedby="name-note"
+                  class="form-control"
+                  maxlength="200"
+                />
+                @if (invalid('name')) {
+                  <span id="name-note" class="form-error">Enter a name.</span>
+                }
+              </div>
+              <div class="form-group field-wide">
+                <label for="description" class="form-label">Description</label>
+                <textarea
+                  id="description"
+                  formControlName="description"
+                  [class.is-invalid]="invalid('description')"
+                  [attr.aria-invalid]="invalid('description')"
+                  aria-describedby="description-note"
+                  class="form-control"
+                  rows="4"
+                  maxlength="5000"
+                ></textarea>
+              </div>
+              <div class="form-group">
+                <label for="category" class="form-label">Category<span class="required">*</span></label>
+                <select
+                  id="category"
+                  formControlName="categoryReferenceId"
+                  [class.is-invalid]="invalid('categoryReferenceId')"
+                  [attr.aria-invalid]="invalid('categoryReferenceId')"
+                  aria-describedby="category-note"
+                  class="form-control form-select"
+                >
+                  <option value="" disabled>Choose one</option>
+                  @for (c of openCategories(); track c.referenceId) {
+                    <option [value]="c.referenceId">{{ c.name }}</option>
+                  }
+                </select>
+                @if (invalid('categoryReferenceId')) {
+                  <span id="category-note" class="form-error">Choose a category.</span>
+                }
+              </div>
+              <div class="form-group">
+                <label for="sku" class="form-label">SKU<span class="required">*</span></label>
+                <input
+                  id="sku"
+                  formControlName="sku"
+                  [class.is-invalid]="invalid('sku')"
+                  [attr.aria-invalid]="invalid('sku')"
+                  aria-describedby="sku-note"
+                  class="form-control"
+                  maxlength="64"
+                />
+                @if (invalid('sku')) {
+                  <span id="sku-note" class="form-error">Enter a SKU.</span>
+                } @else {
+                  <span id="sku-note" class="form-hint"
+                    >The code you use for it in your own stock, such as AUR-01.</span
+                  >
+                }
+              </div>
+            </div>
+          </section>
+          <section class="form-section">
+            <div class="form-section-intro">
+              <h2>Who sells it</h2>
+              <p>This cannot be changed later.</p>
+            </div>
+            <div class="form-fields">
+              <div class="form-group field-wide">
+                <label for="seller" class="form-label">Seller<span class="required">*</span></label>
+                <select
+                  id="seller"
+                  formControlName="sellerPartyReferenceId"
+                  [class.is-invalid]="invalid('sellerPartyReferenceId')"
+                  [attr.aria-invalid]="invalid('sellerPartyReferenceId')"
+                  aria-describedby="seller-note"
+                  class="form-control form-select"
+                >
+                  <option value="" disabled>Choose one</option>
+                  @for (s of sellers(); track s.partyReferenceId) {
+                    <option [value]="s.partyReferenceId">{{ s.name }}</option>
+                  }
+                </select>
+                @if (invalid('sellerPartyReferenceId')) {
+                  <span id="seller-note" class="form-error">Choose a seller.</span>
+                }
+              </div>
+              @if (seller() && !seller()!.canPublish) {
+                <div class="notice notice-warning field-wide">
+                  {{ seller()!.name }} is not active yet. You can save drafts, but not put them on sale.
+                </div>
+              }
+            </div>
+          </section>
+          <section class="form-section">
+            <div class="form-section-intro">
+              <h2>Price and stock</h2>
+              <p>You add stock from the product page after saving.</p>
+            </div>
+            <div class="form-fields">
+              <div class="form-group">
+                <label for="price" class="form-label">Price<span class="required">*</span></label>
+                <input
+                  id="price"
+                  formControlName="price"
+                  [class.is-invalid]="invalid('price')"
+                  [attr.aria-invalid]="invalid('price')"
+                  aria-describedby="price-note"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  class="form-control"
+                />
+                @if (invalid('price')) {
+                  <span id="price-note" class="form-error">Enter a price above zero, with at most two decimals.</span>
+                }
+              </div>
+              <div class="form-group">
+                <label for="currency" class="form-label">Currency<span class="required">*</span></label>
+                <select
+                  id="currency"
+                  formControlName="currencyCode"
+                  [class.is-invalid]="invalid('currencyCode')"
+                  [attr.aria-invalid]="invalid('currencyCode')"
+                  aria-describedby="currency-note"
+                  class="form-control form-select"
+                >
+                  @for (c of currencies; track c) {
+                    <option [value]="c">{{ c }}</option>
+                  }
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="low" class="form-label">Warn when stock falls to<span class="required">*</span></label>
+                <input
+                  id="low"
+                  formControlName="lowStockThreshold"
+                  [class.is-invalid]="invalid('lowStockThreshold')"
+                  [attr.aria-invalid]="invalid('lowStockThreshold')"
+                  aria-describedby="low-note"
+                  type="number"
+                  min="0"
+                  step="1"
+                  class="form-control"
+                />
+                @if (invalid('lowStockThreshold')) {
+                  <span id="low-note" class="form-error">Enter a whole number, zero or more.</span>
+                }
+              </div>
+            </div>
+          </section>
+          <div class="form-actions">
+            <a [routerLink]="refId ? ['/product/list', refId] : '/product/list'" class="btn btn-secondary">Cancel</a>
+            <button type="submit" class="btn btn-primary" [disabled]="saving()">
+              @if (saving()) {
+                <span class="spinner"></span>
+              }
+              {{ refId ? 'Save changes' : 'Save draft' }}
+            </button>
+          </div>
+        </form>
+      }
+    </div>
+  `,
+})
+export class ProductFormComponent implements OnInit {
+  private readonly productService = inject(ProductService);
+  private readonly notification = inject(NotificationService);
+  private readonly router = inject(Router);
+
+  readonly refId = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
+  readonly currencies = CURRENCIES;
+  readonly product = signal<Product | null>(null);
+  readonly sellers = signal<ProductSeller[]>([]);
+  readonly categories = signal<ProductCategory[]>([]);
+  readonly loading = signal(true);
+  readonly saving = signal(false);
+  readonly error = signal('');
+
+  readonly openCategories = computed(() =>
+    this.categories().filter((c) => c.activeCode === 'ACTV' || c.referenceId === this.product()?.categoryReferenceId),
+  );
+
+  readonly form = inject(FormBuilder).nonNullable.group({
+    name: ['', [Validators.required, Validators.pattern(/\S/)]],
+    description: [''],
+    categoryReferenceId: ['', Validators.required],
+    sku: ['', [Validators.required, Validators.pattern(/\S/)]],
+    sellerPartyReferenceId: ['', Validators.required],
+    price: [
+      null as number | null,
+      [Validators.required, Validators.min(0.01), Validators.max(9999999999), Validators.pattern(/^\d+(\.\d{1,2})?$/)],
+    ],
+    currencyCode: ['USD'],
+    lowStockThreshold: [
+      5,
+      [Validators.required, Validators.min(0), Validators.max(1000000), Validators.pattern(/^\d+$/)],
+    ],
+  });
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
+    this.loading.set(true);
+    this.error.set('');
+    forkJoin({
+      sellers: this.productService.getSellers(),
+      categories: this.productService.getCategories(),
+      product: this.refId ? this.productService.getDetail(this.refId) : of(null),
+    }).subscribe({
+      next: ({ sellers, categories, product }) => {
+        this.categories.set(categories.data);
+        this.sellers.set(sellers.data);
+        const p = product?.data;
+        if (p) {
+          if (!sellers.data.some((s) => s.partyReferenceId === p.sellerPartyReferenceId)) {
+            this.sellers.set([
+              ...sellers.data,
+              { partyReferenceId: p.sellerPartyReferenceId, name: p.sellerName, canPublish: true },
+            ]);
+          }
+          this.product.set(p);
+          this.form.patchValue({ ...p, description: p.description ?? '' });
+          this.form.controls.sellerPartyReferenceId.disable();
+        } else if (sellers.data.length === 1) {
+          this.form.controls.sellerPartyReferenceId.setValue(sellers.data[0].partyReferenceId);
+        }
+        this.loading.set(false);
+      },
+      error: (err) => {
+        this.loading.set(false);
+        this.error.set(err?.error?.message || 'The form could not be loaded.');
+      },
+    });
+  }
+
+  seller(): ProductSeller | undefined {
+    return this.sellers().find((s) => s.partyReferenceId === this.form.getRawValue().sellerPartyReferenceId);
+  }
+
+  invalid(name: keyof typeof this.form.controls): boolean {
+    const control = this.form.controls[name];
+    return control.invalid && control.touched;
+  }
+
+  save(): void {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      setTimeout(() => document.querySelector<HTMLElement>('form .is-invalid')?.focus());
+      return;
+    }
+    const value = this.form.getRawValue();
+    this.saving.set(true);
+    this.productService
+      .save({ ...value, price: value.price!, referenceId: this.refId || undefined, version: this.product()?.version })
+      .subscribe({
+        next: (res) => {
+          this.notification.success(this.refId ? `${res.data.name} saved` : `${res.data.name} saved as a draft`);
+          this.router.navigate(['/product/list', res.data.referenceId]);
+        },
+        error: (err) => {
+          this.saving.set(false);
+          this.notification.error(err?.error?.message || 'The product could not be saved');
+        },
+      });
+  }
+}

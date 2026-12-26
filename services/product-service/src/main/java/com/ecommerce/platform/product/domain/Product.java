@@ -1,0 +1,39 @@
+package com.ecommerce.platform.product.domain;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class Product {
+    private Long id;
+    private String referenceId;
+    private String sellerPartyReferenceId;
+    private String sellerName;
+    private Long categoryId;
+    private String categoryReferenceId; // Read from the joined category
+    private String categoryName;        // Read from the joined category
+    private String sku;
+    private String name;
+    private String description;
+    private BigDecimal price;
+    private String currencyCode;
+    private Integer stockQuantity;
+    private Integer lowStockThreshold;
+    private String statusCode; // DRAFT, ACTIVE, ARCHIVED
+    private String activeCode;
+    private Long version;
+    private Instant createdAt;
+    private Instant updatedAt;
+    private String createdBy;
+    private String updatedBy;
+}

@@ -1,7 +1,11 @@
 openapi: 3.0.3
 info:
   title: Platform Workflow Service API
-  description: Centralized, reusable, configuration-driven state machine and business process engine for enterprise onboarding, KYC, approvals, and system orchestration.
+  description: |
+    Centralized, reusable, configuration-driven state machine and business process engine for enterprise onboarding, KYC, approvals, and system orchestration.
+
+    Every request needs a platform JWT, otherwise 401. It must also carry the permission for the operation, otherwise 403 with code ACCESS_DENIED:
+    WORKFLOW_READ to search and read, WORKFLOW_WRITE to change definitions, WORKFLOW_EXECUTE to start and act on instances. PLATFORM_ADMIN holds all three.
   version: 1.0.0
 servers:
   - url: http://localhost:8083

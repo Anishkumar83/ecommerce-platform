@@ -1,5 +1,7 @@
 package com.ecommerce.platform.party.controller;
 
+import com.ecommerce.platform.party.security.PartyAccess;
+import com.ecommerce.platform.web.security.RequiresPermission;
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.party.dto.request.PartyAuditSearchRequest;
 import com.ecommerce.platform.web.dto.response.ApiResponse;
@@ -22,11 +24,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class PartyAuditController {
 
     private PartyAuditService partyAuditService;
+    private PartyAccess partyAccess;
 
     @PostMapping("/search")
+    @RequiresPermission("PARTY_READ")
     public ApiResponse<PageDto<PartyAuditResponse>> searchAudit(@RequestBody(required = false) PartyAuditSearchRequest request) {
         PartyAuditSearchRequest searchReq = request != null ? request : new PartyAuditSearchRequest();
         log.debug("REST POST /api/v1/party/audit/search: page={}, size={}", searchReq.getPage(), searchReq.getSize());
+        partyAccess.requireParty(searchReq.getPartyReferenceId());
         PageResult<PartyAuditResponse> result = partyAuditService.searchAudit(searchReq);
         return ApiResponse.success(PageDto.from(result), "Audit logs retrieved successfully");
     }

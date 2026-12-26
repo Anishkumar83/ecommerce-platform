@@ -17,6 +17,7 @@ export interface ApplicationNavigationItem {
   badge?: string;
   section?: string;
   requiredRoles?: string[];
+  requiredPermission?: string;
   requiredPermissions?: string[];
   children?: ApplicationNavigationItem[];
   visible?: boolean;

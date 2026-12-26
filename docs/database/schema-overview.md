@@ -6,7 +6,7 @@ One PostgreSQL database (`ecommerce`), three schemas, one per service, zero cros
 - Party: [`party-schema.md`](party-schema.md) (full dictionary), [`SQL_CHANGELOG.md`](SQL_CHANGELOG.md) (migration history — **stops at V12; V13 undocumented, see §3 below**).
 - Workflow: [`workflow-schema.md`](workflow-schema.md) (full dictionary), [`SQL_CHANGELOG.md`](SQL_CHANGELOG.md) (migration history — **stops at V7; V8 and V9 undocumented, see §3 below**).
 
-## 1. Schema: `identity` (11 tables, V1–V12)
+## 1. Schema: `identity` (11 tables, V1–V14)
 
 | Table | Purpose | PK | FK | Has `version`? |
 |---|---|---|---|---|
@@ -50,6 +50,16 @@ Full dictionary: [`party-schema.md`](party-schema.md). **Gap**: that doc and `SQ
 Full dictionary: [`workflow-schema.md`](workflow-schema.md). **Gap**: that doc and `SQL_CHANGELOG.md` stop at V7. Two later migrations are undocumented:
 - `V8__add_workflow_instance_active_unique_index.sql` — partial unique index enforcing one active instance per `(workflow_code, business_reference_id)`, load-bearing for idempotent-start semantics (covered by `WorkflowInstanceServiceTest`'s concurrent-race test).
 - `V9__seed_partner_onboarding_definition.sql` — seeds the canonical `PARTNER_ONBOARDING` definition (currently non-functional at runtime; see `platform-architecture.md` §5).
+
+## 3a. Schema: `product` (3 tables, V1)
+
+| Table | Purpose | Key | Foreign keys | Versioned |
+|---|---|---|---|---|
+| `category` | Product groups in shop order | `id` | — | Yes |
+| `product` | One item a seller offers, with price and stock | `id` | `category_id→category` | Yes |
+| `stock_movement` | Append-only stock history | `id` | `product_id→product` | No |
+
+Full dictionary: [`product-schema.md`](product-schema.md).
 
 ## 4. Cross-Service Drift (consolidated — not a library concern, since `data-access` is intentionally column-name-agnostic; this is organic per-service drift)
 

@@ -1,0 +1,56 @@
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+import { ApiResponse, PageDto } from '../models/api-response.model';
+import {
+  Product, ProductCategory, ProductSearchRequest, ProductSeller, ProductStats, SaveCategoryRequest, SaveProductRequest, StockMovement,
+} from '../models/product.models';
+
+@Injectable({ providedIn: 'root' })
+export class ProductService {
+  private readonly http = inject(HttpClient);
+
+  private post<T>(path: string, body: unknown = {}): Observable<ApiResponse<T>> {
+    return this.http.post<ApiResponse<T>>(`/api/v1/product/${path}`, body);
+  }
+
+  search(request: ProductSearchRequest) {
+    return this.post<PageDto<Product>>('search', request);
+  }
+
+  getDetail(referenceId: string) {
+    return this.post<Product>('detail', { referenceId });
+  }
+
+  save(request: SaveProductRequest) {
+    return this.post<Product>(request.referenceId ? 'update' : 'create', request);
+  }
+
+  updateStatus(referenceId: string, version: number, statusCode: string) {
+    return this.post<Product>('status', { referenceId, version, statusCode });
+  }
+
+  getStats() {
+    return this.post<ProductStats>('stats');
+  }
+
+  getSellers(query?: string) {
+    return this.post<ProductSeller[]>('sellers', { query });
+  }
+
+  adjustStock(referenceId: string, quantityChange: number, reasonCode: string, note: string) {
+    return this.post<Product>('stock/adjust', { referenceId, quantityChange, reasonCode, note });
+  }
+
+  getStockHistory(referenceId: string, page: number, size: number) {
+    return this.post<PageDto<StockMovement>>('stock/history', { referenceId, page, size });
+  }
+
+  getCategories() {
+    return this.post<ProductCategory[]>('category/list');
+  }
+
+  saveCategory(request: SaveCategoryRequest) {
+    return this.post<ProductCategory>('category/save', request);
+  }
+}

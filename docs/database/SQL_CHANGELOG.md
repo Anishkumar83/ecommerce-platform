@@ -554,3 +554,20 @@ Schema: `identity`. V1–V12 are described in `services/identity-service/docs/im
 
 **File:** `V13__widen_identity_active_code_constraints.sql`
 - The `active_code` check constraints accept `INACTV` in addition to `ACTV` and `INAC`, matching party-service and workflow-service. Existing rows are unchanged.
+
+## V14 — Seed Platform Permissions
+
+**File:** `V14__seed_platform_permissions.sql`
+- Adds the permission codes that party-, workflow- and product-service check, including the new `PARTY_ALL`, `WORKFLOW_EXECUTE` and `PRODUCT_ALL`, and grants them to `PLATFORM_ADMIN`, `PLATFORM_OPERATOR` and `SUPPORT`. Codes that exist are left as they are.
+- Sign in again after this migration: permissions are read from the token, which is issued at sign-in or refresh.
+
+---
+
+# Product Service — SQL Changelog
+
+Schema: `product`.
+
+## V1 — Create Product Schema
+
+**File:** `V1__create_product_schema.sql`
+- Creates `category`, `product` and `stock_movement` with their checks, indexes and comments.

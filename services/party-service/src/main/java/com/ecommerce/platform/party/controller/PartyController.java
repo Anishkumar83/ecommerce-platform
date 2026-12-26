@@ -1,5 +1,7 @@
 package com.ecommerce.platform.party.controller;
 
+import com.ecommerce.platform.party.security.PartyAccess;
+import com.ecommerce.platform.web.security.RequiresPermission;
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.party.dto.request.CreatePartyRequest;
 import com.ecommerce.platform.party.dto.request.PartyDetailRequest;
@@ -29,8 +31,10 @@ import org.springframework.web.bind.annotation.RestController;
 public class PartyController {
 
     private PartyService partyService;
+    private PartyAccess partyAccess;
 
     @PostMapping("/create")
+    @RequiresPermission({"PARTY_CREATE", "PARTY_ALL"})
     public ApiResponse<PartyResponse> createParty(@Valid @RequestBody CreatePartyRequest request) {
         log.info("REST POST /api/v1/party/create: name='{}'", request.getDisplayName());
         PartyResponse response = partyService.createParty(request);
@@ -38,13 +42,16 @@ public class PartyController {
     }
 
     @PostMapping("/update")
+    @RequiresPermission("PARTY_UPDATE")
     public ApiResponse<PartyResponse> updateParty(@Valid @RequestBody UpdatePartyRequest request) {
         log.info("REST POST /api/v1/party/update: ref='{}'", request.getReferenceId());
+        partyAccess.requireParty(request.getReferenceId());
         PartyResponse response = partyService.updateParty(request);
         return ApiResponse.success(response, "Party updated successfully");
     }
 
     @PostMapping("/status")
+    @RequiresPermission({"PARTY_UPDATE", "PARTY_ALL"})
     public ApiResponse<PartyResponse> updateStatus(@Valid @RequestBody PartyStatusRequest request) {
         log.info("REST POST /api/v1/party/status: ref='{}', status='{}'", request.getReferenceId(), request.getStatusCode());
         PartyResponse response = partyService.updateStatus(request);
@@ -52,21 +59,26 @@ public class PartyController {
     }
 
     @PostMapping("/detail")
+    @RequiresPermission("PARTY_READ")
     public ApiResponse<PartyResponse> getPartyDetail(@Valid @RequestBody PartyDetailRequest request) {
         log.debug("REST POST /api/v1/party/detail: ref='{}'", request.getReferenceId());
+        partyAccess.requireParty(request.getReferenceId());
         PartyResponse response = partyService.getPartyDetail(request);
         return ApiResponse.success(response, "Party retrieved successfully");
     }
 
     @PostMapping("/search")
+    @RequiresPermission("PARTY_READ")
     public ApiResponse<PageDto<PartySummaryResponse>> searchParties(@RequestBody(required = false) PartySearchRequest request) {
         PartySearchRequest searchReq = request != null ? request : new PartySearchRequest();
         log.debug("REST POST /api/v1/party/search: page={}, size={}", searchReq.getPage(), searchReq.getSize());
+        searchReq.setLinkedUserReferenceId(partyAccess.limitedToUser());
         PageResult<PartySummaryResponse> result = partyService.searchParties(searchReq);
         return ApiResponse.success(PageDto.from(result), "Parties retrieved successfully");
     }
 
     @PostMapping("/stats")
+    @RequiresPermission({"PARTY_READ", "PARTY_ALL"})
     public ApiResponse<PartyStatsResponse> getPartyStats() {
         log.debug("REST POST /api/v1/party/stats");
         PartyStatsResponse response = partyService.getPartyStats();

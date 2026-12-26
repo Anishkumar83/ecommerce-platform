@@ -1,5 +1,7 @@
 package com.ecommerce.platform.party.controller;
 
+import com.ecommerce.platform.party.security.PartyAccess;
+import com.ecommerce.platform.web.security.RequiresPermission;
 import com.ecommerce.platform.party.dto.request.AssignPartyRoleRequest;
 import com.ecommerce.platform.party.dto.request.ListPartyRolesRequest;
 import com.ecommerce.platform.party.dto.request.RevokePartyRoleRequest;
@@ -25,8 +27,10 @@ import java.util.List;
 public class PartyRoleController {
 
     private PartyRoleService partyRoleService;
+    private PartyAccess partyAccess;
 
     @PostMapping("/assign")
+    @RequiresPermission({"PARTY_ROLE_ASSIGN", "PARTY_ALL"})
     public ApiResponse<PartyRoleResponse> assignRole(@Valid @RequestBody AssignPartyRoleRequest request) {
         log.info("REST POST /api/v1/party/role/assign: party={}, role={}", request.getPartyReferenceId(), request.getRoleCode());
         PartyRoleResponse response = partyRoleService.assignRole(request);
@@ -34,6 +38,7 @@ public class PartyRoleController {
     }
 
     @PostMapping("/revoke")
+    @RequiresPermission({"PARTY_ROLE_ASSIGN", "PARTY_ALL"})
     public ApiResponse<PartyRoleResponse> revokeRole(@Valid @RequestBody RevokePartyRoleRequest request) {
         log.info("REST POST /api/v1/party/role/revoke: party={}, role={}", request.getPartyReferenceId(), request.getRoleCode());
         PartyRoleResponse response = partyRoleService.revokeRole(request);
@@ -41,8 +46,10 @@ public class PartyRoleController {
     }
 
     @PostMapping("/list")
+    @RequiresPermission("PARTY_READ")
     public ApiResponse<List<PartyRoleResponse>> listRoles(@Valid @RequestBody ListPartyRolesRequest request) {
         log.debug("REST POST /api/v1/party/role/list: party={}", request.getPartyReferenceId());
+        partyAccess.requireParty(request.getPartyReferenceId());
         List<PartyRoleResponse> response = partyRoleService.getPartyRoles(request.getPartyReferenceId());
         return ApiResponse.success(response, "Roles retrieved successfully");
     }

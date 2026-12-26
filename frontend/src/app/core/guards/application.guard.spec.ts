@@ -16,9 +16,7 @@ describe('applicationAccessGuard', () => {
 
     mockAppService = {
       isApplicationAuthorized: vi.fn(),
-      availableApplications: vi.fn().mockReturnValue([
-        { code: 'PARTY', route: '/party/dashboard' }
-      ])
+      homeRoute: vi.fn().mockReturnValue('/party/people')
     };
 
     mockRouter = {
@@ -61,7 +59,7 @@ describe('applicationAccessGuard', () => {
     const guard = applicationAccessGuard('ADMIN');
     const result = TestBed.runInInjectionContext(() => (guard as any)());
 
-    expect(mockRouter.createUrlTree).toHaveBeenCalledWith(['/party/dashboard']);
-    expect(result).toEqual({ url: '/party/dashboard' });
+    expect(mockRouter.createUrlTree).toHaveBeenCalledWith(['/party/people']);
+    expect(result).toEqual({ url: '/party/people' });
   });
 });

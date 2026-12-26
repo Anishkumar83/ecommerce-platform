@@ -1,0 +1,76 @@
+package com.ecommerce.platform.product.repository;
+
+import com.ecommerce.platform.data.jdbc.query.JdbcQueryExecutor;
+import com.ecommerce.platform.data.jdbc.update.JdbcUpdateExecutor;
+import com.ecommerce.platform.product.domain.Category;
+import com.ecommerce.platform.product.exception.OptimisticLockException;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.springframework.jdbc.core.RowMapper;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+@Setter
+@NoArgsConstructor
+public class CategoryRepositoryImpl implements CategoryRepository {
+
+    private JdbcQueryExecutor jdbcQueryExecutor;
+    private JdbcUpdateExecutor jdbcUpdateExecutor;
+
+    private static final RowMapper<Category> ROW_MAPPER = (rs, rowNum) -> Category.builder()
+            .id(rs.getLong("id"))
+            .referenceId(rs.getString("reference_id"))
+            .name(rs.getString("name"))
+            .description(rs.getString("description"))
+            .sortOrder(rs.getInt("sort_order"))
+            .activeCode(rs.getString("active_code"))
+            .version(rs.getLong("version"))
+            .createdAt(rs.getTimestamp("created_at").toInstant())
+            .updatedAt(rs.getTimestamp("updated_at").toInstant())
+            .createdBy(rs.getString("created_by"))
+            .updatedBy(rs.getString("updated_by"))
+            .build();
+
+    @Override
+    public Category save(Category c) {
+        jdbcUpdateExecutor.update("INSERT INTO product.category (reference_id, name, description, sort_order, active_code, created_by, updated_by) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                c.getReferenceId(), c.getName(), c.getDescription(), c.getSortOrder(), c.getActiveCode(), c.getCreatedBy(), c.getUpdatedBy());
+        return findByReferenceId(c.getReferenceId()).orElseThrow();
+    }
+
+    @Override
+    public void update(Category c) {
+        OptimisticLockException.requireUpdated(jdbcUpdateExecutor.update(
+                "UPDATE product.category SET name = ?, description = ?, sort_order = ?, active_code = ?, updated_by = ?, "
+                        + "updated_at = CURRENT_TIMESTAMP, version = version + 1 WHERE id = ? AND version = ?",
+                c.getName(), c.getDescription(), c.getSortOrder(), c.getActiveCode(), c.getUpdatedBy(), c.getId(), c.getVersion()), "category", c.getId());
+    }
+
+    @Override
+    public Optional<Category> findByReferenceId(String referenceId) {
+        return jdbcQueryExecutor.queryForOptional("SELECT * FROM product.category WHERE reference_id = ?", ROW_MAPPER, referenceId);
+    }
+
+    @Override
+    public boolean nameTaken(String name, Long exceptId) {
+        return !jdbcQueryExecutor.queryForList("SELECT * FROM product.category WHERE LOWER(name) = LOWER(?) AND id <> ?",
+                ROW_MAPPER, name, exceptId == null ? -1L : exceptId).isEmpty();
+    }
+
+    @Override
+    public List<Category> findAll() {
+        return jdbcQueryExecutor.queryForList("SELECT * FROM product.category ORDER BY sort_order, LOWER(name)", ROW_MAPPER);
+    }
+
+    @Override
+    public Map<Long, Long> countProducts() {
+        RowMapper<long[]> row = (rs, rowNum) -> new long[]{rs.getLong("category_id"), rs.getLong("n")};
+        return jdbcQueryExecutor.queryForList(
+                        "SELECT category_id, COUNT(*) AS n FROM product.product WHERE status_code <> 'ARCHIVED' GROUP BY category_id", row)
+                .stream().collect(Collectors.toMap(r -> r[0], r -> r[1]));
+    }
+}

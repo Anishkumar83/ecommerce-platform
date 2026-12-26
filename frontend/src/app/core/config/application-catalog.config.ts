@@ -13,6 +13,7 @@ export const APPLICATION_CATALOG: Application[] = [
     navigation: [
       {
         code: 'admin-dash',
+        requiredRoles: ['PLATFORM_ADMIN'],
         label: 'Dashboard',
         icon: 'dashboard',
         route: '/admin/dashboard',
@@ -37,12 +38,14 @@ export const APPLICATION_CATALOG: Application[] = [
       },
       {
         code: 'admin-sessions',
+        requiredRoles: ['PLATFORM_ADMIN'],
         label: 'Sessions',
         icon: 'sessions',
         route: '/admin/sessions',
       },
       {
         code: 'admin-audit',
+        requiredRoles: ['PLATFORM_ADMIN'],
         label: 'Audit logs',
         icon: 'audit',
         route: '/admin/audit-logs',
@@ -65,6 +68,8 @@ export const APPLICATION_CATALOG: Application[] = [
     enabled: true,
     requiredRoles: [
       'PLATFORM_ADMIN',
+      'PLATFORM_OPERATOR',
+      'SUPPORT',
       'PARTY_ADMIN',
       'PARTNER_ADMIN',
       'PARTNER_OPERATOR',
@@ -76,6 +81,7 @@ export const APPLICATION_CATALOG: Application[] = [
     navigation: [
       {
         code: 'party-dash',
+        requiredPermission: 'PARTY_ALL',
         label: 'Dashboard',
         icon: 'dashboard',
         route: '/party/dashboard',
@@ -88,18 +94,21 @@ export const APPLICATION_CATALOG: Application[] = [
       },
       {
         code: 'party-network',
+        requiredPermission: 'PARTY_ALL',
         label: 'Party network',
         icon: 'network',
         route: '/party/network',
       },
       {
         code: 'party-rel',
+        requiredPermission: 'PARTY_ALL',
         label: 'Relationships',
         icon: 'relationships',
         route: '/party/relationships',
       },
       {
         code: 'party-onboarding',
+        requiredPermission: 'PARTY_ALL',
         label: 'Onboarding pipeline',
         icon: 'onboarding',
         route: '/party/onboarding',
@@ -114,7 +123,7 @@ export const APPLICATION_CATALOG: Application[] = [
     route: '/workflow/dashboard',
     accentColor: '#8b5cf6', // purple
     enabled: true,
-    requiredRoles: ['PLATFORM_ADMIN', 'WORKFLOW_AUTHOR', 'WORKFLOW_OPERATOR'],
+    requiredRoles: ['PLATFORM_ADMIN', 'PLATFORM_OPERATOR', 'SUPPORT', 'WORKFLOW_AUTHOR', 'WORKFLOW_OPERATOR'],
     navigation: [
       {
         code: 'workflow-dash',
@@ -152,10 +161,11 @@ export const APPLICATION_CATALOG: Application[] = [
     enabled: true,
     requiredRoles: [
       'PLATFORM_ADMIN',
+      'PLATFORM_OPERATOR',
+      'SUPPORT',
       'PRODUCT_ADMIN',
       'SELLER_ADMIN',
       'SELLER_OPERATOR',
-      'PARTNER_ADMIN',
     ],
     navigation: [
       {
@@ -166,7 +176,7 @@ export const APPLICATION_CATALOG: Application[] = [
       },
       {
         code: 'prod-list',
-        label: 'Product catalog',
+        label: 'Products',
         icon: 'package',
         route: '/product/list',
       },
@@ -182,12 +192,6 @@ export const APPLICATION_CATALOG: Application[] = [
         icon: 'inventory',
         route: '/product/inventory',
       },
-      {
-        code: 'prod-price',
-        label: 'Pricing & tiers',
-        icon: 'pricing',
-        route: '/product/pricing',
-      },
     ],
   },
   {
@@ -200,11 +204,12 @@ export const APPLICATION_CATALOG: Application[] = [
     enabled: true,
     requiredRoles: [
       'PLATFORM_ADMIN',
+      'PLATFORM_OPERATOR',
+      'SUPPORT',
       'ORDER_OPERATOR',
       'SELLER_ADMIN',
       'SELLER_OPERATOR',
       'PARTNER_ADMIN',
-      'CUSTOMER',
     ],
     navigation: [
       {
@@ -448,18 +453,6 @@ export const DEVELOPMENT_PERSONAS: Persona[] = [
     applications: ['PARTY', 'CAMPAIGN'],
     avatarBg: '#ec4899',
     partyReferenceId: 'PTY-INFLUENCER-001',
-  },
-  {
-    id: 'customer-user',
-    name: 'John Doe',
-    description: 'Consumer account for shopping, order tracking and personal details',
-    role: 'End Consumer',
-    roles: ['CUSTOMER'],
-    permissions: ['ORDER_READ'],
-    defaultApp: 'ORDER',
-    applications: ['ORDER'],
-    avatarBg: '#06b6d4',
-    partyReferenceId: 'PTY-CUSTOMER-001',
   },
   {
     id: 'workflow-author',

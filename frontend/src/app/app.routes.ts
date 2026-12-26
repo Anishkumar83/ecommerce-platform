@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from './core/guards/auth.guard';
-import { applicationAccessGuard } from './core/guards/application.guard';
+import { adminGuard, applicationAccessGuard, permissionGuard } from './core/guards/application.guard';
 import { AppShellComponent } from './shared/layout/app-shell/app-shell.component';
 
 export const routes: Routes = [
@@ -19,6 +19,13 @@ export const routes: Routes = [
     path: 'reset-password',
     canActivate: [guestGuard],
     loadComponent: () => import('./features/auth/reset-password/reset-password.component').then(m => m.ResetPasswordComponent)
+  },
+
+  // Signed in, but with nothing to do here, such as a customer
+  {
+    path: 'no-access',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/auth/no-access/no-access.component').then(m => m.NoAccessComponent)
   },
 
   // Authenticated Application Shell Routes
@@ -47,6 +54,7 @@ export const routes: Routes = [
           },
           {
             path: 'dashboard',
+            canActivate: [adminGuard],
             loadComponent: () => import('./features/dashboard/dashboard.component').then(m => m.DashboardComponent)
           },
           {
@@ -94,10 +102,12 @@ export const routes: Routes = [
           },
           {
             path: 'sessions',
+            canActivate: [adminGuard],
             loadComponent: () => import('./features/sessions/session-list/session-list.component').then(m => m.SessionListComponent)
           },
           {
             path: 'audit-logs',
+            canActivate: [adminGuard],
             loadComponent: () => import('./features/audit/audit-list/audit-list.component').then(m => m.AuditListComponent)
           },
           {
@@ -121,6 +131,7 @@ export const routes: Routes = [
           },
           {
             path: 'dashboard',
+            canActivate: [permissionGuard('PARTY_ALL')],
             loadComponent: () => import('./features/parties/party-dashboard/party-dashboard.component').then(m => m.PartyDashboardComponent)
           },
           {
@@ -132,6 +143,7 @@ export const routes: Routes = [
               },
               {
                 path: 'create',
+                canActivate: [permissionGuard('PARTY_CREATE')],
                 loadComponent: () => import('./features/parties/party-create/party-create.component').then(m => m.PartyCreateComponent)
               },
               {
@@ -146,14 +158,17 @@ export const routes: Routes = [
           },
           {
             path: 'relationships',
+            canActivate: [permissionGuard('PARTY_ALL')],
             loadComponent: () => import('./features/parties/party-relationships/party-relationships.component').then(m => m.PartyRelationshipsComponent)
           },
           {
             path: 'network',
+            canActivate: [permissionGuard('PARTY_ALL')],
             loadComponent: () => import('./features/parties/party-network/party-network.component').then(m => m.PartyNetworkComponent)
           },
           {
             path: 'onboarding',
+            canActivate: [permissionGuard('PARTY_ALL')],
             loadComponent: () => import('./features/parties/party-onboarding/party-onboarding.component').then(m => m.PartyOnboardingComponent)
           }
         ]
@@ -220,23 +235,29 @@ export const routes: Routes = [
           },
           {
             path: 'list',
-            loadComponent: () => import('./features/products/product-feature.component').then(m => m.ProductFeatureComponent)
+            loadComponent: () => import('./features/products/product-list/product-list.component').then(m => m.ProductListComponent)
+          },
+          {
+            path: 'list/create',
+            canActivate: [permissionGuard('PRODUCT_WRITE')],
+            loadComponent: () => import('./features/products/product-form/product-form.component').then(m => m.ProductFormComponent)
+          },
+          {
+            path: 'list/:id',
+            loadComponent: () => import('./features/products/product-detail/product-detail.component').then(m => m.ProductDetailComponent)
+          },
+          {
+            path: 'list/:id/edit',
+            canActivate: [permissionGuard('PRODUCT_WRITE')],
+            loadComponent: () => import('./features/products/product-form/product-form.component').then(m => m.ProductFormComponent)
           },
           {
             path: 'categories',
-            loadComponent: () => import('./features/products/product-feature.component').then(m => m.ProductFeatureComponent)
+            loadComponent: () => import('./features/products/product-categories/product-categories.component').then(m => m.ProductCategoriesComponent)
           },
           {
             path: 'inventory',
-            loadComponent: () => import('./features/products/product-feature.component').then(m => m.ProductFeatureComponent)
-          },
-          {
-            path: 'pricing',
-            loadComponent: () => import('./features/products/product-feature.component').then(m => m.ProductFeatureComponent)
-          },
-          {
-            path: 'catalog',
-            loadComponent: () => import('./features/products/product-feature.component').then(m => m.ProductFeatureComponent)
+            loadComponent: () => import('./features/products/product-list/product-list.component').then(m => m.ProductListComponent)
           }
         ]
       },

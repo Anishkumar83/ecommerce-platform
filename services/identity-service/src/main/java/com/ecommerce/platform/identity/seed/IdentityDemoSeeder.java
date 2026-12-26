@@ -90,6 +90,7 @@ public class IdentityDemoSeeder implements CommandLineRunner {
                 new PermissionDef("ROLE_ASSIGN", "Assign Roles to Users", "ROLE", "ASSIGN", "Allows assigning authorization roles to accounts"),
                 new PermissionDef("ROLE_REVOKE", "Revoke Roles from Users", "ROLE", "REVOKE", "Allows removing assigned roles from accounts"),
                 // Party Permissions
+                new PermissionDef("PARTY_ALL", "Reach Every Party", "PARTY", "ALL", "Staff access: work with every party, not only linked ones"),
                 new PermissionDef("PARTY_READ", "View Party Profiles", "PARTY", "READ", "Allows viewing individuals and business entities"),
                 new PermissionDef("PARTY_CREATE", "Create Parties", "PARTY", "CREATE", "Allows onboarding new parties"),
                 new PermissionDef("PARTY_UPDATE", "Update Party Details", "PARTY", "UPDATE", "Allows updating party profile data"),
@@ -106,6 +107,8 @@ public class IdentityDemoSeeder implements CommandLineRunner {
                 // Application domain permissions
                 new PermissionDef("WORKFLOW_READ", "View Workflows", "WORKFLOW", "READ", "Allows viewing workflow designs and status"),
                 new PermissionDef("WORKFLOW_WRITE", "Design Workflows", "WORKFLOW", "WRITE", "Allows creating and modifying workflows"),
+                new PermissionDef("WORKFLOW_EXECUTE", "Run Workflows", "WORKFLOW", "EXECUTE", "Allows starting runs and completing, retrying or cancelling their steps"),
+                new PermissionDef("PRODUCT_ALL", "Reach Every Product", "PRODUCT", "ALL", "Staff access: work with the products of every seller"),
                 new PermissionDef("PRODUCT_READ", "View Products", "PRODUCT", "READ", "Allows browsing catalog items"),
                 new PermissionDef("PRODUCT_WRITE", "Manage Products", "PRODUCT", "WRITE", "Allows modifying product listings"),
                 new PermissionDef("ORDER_READ", "View Orders", "ORDER", "READ", "Allows viewing transaction orders"),
@@ -141,7 +144,8 @@ public class IdentityDemoSeeder implements CommandLineRunner {
                     "PARTY_READ", "PARTY_CREATE", "PARTY_UPDATE", "PARTY_USER_READ", "PARTY_USER_CREATE",
                     "PARTY_ROLE_READ", "PARTY_ROLE_ASSIGN", "PARTY_RELATION_READ", "PARTY_RELATION_CREATE",
                     "PARTY_RELATION_UPDATE", "NETWORK_READ", "NETWORK_MANAGE", "WORKFLOW_READ", "WORKFLOW_WRITE",
-                    "PRODUCT_READ", "PRODUCT_WRITE", "ORDER_READ", "ORDER_WRITE", "CAMPAIGN_READ")) {
+                    "PRODUCT_READ", "PRODUCT_WRITE", "ORDER_READ", "ORDER_WRITE", "CAMPAIGN_READ",
+                    "PARTY_ALL", "WORKFLOW_EXECUTE", "PRODUCT_ALL")) {
                 assignPermissionIfMissing(adminRole.getId(), permCode);
             }
         });

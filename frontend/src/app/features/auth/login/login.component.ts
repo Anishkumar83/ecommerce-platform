@@ -219,13 +219,6 @@ export class LoginComponent {
       organization: 'Influencer Network Alpha',
       roleName: 'Influencer administrator',
     },
-    {
-      name: 'Customer One',
-      username: 'customer.one',
-      password: 'Customer@123',
-      organization: 'Customer One',
-      roleName: 'Customer',
-    },
   ];
 
   readonly loginForm: FormGroup = this.fb.group({
@@ -275,30 +268,7 @@ export class LoginComponent {
         this.appService.setActivePersona(null);
         this.notificationService.success(`Signed in as ${res.data?.user?.username || username}`);
 
-        // Route appropriately based on user role
-        const roles = res.data?.user?.roles || [];
-        if (
-          roles.includes('PLATFORM_ADMIN') ||
-          roles.includes('ROLE_PLATFORM_ADMIN') ||
-          roles.includes('ADMIN')
-        ) {
-          this.appService.switchApplication('ADMIN', false);
-          this.router.navigateByUrl('/admin/dashboard');
-        } else if (
-          roles.includes('PARTNER_ADMIN') ||
-          roles.includes('PARTNER_OPERATOR') ||
-          roles.includes('SELLER_ADMIN') ||
-          roles.includes('SELLER_OPERATOR') ||
-          roles.includes('CREATOR_ADMIN') ||
-          roles.includes('INFLUENCER_ADMIN') ||
-          roles.includes('CUSTOMER')
-        ) {
-          this.appService.switchApplication('PARTY', false);
-          this.router.navigateByUrl('/party/dashboard');
-        } else {
-          const currentApp = this.appService.activeApplication();
-          this.router.navigateByUrl(currentApp?.route || '/admin/dashboard');
-        }
+        this.router.navigateByUrl(this.appService.homeRoute());
       },
       error: (err) => {
         this.loading.set(false);

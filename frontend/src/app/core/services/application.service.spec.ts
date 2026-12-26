@@ -15,6 +15,7 @@ describe('ApplicationService', () => {
 
     mockAuthService = {
       userRoles: signal<string[]>(['PLATFORM_ADMIN']),
+      hasPermission: vi.fn().mockReturnValue(true),
       currentUser: signal({
         referenceId: 'USR001',
         username: 'admin',
@@ -114,5 +115,18 @@ describe('ApplicationService', () => {
     service.setActivePersona(null);
     expect(service.activePersona()).toBeNull();
     expect(localStorage.getItem('ecom_active_persona')).toBeNull();
+  });
+
+  it('sends each kind of user to a page they can use', () => {
+    const homeFor = (role: string, permissions: string[]) => {
+      mockAuthService.userRoles.set([role]);
+      mockAuthService.hasPermission.mockImplementation((p: string) => permissions.includes(p));
+      return service.homeRoute();
+    };
+    expect(homeFor('PLATFORM_ADMIN', ['PARTY_ALL'])).toBe('/admin/dashboard');
+    expect(homeFor('SUPPORT', ['PARTY_ALL'])).toBe('/party/dashboard');
+    expect(homeFor('SELLER_ADMIN', ['PARTY_READ', 'PRODUCT_READ'])).toBe('/product/dashboard');
+    expect(homeFor('PARTNER_ADMIN', ['PARTY_READ'])).toBe('/party/people');
+    expect(homeFor('CUSTOMER', ['PARTY_READ', 'PRODUCT_READ'])).toBe('/no-access');
   });
 });

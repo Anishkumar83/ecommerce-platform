@@ -10,12 +10,14 @@ flowchart TD
         UI_IAM["Identity Admin UI\n/users /roles /permissions /sessions /audit-logs"]
         UI_PTY["Party Admin UI\n/parties/*"]
         UI_WF["Workflow Admin UI\n/workflow/*"]
-        UI_STUB["Product / Order / Payment / Campaign / Reporting UI\n(scaffold only, no live wiring)"]
+        UI_PRD["Products UI\n/product/*"]
+        UI_STUB["Order / Payment / Campaign / Reporting UI\n(scaffold only, no live wiring)"]
     end
 
     subgraph Proxy["Vite dev proxy (frontend/proxy.conf.json) — no gateway in prod"]
         P1["/api/v1/party/** -> 8082"]
         P2["/api/v1/workflow/** -> 8083"]
+        P4["/api/v1/product/** -> 8084"]
         P3["/api/** (catch-all) -> 8081"]
     end
 
@@ -66,26 +68,27 @@ flowchart TD
 | identity-service | 8081 | `identity` | AuthN/AuthZ, users, roles, permissions, sessions, audit | `data-access` only |
 | party-service | 8082 | `party_mgmt` | Real-world participants, business roles, relationships, addresses, contacts | `data-access`; HTTP → identity-service |
 | workflow-service | 8083 | `workflow` | Generic state-machine/process engine | `data-access`; HTTP → party-service, identity-service (registry only covers these two) |
+| product-service | 8084 | `product` | Products, categories, stock | `data-access`; HTTP → party-service |
 | shared/common/data-access | n/a | n/a | JDBC execution library (no entities, no DataSource ownership) | none — pure library |
 | shared/common/web | n/a | n/a | Response envelopes, correlation filter, base exception handler, Jackson setup | `data-access` |
-| frontend | 4200 | n/a | Angular 21 SPA | all three services via dev proxy |
+| frontend | 4200 | n/a | Angular 21 SPA | all four services via dev proxy |
 
-## 3. Cross-Cutting Architecture (true of all three backend services)
+## 3. Cross-Cutting Architecture (true of all backend services)
 
 - **Persistence**: no JPA/Hibernate anywhere (ADR-0002). Plain POJO domain objects, hand-written SQL, `BIGSERIAL` surrogate PKs + `reference_id` business keys, `version BIGINT` optimistic locking on every mutable table.
 - **API style**: 100% POST, uniform `ApiResponse<T>`/`PageDto<T>` envelopes (ADR-0003).
 - **Error handling**: one `@RestControllerAdvice` per service mapping a small domain-exception hierarchy to specific HTTP codes; generic DB/unexpected errors sanitized to a non-leaky 500.
 - **Observability**: SLF4J + MDC correlation/execution IDs via the shared `CorrelationIdFilter`; Spring Actuator `health`/`metrics`/`prometheus`.
 - **Migrations**: Flyway, one schema per service, `baseline-on-migrate: true`. See [`docs/database/schema-overview.md`](../database/schema-overview.md) for the consolidated table structure and documented cross-service drift.
-- **Dependency injection**: all three services wire business beans in `src/main/resources/context.xml` (setter injection); component scanning is used for filters and a few infrastructure beans.
+- **Dependency injection**: all services wire business beans in `src/main/resources/context.xml` (setter injection); component scanning is used for filters and a few infrastructure beans.
 
 ## 4. Security Model (as built, not as documented)
 
 | Layer | What exists | What's missing |
 |---|---|---|
 | User authentication | HS256 JWT (15 min access / 7 day rotating refresh), BCrypt(12), brute-force lockout, reuse-detected refresh revocation — all in identity-service | MFA, SSO/OIDC are explicitly deferred (see identity-service `docs/extension-points.md`) |
-| Authorization | Spring Method Security (`@PreAuthorize`) in identity-service only | party-service and workflow-service require a valid JWT but check no roles or permissions |
-| Service-to-service | 60-second service JWT minted by each service's `ServiceTokenIssuer` | mTLS; per-service secrets (all three share one HS256 secret) |
+| Authorization | `@PreAuthorize` in identity-service. In the other services `@RequiresPermission` on every endpoint, and people who are not staff reach only their own parties and products | Permissions are read from the token, so a change takes effect at the next sign-in or refresh (15 minutes at most) |
+| Service-to-service | 60-second service JWT minted by each service's `ServiceTokenIssuer` | mTLS; per-service secrets (all share one HS256 secret) |
 | Transport | Plain HTTP in dev config | No TLS configuration anywhere in this repo |
 | Secrets | `DB_URL`, `DB_USER`, `DB_PASSWORD` and `JWT_SECRET` environment variables, with development defaults committed in `application.yml` | A secrets manager, and removal of the committed defaults |
 | SSRF hardening | workflow-service's `RestTaskExecutor` rejects arbitrary external URLs and requires an allow-listed service code (`WorkflowValidator.ALLOWED_SERVICES`) | The allow-list (9 services) is ahead of the configured registry (2 services) — see ADR-0006 |

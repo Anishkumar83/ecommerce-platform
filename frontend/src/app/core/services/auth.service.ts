@@ -31,7 +31,7 @@ export class AuthService {
   readonly currentUser = signal<UserResponse | null>(this.loadUserFromStorage());
   readonly isAuthenticated = computed(() => !!this.currentUser() && !!this.getAccessToken());
   readonly userRoles = signal<string[]>(this.currentUser()?.roles ?? []);
-  readonly userPermissions = signal<string[]>([]);
+  readonly userPermissions = signal<string[]>(permissionsIn(this.getAccessToken()));
   readonly activePersona = signal<Persona | null>(this.loadPersonaFromStorage());
 
   constructor() {
@@ -187,6 +187,7 @@ export class AuthService {
 
   private setSession(authData: LoginResponse): void {
     localStorage.setItem(ACCESS_TOKEN_KEY, authData.accessToken);
+    this.userPermissions.set(permissionsIn(authData.accessToken));
     if (authData.refreshToken) {
       localStorage.setItem(REFRESH_TOKEN_KEY, authData.refreshToken);
     }
@@ -224,5 +225,16 @@ export class AuthService {
     } catch {
       return null;
     }
+  }
+}
+
+/** Reads the permissions the server put in the token. Only for hiding controls: the server checks them itself. */
+function permissionsIn(token: string | null): string[] {
+  try {
+    const payload = token!.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const permissions = JSON.parse(atob(payload)).permissions;
+    return Array.isArray(permissions) ? permissions : [];
+  } catch {
+    return [];
   }
 }

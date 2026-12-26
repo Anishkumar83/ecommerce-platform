@@ -1,5 +1,7 @@
 package com.ecommerce.platform.workflow.security;
 
+import com.ecommerce.platform.web.security.Caller;
+import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -47,6 +49,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     "{\"success\":false,\"code\":\"UNAUTHENTICATED\",\"message\":\"Missing or invalid bearer token\"}");
             return;
         }
+        Claims claims = jwtValidator.parse(token);
+        request.setAttribute(Caller.ATTRIBUTE,
+                Caller.of(claims.getSubject(), claims.get("userReferenceId"), claims.get("roles"), claims.get("permissions")));
         filterChain.doFilter(request, response);
     }
 

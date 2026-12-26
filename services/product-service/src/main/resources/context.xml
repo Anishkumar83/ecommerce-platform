@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans
+                           http://www.springframework.org/schema/beans/spring-beans.xsd">
+
+    <bean id="categoryRepository" class="com.ecommerce.platform.product.repository.CategoryRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+    </bean>
+
+    <bean id="productRepository" class="com.ecommerce.platform.product.repository.ProductRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+        <property name="paginationExecutor" ref="paginationExecutor"/>
+    </bean>
+
+    <bean id="partyClient" class="com.ecommerce.platform.product.client.PartyClientImpl" init-method="init">
+        <property name="serviceUrl" value="${product.party.service-url}"/>
+    </bean>
+
+    <bean id="categoryService" class="com.ecommerce.platform.product.service.CategoryServiceImpl">
+        <property name="categoryRepository" ref="categoryRepository"/>
+    </bean>
+
+    <bean id="productService" class="com.ecommerce.platform.product.service.ProductServiceImpl">
+        <property name="productRepository" ref="productRepository"/>
+        <property name="categoryRepository" ref="categoryRepository"/>
+        <property name="partyClient" ref="partyClient"/>
+    </bean>
+
+    <bean id="productController" class="com.ecommerce.platform.product.controller.ProductController">
+        <property name="productService" ref="productService"/>
+        <property name="categoryService" ref="categoryService"/>
+    </bean>
+
+    <beans profile="dev,local,default">
+        <bean id="productDemoSeeder" class="com.ecommerce.platform.product.seed.ProductDemoSeeder">
+            <property name="enabled" value="${demo.seed.enabled:true}"/>
+            <property name="categoryRepository" ref="categoryRepository"/>
+            <property name="productRepository" ref="productRepository"/>
+        </bean>
+    </beans>
+</beans>

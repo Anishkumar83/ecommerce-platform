@@ -22,13 +22,15 @@ export function applicationAccessGuard(appCode: ApplicationCode): CanActivateFn 
       return true;
     }
 
-    // User is not authorized for this application: redirect to their first available authorized app
-    const available = appService.availableApplications();
-    if (available.length > 0) {
-      return router.createUrlTree([available[0].route]);
-    }
-
-    // No authorized applications: redirect to login
-    return router.createUrlTree(['/login']);
+    return router.createUrlTree([appService.homeRoute()]);
   };
 }
+
+/** For single pages inside an application that need more than the application itself does. */
+export function permissionGuard(permission: string): CanActivateFn {
+  return () => inject(AuthService).hasPermission(permission) || inject(Router).createUrlTree([inject(ApplicationService).homeRoute()]);
+}
+
+/** Pages whose data only platform administrators may read. */
+export const adminGuard: CanActivateFn = () =>
+  inject(AuthService).hasRole('PLATFORM_ADMIN') || inject(Router).createUrlTree(['/admin/users']);

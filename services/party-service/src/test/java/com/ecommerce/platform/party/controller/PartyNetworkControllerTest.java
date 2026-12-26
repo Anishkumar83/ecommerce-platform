@@ -28,6 +28,7 @@ class PartyNetworkControllerTest {
     void setUp() {
         PartyNetworkController controller = new PartyNetworkController();
         controller.setPartyNetworkService(partyNetworkService);
+        controller.setPartyAccess(org.mockito.Mockito.mock(com.ecommerce.platform.party.security.PartyAccess.class));
         mockMvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 

@@ -56,4 +56,23 @@ class WorkflowHttpIntegrationTest extends AbstractIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{oops")).andExpect(status().isBadRequest());
         mockMvc.perform(get(SEARCH).header("Authorization", "Bearer " + tokens.issue())).andExpect(status().isMethodNotAllowed());
     }
+
+    @Test
+    void eachPermissionOpensOnlyItsOwnEndpoints() throws Exception {
+        expect("/definitions/search", 403);
+        expect("/definitions/search", 403, "PARTY_READ");
+        expect("/definitions/search", 200, "WORKFLOW_READ");
+        expect("/definitions/publish", 403, "WORKFLOW_READ", "WORKFLOW_EXECUTE");
+        expect("/instances/start", 403, "WORKFLOW_READ", "WORKFLOW_WRITE");
+        expect("/instances/cancel", 403, "WORKFLOW_READ");
+    }
+
+    private void expect(String path, int status, String... permissions) throws Exception {
+        String token = io.jsonwebtoken.Jwts.builder().subject("someone").claim("roles", java.util.List.of("CUSTOMER"))
+                .claim("permissions", java.util.List.of(permissions))
+                .expiration(new java.util.Date(System.currentTimeMillis() + 60_000))
+                .signWith(io.jsonwebtoken.security.Keys.hmacShaKeyFor(tokens.getSecret().getBytes(java.nio.charset.StandardCharsets.UTF_8))).compact();
+        mockMvc.perform(post("/api/v1/workflow" + path).header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().is(status));
+    }
 }

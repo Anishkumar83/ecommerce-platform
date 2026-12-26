@@ -1,5 +1,6 @@
 package com.ecommerce.platform.workflow.controller;
 
+import com.ecommerce.platform.web.security.RequiresPermission;
 import com.ecommerce.platform.workflow.dto.request.CancelInstanceRequest;
 import com.ecommerce.platform.workflow.dto.request.ExecuteActionRequest;
 import com.ecommerce.platform.workflow.dto.request.FindActiveWorkflowInstanceRequest;
@@ -34,6 +35,7 @@ public class WorkflowInstanceController {
     private WorkflowInstanceService workflowInstanceService;
 
     @PostMapping("/start")
+    @RequiresPermission("WORKFLOW_EXECUTE")
     public ApiResponse<WorkflowInstanceResponse> startInstance(@Valid @RequestBody StartWorkflowInstanceRequest request) {
         log.info("API POST /api/v1/workflow/instances/start [workflowCode={}, businessRef={}]",
                 request.getWorkflowCode(), request.getBusinessReferenceId());
@@ -44,6 +46,7 @@ public class WorkflowInstanceController {
     }
 
     @PostMapping("/resume")
+    @RequiresPermission("WORKFLOW_EXECUTE")
     public ApiResponse<WorkflowInstanceResponse> resumeInstance(@Valid @RequestBody ResumeWorkflowInstanceRequest request) {
         log.info("API POST /api/v1/workflow/instances/resume [refId={}, businessRef={}]",
                 request.getInstanceReferenceId(), request.getBusinessReferenceId());
@@ -52,6 +55,7 @@ public class WorkflowInstanceController {
     }
 
     @PostMapping("/find-active")
+    @RequiresPermission("WORKFLOW_READ")
     public ApiResponse<WorkflowInstanceResponse> findActiveInstance(@Valid @RequestBody FindActiveWorkflowInstanceRequest request) {
         log.info("API POST /api/v1/workflow/instances/find-active [workflowCode={}, businessRef={}]",
                 request.getWorkflowCode(), request.getBusinessReferenceId());
@@ -60,6 +64,7 @@ public class WorkflowInstanceController {
     }
 
     @PostMapping("/execute-action")
+    @RequiresPermission("WORKFLOW_EXECUTE")
     public ApiResponse<WorkflowInstanceResponse> executeAction(@Valid @RequestBody ExecuteActionRequest request) {
         log.info("API POST /api/v1/workflow/instances/execute-action [refId={}, action={}]",
                 request.getInstanceReferenceId(), request.getActionCode());
@@ -68,6 +73,7 @@ public class WorkflowInstanceController {
     }
 
     @PostMapping("/save-draft")
+    @RequiresPermission("WORKFLOW_EXECUTE")
     public ApiResponse<WorkflowInstanceResponse> saveDraft(@Valid @RequestBody SaveInstanceDraftRequest request) {
         log.info("API POST /api/v1/workflow/instances/save-draft [refId={}]", request.getInstanceReferenceId());
         WorkflowInstanceResponse response = workflowInstanceService.saveDraft(request);
@@ -75,6 +81,7 @@ public class WorkflowInstanceController {
     }
 
     @PostMapping("/get")
+    @RequiresPermission("WORKFLOW_READ")
     public ApiResponse<WorkflowInstanceResponse> getInstance(@RequestBody WorkflowInstanceDetailRequest request) {
         log.info("API POST /api/v1/workflow/instances/get [refId={}, businessRef={}]",
                 request.getReferenceId(), request.getBusinessReferenceId());
@@ -83,6 +90,7 @@ public class WorkflowInstanceController {
     }
 
     @PostMapping("/search")
+    @RequiresPermission("WORKFLOW_READ")
     public ApiResponse<PageDto<WorkflowInstanceSummaryResponse>> searchInstances(@RequestBody WorkflowInstanceSearchRequest request) {
         log.info("API POST /api/v1/workflow/instances/search [page={}, size={}]", request.getPage(), request.getSize());
         PageDto<WorkflowInstanceSummaryResponse> response = workflowInstanceService.searchInstances(request);
@@ -90,6 +98,7 @@ public class WorkflowInstanceController {
     }
 
     @PostMapping("/retry")
+    @RequiresPermission("WORKFLOW_EXECUTE")
     public ApiResponse<WorkflowInstanceResponse> retryTask(@Valid @RequestBody RetryTaskRequest request) {
         log.info("API POST /api/v1/workflow/instances/retry [refId={}]", request.getInstanceReferenceId());
         WorkflowInstanceResponse response = workflowInstanceService.retryTask(request);
@@ -97,6 +106,7 @@ public class WorkflowInstanceController {
     }
 
     @PostMapping("/cancel")
+    @RequiresPermission("WORKFLOW_EXECUTE")
     public ApiResponse<WorkflowInstanceResponse> cancelInstance(@Valid @RequestBody CancelInstanceRequest request) {
         log.info("API POST /api/v1/workflow/instances/cancel [refId={}]", request.getInstanceReferenceId());
         WorkflowInstanceResponse response = workflowInstanceService.cancelInstance(request);
@@ -104,6 +114,7 @@ public class WorkflowInstanceController {
     }
 
     @PostMapping("/stats")
+    @RequiresPermission("WORKFLOW_READ")
     public ApiResponse<WorkflowStatsResponse> getStats() {
         log.info("API POST /api/v1/workflow/instances/stats");
         return ApiResponse.success(workflowInstanceService.getInstanceStats());
