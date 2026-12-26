@@ -34,74 +34,16 @@ export interface TabItem {
       </nav>
     </div>
   `,
-  styles: [`
-    .tabs-nav-wrapper {
-      border-bottom: 1px solid var(--border-default);
-      margin-bottom: var(--space-6);
-      width: 100%;
-      overflow-x: auto;
-    }
-
-    .tabs-nav {
-      display: flex;
-      align-items: center;
-      gap: var(--space-6);
-      white-space: nowrap;
-    }
-
-    .tab-btn {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-2);
-      padding: var(--space-3) 0;
-      background: transparent;
-      border: none;
-      font-size: var(--font-size-sm);
-      font-weight: var(--font-weight-medium);
-      color: var(--text-secondary);
-      cursor: pointer;
-      transition: color var(--transition-fast);
-      outline: none;
-
-      &::after {
-        content: '';
-        position: absolute;
-        bottom: -1px;
-        left: 0;
-        right: 0;
-        height: 2px;
-        background-color: transparent;
-        transition: background-color var(--transition-fast);
-      }
-
-      &:hover {
-        color: var(--text-primary);
-      }
-
-      &.active {
-        color: var(--color-primary);
-        font-weight: var(--font-weight-semibold);
-
-        &::after {
-          background-color: var(--color-primary);
-        }
-      }
-    }
-
-    .tab-count {
-      padding: 1px 7px;
-      font-size: var(--font-size-xs);
-      border-radius: var(--radius-full);
-      background-color: var(--bg-inset);
-      color: var(--text-muted);
-
-      &.active {
-        background-color: var(--color-primary-light);
-        color: var(--color-primary);
-      }
-    }
-  `]
+  styles: [
+    `
+      .tabs-nav-wrapper { overflow-x: auto; border-bottom: 1px solid var(--border-default); }
+      .tabs-nav { display: flex; gap: var(--space-6); }
+      .tab-btn { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: var(--text-muted); font: inherit; font-weight: 550; white-space: nowrap; cursor: pointer; }
+      .tab-btn:hover { color: var(--text-primary); }
+      .tab-btn.active { color: var(--text-primary); border-bottom-color: var(--color-primary); }
+      .tab-count { color: var(--text-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+    `,
+  ],
 })
 export class TabsComponent {
   readonly tabs = input.required<TabItem[]>();

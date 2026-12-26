@@ -1,247 +1,189 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
-import { FormsModule, FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
-import { RoleService } from '../../../core/services/role.service';
+import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router, RouterModule } from '@angular/router';
+import { RoleResponse } from '../../../core/models/identity.models';
 import { NotificationService } from '../../../core/services/notification.service';
-import { RoleResponse, RoleSearchRequest } from '../../../core/models/identity.models';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import { FilterBarComponent } from '../../../shared/components/filter-bar/filter-bar.component';
-import { SearchBarComponent } from '../../../shared/components/search-bar/search-bar.component';
+import { RoleService } from '../../../core/services/role.service';
 import { DataTableComponent, TableColumn } from '../../../shared/components/data-table/data-table.component';
-import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { FilterBarComponent } from '../../../shared/components/filter-bar/filter-bar.component';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { ModalComponent } from '../../../shared/components/modal/modal.component';
+import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { SearchBarComponent } from '../../../shared/components/search-bar/search-bar.component';
+import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
 
 @Component({
   selector: 'app-role-list',
   standalone: true,
   imports: [
-    CommonModule,
     RouterModule,
-    FormsModule,
     ReactiveFormsModule,
     PageHeaderComponent,
     FilterBarComponent,
     SearchBarComponent,
     DataTableComponent,
     StatusBadgeComponent,
-    ModalComponent
+    ModalComponent,
+    IconComponent,
   ],
   template: `
-    <div class="role-list-page animate-fade-in">
-      <app-page-header
-        title="Roles & Access Tiers"
-        subtitle="Define security tiers and attach granular system permissions"
-        [breadcrumbs]="[{ label: 'Dashboard', url: '/dashboard' }, { label: 'Roles' }]"
-      >
+    <div class="page">
+      <app-page-header title="Roles" subtitle="Named sets of permissions you can give to users.">
         <button type="button" class="btn btn-primary" (click)="openCreateModal()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon-svg">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-          Create Role
+          <app-icon name="plus" />
+          Create role
         </button>
       </app-page-header>
 
-      <!-- Filter Bar -->
-      <app-filter-bar
-        [hasActiveFilters]="!!searchText() || !!selectedStatus()"
-        (reset)="onResetFilters()"
-      >
-        <div filters class="filters-group">
-          <app-search-bar
-            placeholder="Search by role code or name..."
-            [value]="searchText()"
-            (searchChange)="onSearchChange($event)"
-          ></app-search-bar>
-
-          <select
-            class="form-control form-select filter-select"
-            [ngModel]="selectedStatus()"
-            (ngModelChange)="onStatusFilterChange($event)"
-            aria-label="Filter by Status"
-          >
-            <option value="">All Statuses</option>
-            <option value="ACTIVE">Active</option>
-            <option value="INACTIVE">Inactive</option>
-          </select>
-        </div>
-      </app-filter-bar>
-
-      <!-- Data Table -->
       <app-data-table
         [columns]="columns"
         [data]="roles()"
         [loading]="loading()"
+        [rowClickable]="true"
         [page]="page()"
         [size]="size()"
         [totalElements]="totalElements()"
         [totalPages]="totalPages()"
-        emptyTitle="No roles found"
-        emptyDescription="No platform roles match your current filter."
+        [emptyTitle]="loadError() ? 'Roles could not be loaded' : 'No roles match'"
+        [emptyDescription]="loadError() || 'Try a different name or clear the search.'"
+        (rowClick)="open($event)"
         (pageChange)="onPageChange($event)"
         (sizeChange)="onSizeChange($event)"
       >
+        <app-filter-bar toolbar [hasActiveFilters]="!!searchText()" (reset)="onSearchChange('')">
+          <app-search-bar
+            filters
+            placeholder="Role name or code"
+            [value]="searchText()"
+            (searchChange)="onSearchChange($event)"
+          />
+        </app-filter-bar>
+        @if (loadError()) {
+          <button emptyAction type="button" class="btn btn-secondary" (click)="loadRoles()">Try again</button>
+        }
+
         <ng-template #cellTemplate let-val let-row="row" let-col="column">
           @switch (col.key) {
-            @case ('roleCode') {
-              <a [routerLink]="['/roles', row.roleCode]" class="font-mono role-link">
-                {{ val }}
-              </a>
-            }
             @case ('roleName') {
-              <span class="font-medium text-primary">{{ row.roleName }}</span>
+              <a class="cell-main" [routerLink]="['/admin/roles', row.roleCode]" (click)="$event.stopPropagation()">{{
+                val
+              }}</a>
+              <span class="cell-sub ref">{{ row.roleCode }}</span>
+            }
+            @case ('description') {
+              <span class="description text-secondary">{{ val }}</span>
+            }
+            @case ('permissions') {
+              {{ val?.length ?? 0 }}
             }
             @case ('statusCode') {
-              <app-status-badge [status]="val"></app-status-badge>
-            }
-            @case ('actions') {
-              <div class="actions-cell">
-                <a [routerLink]="['/roles', row.roleCode]" class="btn btn-secondary btn-sm">
-                  Configure Permissions
-                </a>
-              </div>
+              <app-status-badge [status]="val" />
             }
           }
         </ng-template>
       </app-data-table>
 
-      <!-- Create Role Modal -->
       <app-modal
         [isOpen]="isCreateModalOpen()"
-        title="Create New Platform Role"
+        title="Create role"
         maxWidth="500px"
         (close)="isCreateModalOpen.set(false)"
       >
-        <form [formGroup]="createRoleForm" (ngSubmit)="submitCreateRole()">
+        <form id="create-role" class="flex flex-col gap-5" [formGroup]="createRoleForm" (ngSubmit)="submitCreateRole()">
           <div class="form-group">
-            <label for="roleCode" class="form-label">
-              Role Code
-              <span class="required">*</span>
-            </label>
-            <input
-              id="roleCode"
-              type="text"
-              class="form-control font-mono"
-              placeholder="e.g. ORDER_MANAGER"
-              formControlName="roleCode"
-              [class.is-invalid]="f['roleCode'].touched && f['roleCode'].invalid"
-            />
-            @if (f['roleCode'].touched && f['roleCode'].errors?.['required']) {
-              <span class="form-error">Role code is required</span>
-            }
-          </div>
-
-          <div class="form-group">
-            <label for="roleName" class="form-label">
-              Role Name
-              <span class="required">*</span>
-            </label>
+            <label for="roleName" class="form-label">Name<span class="required">*</span></label>
             <input
               id="roleName"
               type="text"
               class="form-control"
-              placeholder="e.g. Order Fulfillment Manager"
+              placeholder="Order manager"
               formControlName="roleName"
-              [class.is-invalid]="f['roleName'].touched && f['roleName'].invalid"
+              [class.is-invalid]="showError('roleName')"
             />
-            @if (f['roleName'].touched && f['roleName'].errors?.['required']) {
-              <span class="form-error">Role name is required</span>
+            @if (showError('roleName')) {
+              <span class="form-error">{{ errorText('roleName', 'a name') }}</span>
             }
           </div>
-
+          <div class="form-group">
+            <label for="roleCode" class="form-label">Code<span class="required">*</span></label>
+            <input
+              id="roleCode"
+              type="text"
+              class="form-control font-mono"
+              placeholder="ORDER_MANAGER"
+              formControlName="roleCode"
+              [class.is-invalid]="showError('roleCode')"
+            />
+            @if (showError('roleCode')) {
+              <span class="form-error">{{ errorText('roleCode', 'a code') }}</span>
+            } @else {
+              <span class="form-hint">Identifies the role in the system. Saved in capitals.</span>
+            }
+          </div>
           <div class="form-group">
             <label for="desc" class="form-label">Description</label>
             <textarea
               id="desc"
               rows="3"
               class="form-control"
-              placeholder="Explain the responsibilities and scope of this role..."
               formControlName="description"
+              [class.is-invalid]="showError('description')"
             ></textarea>
-          </div>
-
-          <div footer>
-            <button type="button" class="btn btn-secondary" (click)="isCreateModalOpen.set(false)">Cancel</button>
-            <button type="submit" class="btn btn-primary" [disabled]="submitting() || createRoleForm.invalid">
-              @if (submitting()) {
-                <span class="spinner"></span>
-              }
-              Create Role
-            </button>
+            @if (showError('description')) {
+              <span class="form-error">{{ errorText('description', 'a description') }}</span>
+            } @else {
+              <span class="form-hint">Shown when choosing roles for a user.</span>
+            }
           </div>
         </form>
+        <ng-container footer>
+          <button type="button" class="btn btn-secondary" (click)="isCreateModalOpen.set(false)">Cancel</button>
+          <button type="submit" form="create-role" class="btn btn-primary" [disabled]="submitting()">
+            @if (submitting()) {
+              <span class="spinner"></span>
+            }
+            Create role
+          </button>
+        </ng-container>
       </app-modal>
     </div>
   `,
-  styles: [`
-    .role-list-page {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .btn-icon-svg {
-      width: 16px;
-      height: 16px;
-    }
-
-    .filters-group {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-    }
-
-    .filter-select {
-      width: 160px;
-    }
-
-    .role-link {
-      color: var(--color-primary);
-      text-decoration: underline;
-      &:hover {
-        color: var(--color-primary-hover);
-      }
-    }
-
-    .actions-cell {
-      display: flex;
-      justify-content: flex-end;
-    }
-  `]
+  // On a phone the table scrolls instead of squeezing these to a word per line.
+  styles: [
+    `
+      .description { display: block; min-width: 240px; }
+      .ref { white-space: nowrap; }
+    `,
+  ],
 })
 export class RoleListComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly roleService = inject(RoleService);
   private readonly notificationService = inject(NotificationService);
+  private readonly router = inject(Router);
 
   readonly roles = signal<RoleResponse[]>([]);
   readonly loading = signal<boolean>(true);
+  readonly loadError = signal<string>('');
   readonly page = signal<number>(0);
   readonly size = signal<number>(20);
   readonly totalElements = signal<number>(0);
   readonly totalPages = signal<number>(0);
   readonly searchText = signal<string>('');
-  readonly selectedStatus = signal<string>('');
 
   readonly isCreateModalOpen = signal<boolean>(false);
   readonly submitting = signal<boolean>(false);
-
   readonly createRoleForm: FormGroup = this.fb.group({
-    roleCode: ['', [Validators.required]],
-    roleName: ['', [Validators.required]],
-    description: ['']
+    roleCode: ['', [Validators.required, Validators.maxLength(100)]],
+    roleName: ['', [Validators.required, Validators.maxLength(150)]],
+    description: ['', [Validators.maxLength(500)]],
   });
 
-  get f() {
-    return this.createRoleForm.controls;
-  }
-
   readonly columns: TableColumn[] = [
-    { key: 'roleCode', label: 'Role Code', width: '180px' },
-    { key: 'roleName', label: 'Role Name', width: '220px' },
+    { key: 'roleName', label: 'Role', width: '260px' },
     { key: 'description', label: 'Description' },
-    { key: 'statusCode', label: 'Status', width: '120px', type: 'badge' },
-    { key: 'actions', label: 'Actions', width: '180px', align: 'right' }
+    { key: 'permissions', label: 'Permissions', width: '120px', align: 'right' },
+    { key: 'statusCode', label: 'Status', width: '140px' },
   ];
 
   ngOnInit(): void {
@@ -250,45 +192,26 @@ export class RoleListComponent implements OnInit {
 
   loadRoles(): void {
     this.loading.set(true);
-
-    const req: RoleSearchRequest = {
-      page: this.page(),
-      size: this.size(),
-      searchText: this.searchText() || undefined,
-      statusCode: this.selectedStatus() || undefined
-    };
-
-    this.roleService.searchRoles(req).subscribe({
-      next: (res) => {
-        if (res.data) {
-          this.roles.set(res.data.items || []);
-          this.totalElements.set(res.data.totalElements);
-          this.totalPages.set(res.data.totalPages);
-        }
-        this.loading.set(false);
-      },
-      error: (err) => {
-        this.loading.set(false);
-        this.notificationService.error(err?.error?.message || 'Failed to fetch roles');
-      }
-    });
+    this.loadError.set('');
+    this.roleService
+      .searchRoles({ page: this.page(), size: this.size(), searchText: this.searchText() || undefined })
+      .subscribe({
+        next: (res) => {
+          this.roles.set(res.data?.items ?? []);
+          this.totalElements.set(res.data?.totalElements ?? 0);
+          this.totalPages.set(res.data?.totalPages ?? 0);
+          this.loading.set(false);
+        },
+        error: (err) => {
+          this.roles.set([]);
+          this.loadError.set(err?.error?.message || 'The server did not respond.');
+          this.loading.set(false);
+        },
+      });
   }
 
   onSearchChange(term: string): void {
     this.searchText.set(term);
-    this.page.set(0);
-    this.loadRoles();
-  }
-
-  onStatusFilterChange(status: string): void {
-    this.selectedStatus.set(status);
-    this.page.set(0);
-    this.loadRoles();
-  }
-
-  onResetFilters(): void {
-    this.searchText.set('');
-    this.selectedStatus.set('');
     this.page.set(0);
     this.loadRoles();
   }
@@ -304,28 +227,45 @@ export class RoleListComponent implements OnInit {
     this.loadRoles();
   }
 
+  open(role: RoleResponse): void {
+    this.router.navigate(['/admin/roles', role.roleCode]);
+  }
+
+  showError(name: string): boolean {
+    const control = this.createRoleForm.controls[name];
+    return control.touched && control.invalid;
+  }
+
+  errorText(name: string, what: string): string {
+    const max = this.createRoleForm.controls[name].errors?.['maxlength'];
+    return max ? `Use ${max.requiredLength} characters or fewer.` : `Enter ${what}.`;
+  }
+
   openCreateModal(): void {
     this.createRoleForm.reset();
     this.isCreateModalOpen.set(true);
   }
 
   submitCreateRole(): void {
-    if (this.createRoleForm.invalid) return;
+    if (this.submitting()) return;
+    if (this.createRoleForm.invalid) {
+      this.createRoleForm.markAllAsTouched();
+      return;
+    }
 
     this.submitting.set(true);
     const { roleCode, roleName, description } = this.createRoleForm.value;
-
     this.roleService.createRole({ roleCode, roleName, description }).subscribe({
       next: () => {
         this.submitting.set(false);
         this.isCreateModalOpen.set(false);
-        this.notificationService.success(`Role ${roleCode} created successfully!`);
+        this.notificationService.success(`Open ${roleName} to choose its permissions`, 'Role created');
         this.loadRoles();
       },
       error: (err) => {
         this.submitting.set(false);
-        this.notificationService.error(err?.error?.message || 'Failed to create role');
-      }
+        this.notificationService.error(err?.error?.message || 'The role could not be created');
+      },
     });
   }
 }

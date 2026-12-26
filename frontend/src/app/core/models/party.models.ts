@@ -79,6 +79,7 @@ export interface PartyRelation {
   metadata?: string;
   statusCode: string;
   activeCode: ActiveCode;
+  version: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -143,6 +144,8 @@ export interface PartyStats {
   draftParties: number;
   roleDistribution: Record<string, number>;
   statusDistribution: Record<string, number>;
+  /** The last 30 days, oldest first. */
+  dailyGrowth?: { day: string; added: number; total: number }[];
 }
 
 export interface PartyWorkflow {

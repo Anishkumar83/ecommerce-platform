@@ -55,6 +55,31 @@ describe('PartyCreateComponent', () => {
     ]
   };
 
+  const businessStep: WorkflowInstanceDetail = {
+    ...mockInstance,
+    currentState: 'BUSINESS_DETAILS',
+    currentStateData: {}
+  };
+
+  const mockParty = {
+    referenceId: 'PTY-REAL-1',
+    displayName: 'Acme Global Supplies',
+    legalName: 'Acme Global Supplies',
+    typeCode: 'ENTITY',
+    statusCode: 'DRAFT',
+    version: 0,
+    contacts: [
+      { referenceId: 'C1', contactType: 'EMAIL', contactValue: 'contact@acmeglobal.com', isPrimary: true, activeCode: 'ACTV' }
+    ]
+  };
+
+  const submitFirstStep = () => {
+    component.onFormDataChange({ partnerName: 'Acme Global Supplies', contactEmail: 'contact@acmeglobal.com' });
+    fixture.detectChanges();
+    component.submitFirstStep();
+    fixture.detectChanges();
+  };
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [PartyCreateComponent],
@@ -73,7 +98,25 @@ describe('PartyCreateComponent', () => {
     partyService = TestBed.inject(PartyService);
     notificationService = TestBed.inject(NotificationService);
 
+    vi.spyOn(workflowService, 'getVersions').mockReturnValue(
+      of([
+        { referenceId: 'WDEF-DRAFT', statusCode: 'DRAFT' },
+        { referenceId: 'WDEF-LIVE', statusCode: 'PUBLISHED' }
+      ] as any)
+    );
+    vi.spyOn(workflowService, 'getDefinition').mockReturnValue(
+      of({
+        version: 2,
+        configuration: {
+          states: [{ ...mockInstance.currentStateConfig, actions: mockInstance.availableActions }]
+        }
+      } as any)
+    );
     vi.spyOn(workflowService, 'startInstance').mockReturnValue(of(mockInstance));
+    vi.spyOn(workflowService, 'executeAction').mockReturnValue(of(businessStep));
+    vi.spyOn(partyService, 'createParty').mockReturnValue(of({ data: mockParty } as any));
+    vi.spyOn(partyService, 'getPartyDetail').mockReturnValue(of({ data: mockParty } as any));
+    vi.spyOn(partyService, 'updateParty').mockReturnValue(of({ data: mockParty } as any));
     vi.spyOn(workflowService, 'getInstance').mockReturnValue(of(mockInstance));
     vi.spyOn(workflowService, 'saveDraft').mockReturnValue(of(mockInstance));
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
@@ -87,16 +130,58 @@ describe('PartyCreateComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create the component and start workflow session', () => {
+  it('should show the first step without starting a workflow or creating a party', () => {
     expect(component).toBeTruthy();
-    expect(workflowService.startInstance).toHaveBeenCalled();
-    expect(component.currentInstance()?.referenceId).toBe('WINST-TEST-001');
-    expect(component.currentInstance()?.currentState).toBe('BASIC_DETAILS');
+    expect(workflowService.getDefinition).toHaveBeenCalledWith({ referenceId: 'WDEF-LIVE' });
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Partner Legal Name');
+    expect(workflowService.startInstance).not.toHaveBeenCalled();
+    expect(partyService.createParty).not.toHaveBeenCalled();
+    expect(component.currentInstance()).toBeNull();
   });
 
-  it('should render page title "Register a New Partner" without debug telemetry', () => {
+  it('should not create anything while required fields are empty', () => {
+    component.submitFirstStep();
+    expect(partyService.createParty).not.toHaveBeenCalled();
+    expect(workflowService.startInstance).not.toHaveBeenCalled();
+  });
+
+  it('should create one party across all steps and start the workflow with its reference', () => {
+    submitFirstStep();
+    expect(partyService.createParty).toHaveBeenCalledWith(
+      expect.objectContaining({ typeCode: 'ENTITY', initialRoles: ['PARTNER'], displayName: 'Acme Global Supplies' })
+    );
+    expect(workflowService.startInstance).toHaveBeenCalledWith(
+      expect.objectContaining({ workflowCode: 'PARTNER_ONBOARDING', workflowVersion: 2, businessReferenceId: 'PTY-REAL-1' })
+    );
+    expect(workflowService.executeAction).toHaveBeenCalledWith(
+      expect.objectContaining({ instanceReferenceId: 'WINST-TEST-001', actionCode: 'SUBMIT_BASIC' })
+    );
+    expect(component.currentInstance()?.currentState).toBe('BUSINESS_DETAILS');
+
+    for (const currentState of ['BANK_DETAILS', 'COMPLIANCE_REVIEW', 'END_SUCCESS']) {
+      component.onWorkflowActionCompleted({ ...businessStep, currentState });
+    }
+    expect(partyService.createParty).toHaveBeenCalledTimes(1);
+    expect(workflowService.startInstance).toHaveBeenCalledTimes(1);
+    expect(partyService.updateParty).not.toHaveBeenCalled();
+  });
+
+  it('should reuse the party and the run when a retry follows a partial failure', () => {
+    vi.mocked(workflowService.startInstance).mockReturnValueOnce(throwError(() => ({ status: 503 })));
+    submitFirstStep();
+    expect(component.submitError()).toBeTruthy();
+    vi.mocked(workflowService.executeAction).mockReturnValueOnce(throwError(() => ({ status: 503 })));
+    submitFirstStep();
+    submitFirstStep();
+
+    expect(partyService.createParty).toHaveBeenCalledTimes(1);
+    expect(workflowService.startInstance).toHaveBeenCalledTimes(2);
+    expect(component.currentInstance()?.currentState).toBe('BUSINESS_DETAILS');
+  });
+
+  it('should render page title "Register a new partner" without debug telemetry', () => {
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('Register a New Partner');
+    expect(el.textContent).toContain('Register a new partner');
     expect(el.textContent).toContain('Complete the partner information and required verification steps');
     // Verify developer debug screen artifacts are NOT present
     expect(el.textContent).not.toContain('ENGINE TELEMETRY');
@@ -127,6 +212,7 @@ describe('PartyCreateComponent', () => {
   });
 
   it('should save draft and exit to onboarding pipeline on saveAndExit()', () => {
+    submitFirstStep();
     component.saveAndExit();
     expect(workflowService.saveDraft).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -138,6 +224,7 @@ describe('PartyCreateComponent', () => {
   });
 
   it('should display completion card when workflow reaches END_SUCCESS', () => {
+    submitFirstStep();
     const completedInstance: WorkflowInstanceDetail = {
       ...mockInstance,
       currentState: 'END_SUCCESS',
@@ -152,7 +239,7 @@ describe('PartyCreateComponent', () => {
     expect(component.isStepCompleted('END_SUCCESS')).toBe(true);
 
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('Partner Registration Complete!');
+    expect(el.textContent).toContain('Partner registration complete');
   });
 
   it('should allow toggling to direct administrative entry mode and back', () => {
@@ -160,10 +247,10 @@ describe('PartyCreateComponent', () => {
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('Direct Party Creation');
+    expect(el.textContent).toContain('Add a person or organization');
 
     component.activeMode.set('WORKFLOW');
     fixture.detectChanges();
-    expect(el.textContent).toContain('Register a New Partner');
+    expect(el.textContent).toContain('Register a new partner');
   });
 });

@@ -27,6 +27,7 @@ export const authInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, ne
         error instanceof HttpErrorResponse &&
         error.status === 401 &&
         !req.url.includes('/api/v1/auth/login') &&
+        !req.url.includes('/api/v1/auth/reset-password') &&
         !req.url.includes('/api/v1/auth/refresh-token')
       ) {
         if (!isRefreshing) {

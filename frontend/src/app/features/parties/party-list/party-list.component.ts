@@ -1,22 +1,27 @@
-import { Component, inject, OnInit, signal, computed } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
+import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
+import { DatePipe } from '@angular/common';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { PartyService } from '../../../core/services/party.service';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { PartySearchRequest, PartySummary } from '../../../core/models/party.models';
 import { NotificationService } from '../../../core/services/notification.service';
-import { PartySummary, PartySearchRequest, PartyStatusRequest, AssignPartyRoleRequest } from '../../../core/models/party.models';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import { FilterBarComponent } from '../../../shared/components/filter-bar/filter-bar.component';
-import { SearchBarComponent } from '../../../shared/components/search-bar/search-bar.component';
+import { PartyService } from '../../../core/services/party.service';
 import { DataTableComponent, TableColumn } from '../../../shared/components/data-table/data-table.component';
-import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { FilterBarComponent } from '../../../shared/components/filter-bar/filter-bar.component';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { ModalComponent } from '../../../shared/components/modal/modal.component';
+import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { SearchBarComponent } from '../../../shared/components/search-bar/search-bar.component';
+import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { LabelPipe } from '../../../shared/pipes/label.pipe';
+import { kycLabel, PARTY_ROLES, PARTY_STATUSES, statusLabel, typeLabel } from './party-labels';
 
 @Component({
   selector: 'app-party-list',
   standalone: true,
   imports: [
-    CommonModule,
+    AvatarComponent,
+    DatePipe,
     RouterModule,
     FormsModule,
     PageHeaderComponent,
@@ -24,472 +29,302 @@ import { ModalComponent } from '../../../shared/components/modal/modal.component
     SearchBarComponent,
     DataTableComponent,
     StatusBadgeComponent,
-    ModalComponent
+    ModalComponent,
+    IconComponent,
+    LabelPipe,
   ],
   template: `
-    <div class="party-list-page animate-fade-in">
+    <div class="page">
       <app-page-header
-        title="Parties & Organizations"
-        subtitle="Directory of platform participants, enterprise sellers, creators, partners, and legal entities"
-        [breadcrumbs]="[{ label: 'Dashboard', url: '/party/dashboard' }, { label: 'Parties' }]"
+        [title]="organizationsOnly ? 'Organizations' : 'People and organizations'"
+        subtitle="Everyone the platform does business with, and the roles they hold."
       >
-        <div class="header-actions">
-          <a routerLink="/party/relationships" class="btn btn-secondary btn-sm">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon-svg">
-              <circle cx="18" cy="5" r="3"/>
-              <circle cx="6" cy="12" r="3"/>
-              <circle cx="18" cy="19" r="3"/>
-              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
-              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
-            </svg>
-            Relationships
-          </a>
-          <a routerLink="/party/onboarding" class="btn btn-secondary btn-sm">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon-svg">
-              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-            </svg>
-            Drop-Off Pipeline
-          </a>
-          <a routerLink="/party/people/create" class="btn btn-primary btn-sm">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon-svg">
-              <line x1="12" y1="5" x2="12" y2="19"></line>
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg>
-            Register Party (Workflow)
-          </a>
-        </div>
+        <a routerLink="/party/people/create" class="btn btn-primary">
+          <app-icon name="plus" />
+          Add party
+        </a>
       </app-page-header>
 
       @if (!isPlatformAdmin() && userPartyRef()) {
-        <div class="scoping-alert surface-card">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="alert-icon-svg">
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="16" x2="12" y2="12"></line>
-            <line x1="12" y1="8" x2="12.01" y2="8"></line>
-          </svg>
-          <span>Direct Network Directory: Displaying your organization (<strong>{{ userPartyRef() }}</strong>) and directly linked partners.</span>
+        <div class="notice">
+          <span>
+            You see your own organization (<span class="font-mono">{{ userPartyRef() }}</span
+            >) and the parties linked to it.
+          </span>
         </div>
       }
 
-      <!-- Multi-Filter Bar -->
-      <app-filter-bar
-        [hasActiveFilters]="!!searchText() || !!selectedType() || !!selectedRole() || !!selectedStatus()"
-        (reset)="onResetFilters()"
-      >
-        <div filters class="filters-group">
-          <app-search-bar
-            placeholder="Search by party name, legal name, or refId..."
-            [value]="searchText()"
-            (searchChange)="onSearchChange($event)"
-          ></app-search-bar>
-
-          <select
-            class="form-control form-select filter-select"
-            [ngModel]="selectedType()"
-            (ngModelChange)="onTypeFilterChange($event)"
-            aria-label="Filter by Party Type"
-          >
-            <option value="">All Types</option>
-            <option value="PERSON">Person</option>
-            <option value="ENTITY">Legal Entity</option>
-          </select>
-
-          <select
-            class="form-control form-select filter-select"
-            [ngModel]="selectedRole()"
-            (ngModelChange)="onRoleFilterChange($event)"
-            aria-label="Filter by Business Role"
-          >
-            <option value="">All Roles</option>
-            <option value="CUSTOMER">Customer</option>
-            <option value="SELLER">Seller</option>
-            <option value="PARTNER">Partner</option>
-            <option value="CREATOR">Creator</option>
-            <option value="INFLUENCER">Influencer</option>
-          </select>
-
-          <select
-            class="form-control form-select filter-select"
-            [ngModel]="selectedStatus()"
-            (ngModelChange)="onStatusFilterChange($event)"
-            aria-label="Filter by Lifecycle Status"
-          >
-            <option value="">All Statuses</option>
-            <option value="DRAFT">Draft</option>
-            <option value="KYC_PENDING">KYC Pending</option>
-            <option value="VERIFIED">Verified</option>
-            <option value="ACTIVE">Active</option>
-            <option value="SUSPENDED">Suspended</option>
-            <option value="TERMINATED">Terminated</option>
-          </select>
+      @if (loadError()) {
+        <div class="notice notice-danger flex-wrap items-center justify-between" role="alert">
+          <span>{{ loadError() }}</span>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="loadParties()">Try again</button>
         </div>
-      </app-filter-bar>
+      } @else {
+        <app-data-table
+          [columns]="columns"
+          [data]="parties()"
+          [loading]="loading()"
+          [rowClickable]="true"
+          [page]="page()"
+          [size]="size()"
+          [totalElements]="totalElements()"
+          [totalPages]="totalPages()"
+          emptyTitle="No parties match"
+          emptyDescription="Try a different name or clear the filters."
+          (rowClick)="open($event)"
+          (pageChange)="onPageChange($event)"
+          (sizeChange)="onSizeChange($event)"
+        >
+          <app-filter-bar toolbar [hasActiveFilters]="hasFilters()" (reset)="onResetFilters()">
+            <ng-container filters>
+              <app-search-bar
+                placeholder="Name, legal name or reference"
+                [value]="searchText()"
+                (searchChange)="onSearchChange($event)"
+              />
+              <select
+                class="form-control form-select"
+                [ngModel]="selectedType()"
+                (ngModelChange)="onTypeFilterChange($event)"
+                aria-label="Type"
+              >
+                <option value="">Any type</option>
+                <option value="PERSON">Person</option>
+                <option value="ENTITY">Organization</option>
+              </select>
+              <select
+                class="form-control form-select"
+                [ngModel]="selectedRole()"
+                (ngModelChange)="onRoleFilterChange($event)"
+                aria-label="Role"
+              >
+                <option value="">Any role</option>
+                @for (role of roles; track role.value) {
+                  <option [value]="role.value">{{ role.label }}</option>
+                }
+                <option value="PLATFORM">Platform</option>
+              </select>
+              <select
+                class="form-control form-select"
+                [ngModel]="selectedStatus()"
+                (ngModelChange)="onStatusFilterChange($event)"
+                aria-label="Status"
+              >
+                <option value="">Any status</option>
+                @for (status of statuses; track status.value) {
+                  <option [value]="status.value">{{ status.label }}</option>
+                }
+              </select>
+            </ng-container>
+          </app-filter-bar>
 
-      <!-- Reusable Data Table Component -->
-      <app-data-table
-        [columns]="columns"
-        [data]="parties()"
-        [loading]="loading()"
-        [page]="page()"
-        [size]="size()"
-        [totalElements]="totalElements()"
-        [totalPages]="totalPages()"
-        emptyTitle="No parties found"
-        emptyDescription="No participant records match the current filter criteria."
-        (pageChange)="onPageChange($event)"
-        (sizeChange)="onSizeChange($event)"
-      >
-        <ng-template #cellTemplate let-val let-row="row" let-col="column">
-          @switch (col.key) {
-            @case ('referenceId') {
-              <a [routerLink]="['/party/people', row.referenceId]" class="font-mono party-ref-link">
-                {{ val }}
-              </a>
-            }
-            @case ('displayName') {
-              <div class="party-title-cell">
-                <span class="party-name-primary">{{ row.displayName }}</span>
-                @if (row.legalName) {
-                  <span class="party-legal-sub">{{ row.legalName }}</span>
+          <ng-template #cellTemplate let-val let-row="row" let-col="column">
+            @switch (col.key) {
+              @case ('displayName') {
+                <span class="person">
+                  <app-avatar [name]="row.displayName" [squared]="row.typeCode === 'ENTITY'" />
+                  <span>
+                    <a
+                      class="cell-main"
+                      [routerLink]="['/party/people', row.referenceId]"
+                      (click)="$event.stopPropagation()"
+                      >{{ row.displayName }}</a
+                    >
+                    <span class="cell-sub ref">{{ row.referenceId }}</span>
+                  </span>
+                </span>
+              }
+              @case ('typeCode') {
+                <span class="tag">{{ typeLabel(val) }}</span>
+              }
+              @case ('roleCodes') {
+                <span class="flex flex-wrap gap-1">
+                  @for (role of row.roleCodes; track role) {
+                    <span class="tag">{{ role | label }}</span>
+                  } @empty {
+                    <span class="text-muted">No roles</span>
+                  }
+                </span>
+              }
+              @case ('statusCode') {
+                <app-status-badge [status]="val" [customLabel]="statusLabel(val)" />
+                @if (row.kycStatus === 'REJECTED' || (row.kycStatus === 'PENDING' && val !== 'KYC_PENDING')) {
+                  <span class="cell-sub">{{ kycLabel(row.kycStatus) }}</span>
                 }
-              </div>
+              }
+              @case ('createdAt') {
+                <span class="nowrap">{{ val | date: 'd MMM y, HH:mm' }}</span>
+              }
+              @case ('actions') {
+                <span class="flex justify-end">
+                  <button
+                    type="button"
+                    class="btn-icon"
+                    (click)="openRoleModal(row); $event.stopPropagation()"
+                    [attr.aria-label]="'Assign a role to ' + row.displayName"
+                    title="Assign role"
+                  >
+                    <app-icon name="roles" />
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-icon"
+                    (click)="openStatusModal(row); $event.stopPropagation()"
+                    [attr.aria-label]="'Change status of ' + row.displayName"
+                    title="Change status"
+                  >
+                    <app-icon name="lock" />
+                  </button>
+                </span>
+              }
             }
-            @case ('typeCode') {
-              <app-status-badge [status]="val"></app-status-badge>
-            }
-            @case ('roleCodes') {
-              <div class="roles-flex">
-                @for (role of row.roleCodes; track role) {
-                  <app-status-badge [status]="role"></app-status-badge>
-                }
-                @if (!row.roleCodes || row.roleCodes.length === 0) {
-                  <span class="text-muted text-xs">&mdash;</span>
-                }
-              </div>
-            }
-            @case ('kycStatus') {
-              <app-status-badge [status]="val"></app-status-badge>
-            }
-            @case ('statusCode') {
-              <app-status-badge [status]="val"></app-status-badge>
-            }
-            @case ('workflowStep') {
-              <span class="badge-step">{{ val }}</span>
-            }
-            @case ('createdAt') {
-              <span class="text-xs text-secondary">{{ val | date:'MMM d, y, h:mm a' }}</span>
-            }
-            @case ('actions') {
-              <div class="actions-group">
-                <a [routerLink]="['/party/people', row.referenceId]" class="btn-action" title="View Detail">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                    <circle cx="12" cy="12" r="3"/>
-                  </svg>
-                </a>
-                <button
-                  type="button"
-                  class="btn-action"
-                  (click)="openRoleModal(row)"
-                  title="Assign Business Role"
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  class="btn-action"
-                  (click)="openStatusModal(row)"
-                  title="Update Lifecycle Status"
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                  </svg>
-                </button>
-              </div>
-            }
-          }
-        </ng-template>
-      </app-data-table>
+          </ng-template>
+        </app-data-table>
+      }
 
-      <!-- Status Update Modal -->
       <app-modal
         [isOpen]="statusModalOpen()"
-        title="Update Lifecycle Status"
-        maxWidth="460px"
+        title="Change status"
+        maxWidth="440px"
         (close)="statusModalOpen.set(false)"
       >
-        <div class="modal-body-content">
-          <p class="modal-instruction">
-            Updating status for <strong>{{ activeParty()?.displayName }}</strong>
-            (<span class="font-mono">{{ activeParty()?.referenceId }}</span>).
-          </p>
-
+        <div class="flex flex-col gap-5">
           <div class="form-group">
-            <label for="newStatusCode" class="form-label">New Status</label>
-            <select
-              id="newStatusCode"
-              class="form-control form-select"
-              [(ngModel)]="newStatus"
-            >
-              <option value="DRAFT">DRAFT</option>
-              <option value="KYC_PENDING">KYC_PENDING</option>
-              <option value="VERIFIED">VERIFIED</option>
-              <option value="ACTIVE">ACTIVE</option>
-              <option value="SUSPENDED">SUSPENDED</option>
-              <option value="TERMINATED">TERMINATED</option>
+            <label for="newStatusCode" class="form-label">Status for {{ activeParty()?.displayName }}</label>
+            <select id="newStatusCode" class="form-control form-select" [(ngModel)]="newStatus">
+              @for (status of statuses; track status.value) {
+                <option [value]="status.value">{{ status.label }}</option>
+              }
             </select>
           </div>
-
           <div class="form-group">
-            <label for="statusReason" class="form-label">Reason / Notes</label>
-            <textarea
-              id="statusReason"
-              class="form-control"
-              rows="3"
-              placeholder="Provide reason for governance audit log..."
-              [(ngModel)]="statusReason"
-            ></textarea>
+            <label for="statusReason" class="form-label">Reason</label>
+            <textarea id="statusReason" class="form-control" rows="3" [(ngModel)]="statusReason"></textarea>
+            <span class="form-hint">Kept in the party's history.</span>
           </div>
         </div>
-
-        <div footer class="modal-footer-actions">
+        <ng-container footer>
           <button type="button" class="btn btn-secondary" (click)="statusModalOpen.set(false)">Cancel</button>
-          <button type="button" class="btn btn-primary" [disabled]="submitting()" (click)="confirmStatusUpdate()">
-            Save Status
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="submitting() || activeVersion() === null"
+            (click)="confirmStatusUpdate()"
+          >
+            @if (submitting()) {
+              <span class="spinner"></span>
+            }
+            Change status
           </button>
-        </div>
+        </ng-container>
       </app-modal>
 
-      <!-- Assign Role Modal -->
-      <app-modal
-        [isOpen]="roleModalOpen()"
-        title="Assign Business Role"
-        maxWidth="460px"
-        (close)="roleModalOpen.set(false)"
-      >
-        <div class="modal-body-content">
-          <p class="modal-instruction">
-            Assign an additional commercial role to <strong>{{ activeParty()?.displayName }}</strong>.
-          </p>
-
+      <app-modal [isOpen]="roleModalOpen()" title="Assign role" maxWidth="440px" (close)="roleModalOpen.set(false)">
+        @if (assignableRoles().length) {
           <div class="form-group">
-            <label for="roleCode" class="form-label">Role Code</label>
-            <select
-              id="roleCode"
-              class="form-control form-select"
-              [(ngModel)]="selectedRoleToAssign"
-            >
-              <option value="CUSTOMER">CUSTOMER</option>
-              <option value="SELLER">SELLER</option>
-              <option value="PARTNER">PARTNER</option>
-              <option value="CREATOR">CREATOR</option>
-              <option value="INFLUENCER">INFLUENCER</option>
+            <label for="roleCode" class="form-label">New role for {{ activeParty()?.displayName }}</label>
+            <select id="roleCode" class="form-control form-select" [(ngModel)]="selectedRoleToAssign">
+              @for (role of assignableRoles(); track role.value) {
+                <option [value]="role.value">{{ role.label }}</option>
+              }
             </select>
           </div>
-        </div>
-
-        <div footer class="modal-footer-actions">
+        } @else {
+          <p>{{ activeParty()?.displayName }} already holds every role.</p>
+        }
+        <ng-container footer>
           <button type="button" class="btn btn-secondary" (click)="roleModalOpen.set(false)">Cancel</button>
-          <button type="button" class="btn btn-primary" [disabled]="submitting()" (click)="confirmAssignRole()">
-            Assign Role
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="submitting() || !assignableRoles().length"
+            (click)="confirmAssignRole()"
+          >
+            @if (submitting()) {
+              <span class="spinner"></span>
+            }
+            Assign role
           </button>
-        </div>
+        </ng-container>
       </app-modal>
     </div>
   `,
-  styles: [`
-    .party-list-page {
-      padding: var(--space-6);
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-6);
-      max-width: 1600px;
-      margin: 0 auto;
-    }
-
-    .scoping-alert {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-      padding: var(--space-3) var(--space-4);
-      background: rgba(16, 185, 129, 0.08);
-      border: 1px solid rgba(16, 185, 129, 0.3);
-      border-radius: var(--radius-lg);
-      font-size: var(--font-size-sm);
-      color: var(--text-primary);
-
-      .alert-icon-svg {
-        width: 18px;
-        height: 18px;
-        color: #10b981;
-        flex-shrink: 0;
+  styles: [
+    `
+      .nowrap {
+        white-space: nowrap;
       }
-    }
-
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-    }
-
-    .btn-icon-svg {
-      width: 15px;
-      height: 15px;
-      margin-right: 6px;
-    }
-
-    .filters-group {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-      flex-wrap: wrap;
-      width: 100%;
-    }
-
-    .filter-select {
-      min-width: 140px;
-      height: 38px;
-    }
-
-    .party-ref-link {
-      color: var(--color-primary);
-      text-decoration: none;
-      font-weight: var(--font-weight-medium);
-      font-size: var(--font-size-xs);
-
-      &:hover {
-        text-decoration: underline;
+      .cell-main {
+        min-width: 150px;
       }
-    }
-
-    .party-title-cell {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .party-name-primary {
-      font-weight: var(--font-weight-semibold);
-      color: var(--text-primary);
-    }
-
-    .party-legal-sub {
-      font-size: var(--font-size-xs);
-      color: var(--text-secondary);
-    }
-
-    .roles-flex {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-    }
-
-    .badge-step {
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--text-secondary);
-      background: var(--bg-surface-elevated);
-      padding: 2px 8px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-subtle);
-    }
-
-    .actions-group {
-      display: flex;
-      align-items: center;
-      gap: var(--space-1);
-    }
-
-    .btn-action {
-      background: transparent;
-      border: none;
-      color: var(--text-secondary);
-      padding: 6px;
-      border-radius: var(--radius-sm);
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: all var(--transition-fast);
-
-      svg {
-        width: 16px;
-        height: 16px;
-      }
-
-      &:hover {
-        background: var(--bg-surface-elevated);
-        color: var(--color-primary);
-      }
-    }
-
-    .modal-body-content {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
-    }
-
-    .modal-instruction {
-      font-size: var(--font-size-sm);
-      color: var(--text-secondary);
-      margin: 0;
-    }
-
-    .modal-footer-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: var(--space-3);
-    }
-  `]
+    `,
+  ],
 })
 export class PartyListComponent implements OnInit {
   private readonly partyService = inject(PartyService);
   private readonly notification = inject(NotificationService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
+  readonly statuses = PARTY_STATUSES;
+  readonly roles = PARTY_ROLES;
+  readonly statusLabel = statusLabel;
+  readonly typeLabel = typeLabel;
+  readonly kycLabel = kycLabel;
+
+  /** /party/organizations is this list, opened with the type filter set. */
+  readonly organizationsOnly = this.route.snapshot.routeConfig?.path === 'organizations';
 
   readonly isPlatformAdmin = computed(() => this.partyService.isPlatformAdmin());
   readonly userPartyRef = signal<string | null>(null);
 
   readonly parties = signal<PartySummary[]>([]);
-  readonly loading = signal<boolean>(false);
+  readonly loading = signal<boolean>(true);
+  readonly loadError = signal<string>('');
   readonly submitting = signal<boolean>(false);
 
-  // Pagination
   readonly page = signal<number>(0);
-  readonly size = signal<number>(10);
+  readonly size = signal<number>(20);
   readonly totalElements = signal<number>(0);
   readonly totalPages = signal<number>(0);
 
-  // Filter signals
   readonly searchText = signal<string>('');
-  readonly selectedType = signal<string>('');
+  readonly selectedType = signal<string>(this.organizationsOnly ? 'ENTITY' : '');
   readonly selectedRole = signal<string>('');
   readonly selectedStatus = signal<string>('');
+  readonly hasFilters = computed(
+    () => !!(this.searchText() || this.selectedType() || this.selectedRole() || this.selectedStatus()),
+  );
 
-  // Modals
   readonly statusModalOpen = signal<boolean>(false);
   readonly roleModalOpen = signal<boolean>(false);
   readonly activeParty = signal<PartySummary | null>(null);
+  /** The list has no version, so it is read when the status dialog opens. */
+  readonly activeVersion = signal<number | null>(null);
+  readonly assignableRoles = computed(() =>
+    PARTY_ROLES.filter((r) => !this.activeParty()?.roleCodes?.includes(r.value)),
+  );
 
   newStatus = 'ACTIVE';
   statusReason = '';
-  selectedRoleToAssign = 'SELLER';
+  selectedRoleToAssign = '';
 
   readonly columns: TableColumn[] = [
-    { key: 'referenceId', label: 'REF ID', sortable: false, width: '130px' },
-    { key: 'displayName', label: 'PARTY / LEGAL NAME', sortable: false },
-    { key: 'typeCode', label: 'TYPE', sortable: false, width: '90px' },
-    { key: 'roleCodes', label: 'ROLES', sortable: false },
-    { key: 'kycStatus', label: 'KYC', sortable: false, width: '110px' },
-    { key: 'statusCode', label: 'STATUS', sortable: false, width: '100px' },
-    { key: 'workflowStep', label: 'STEP', sortable: false, width: '100px' },
-    { key: 'createdAt', label: 'CREATED AT', sortable: false, width: '160px' },
-    { key: 'actions', label: 'ACTIONS', sortable: false, width: '100px' }
+    { key: 'displayName', label: 'Name' },
+    { key: 'typeCode', label: 'Type', width: '130px' },
+    { key: 'roleCodes', label: 'Roles' },
+    { key: 'statusCode', label: 'Status', width: '180px' },
+    { key: 'createdAt', label: 'Added', width: '170px' },
+    { key: 'actions', label: '', width: '104px', align: 'right' },
   ];
 
   ngOnInit(): void {
-    this.partyService.getCurrentUserPartyReferenceId().subscribe(ref => {
+    const params = this.route.snapshot.queryParamMap;
+    if (params.has('type')) this.selectedType.set(params.get('type')!);
+    if (params.has('role')) this.selectedRole.set(params.get('role')!);
+    if (params.has('status')) this.selectedStatus.set(params.get('status')!);
+
+    this.partyService.getCurrentUserPartyReferenceId().subscribe((ref) => {
       this.userPartyRef.set(ref);
       this.loadParties();
     });
@@ -497,8 +332,8 @@ export class PartyListComponent implements OnInit {
 
   loadParties(): void {
     this.loading.set(true);
+    this.loadError.set('');
 
-    const isAdm = this.isPlatformAdmin();
     const userRef = this.userPartyRef() || this.partyService.currentUserPartyRef();
 
     const req: PartySearchRequest = {
@@ -510,7 +345,7 @@ export class PartyListComponent implements OnInit {
       statusCode: this.selectedStatus() || undefined,
       sortBy: 'created_at',
       sortDirection: 'DESC',
-      linkedPartyReferenceId: !isAdm ? (userRef || undefined) : undefined
+      linkedPartyReferenceId: !this.isPlatformAdmin() ? userRef || undefined : undefined,
     };
 
     this.partyService.searchParties(req).subscribe({
@@ -522,35 +357,36 @@ export class PartyListComponent implements OnInit {
         }
         this.loading.set(false);
       },
-      error: () => {
+      error: (err) => {
         this.loading.set(false);
-        this.notification.error('Failed to load parties. Please ensure party service is reachable.', 'Load Error');
-      }
+        this.loadError.set(err?.error?.message || 'The list could not be loaded.');
+      },
     });
+  }
+
+  private reload(): void {
+    this.page.set(0);
+    this.loadParties();
   }
 
   onSearchChange(text: string): void {
     this.searchText.set(text);
-    this.page.set(0);
-    this.loadParties();
+    this.reload();
   }
 
   onTypeFilterChange(type: string): void {
     this.selectedType.set(type);
-    this.page.set(0);
-    this.loadParties();
+    this.reload();
   }
 
   onRoleFilterChange(role: string): void {
     this.selectedRole.set(role);
-    this.page.set(0);
-    this.loadParties();
+    this.reload();
   }
 
   onStatusFilterChange(status: string): void {
     this.selectedStatus.set(status);
-    this.page.set(0);
-    this.loadParties();
+    this.reload();
   }
 
   onResetFilters(): void {
@@ -558,8 +394,7 @@ export class PartyListComponent implements OnInit {
     this.selectedType.set('');
     this.selectedRole.set('');
     this.selectedStatus.set('');
-    this.page.set(0);
-    this.loadParties();
+    this.reload();
   }
 
   onPageChange(newPage: number): void {
@@ -569,70 +404,83 @@ export class PartyListComponent implements OnInit {
 
   onSizeChange(newSize: number): void {
     this.size.set(newSize);
-    this.page.set(0);
-    this.loadParties();
+    this.reload();
+  }
+
+  open(party: PartySummary): void {
+    this.router.navigate(['/party/people', party.referenceId]);
   }
 
   openStatusModal(party: PartySummary): void {
     this.activeParty.set(party);
+    this.activeVersion.set(null);
     this.newStatus = party.statusCode;
     this.statusReason = '';
     this.statusModalOpen.set(true);
+
+    this.partyService.getPartyDetail(party.referenceId).subscribe({
+      next: (res) => {
+        if (this.activeParty()?.referenceId === party.referenceId) this.activeVersion.set(res.data.version);
+      },
+      error: (err) => {
+        this.statusModalOpen.set(false);
+        this.notification.error(err?.error?.message || `${party.displayName} could not be loaded`);
+      },
+    });
   }
 
   confirmStatusUpdate(): void {
     const party = this.activeParty();
-    if (!party) return;
+    const version = this.activeVersion();
+    if (!party || version === null) return;
 
     this.submitting.set(true);
-    const req: PartyStatusRequest = {
-      referenceId: party.referenceId,
-      statusCode: this.newStatus,
-      reason: this.statusReason,
-      version: 0
-    };
-
-    this.partyService.updateStatus(req).subscribe({
-      next: () => {
-        this.submitting.set(false);
-        this.statusModalOpen.set(false);
-        this.notification.success(`Party status updated to ${this.newStatus}`, 'Status Updated');
-        this.loadParties();
-      },
-      error: (err) => {
-        this.submitting.set(false);
-        this.notification.error(err.error?.message || 'Failed to update party status', 'Update Error');
-      }
-    });
+    this.partyService
+      .updateStatus({
+        referenceId: party.referenceId,
+        statusCode: this.newStatus,
+        reason: this.statusReason,
+        version,
+      })
+      .subscribe({
+        next: () => {
+          this.submitting.set(false);
+          this.statusModalOpen.set(false);
+          this.notification.success(`${party.displayName} is now: ${statusLabel(this.newStatus)}`, 'Status changed');
+          this.loadParties();
+        },
+        error: (err) => {
+          this.submitting.set(false);
+          this.notification.error(err?.error?.message || 'The status could not be changed');
+        },
+      });
   }
 
   openRoleModal(party: PartySummary): void {
     this.activeParty.set(party);
-    this.selectedRoleToAssign = 'SELLER';
+    this.selectedRoleToAssign = this.assignableRoles()[0]?.value ?? '';
     this.roleModalOpen.set(true);
   }
 
   confirmAssignRole(): void {
     const party = this.activeParty();
-    if (!party) return;
+    if (!party || !this.selectedRoleToAssign) return;
 
     this.submitting.set(true);
-    const req: AssignPartyRoleRequest = {
-      partyReferenceId: party.referenceId,
-      roleCode: this.selectedRoleToAssign
-    };
-
-    this.partyService.assignRole(req).subscribe({
-      next: () => {
-        this.submitting.set(false);
-        this.roleModalOpen.set(false);
-        this.notification.success(`Role ${this.selectedRoleToAssign} assigned successfully`, 'Role Assigned');
-        this.loadParties();
-      },
-      error: (err) => {
-        this.submitting.set(false);
-        this.notification.error(err.error?.message || 'Failed to assign role', 'Role Assignment Error');
-      }
-    });
+    this.partyService
+      .assignRole({ partyReferenceId: party.referenceId, roleCode: this.selectedRoleToAssign })
+      .subscribe({
+        next: () => {
+          this.submitting.set(false);
+          this.roleModalOpen.set(false);
+          const role = PARTY_ROLES.find((r) => r.value === this.selectedRoleToAssign)?.label;
+          this.notification.success(`${role} added to ${party.displayName}`, 'Role assigned');
+          this.loadParties();
+        },
+        error: (err) => {
+          this.submitting.set(false);
+          this.notification.error(err?.error?.message || 'The role could not be assigned');
+        },
+      });
   }
 }

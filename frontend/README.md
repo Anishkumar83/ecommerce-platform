@@ -1,6 +1,6 @@
 # E-Commerce Platform — Enterprise Frontend UI System
 
-A modern, elegant, minimal, premium-looking Angular 21 frontend and reusable design system built for the personal full-stack E-Commerce Platform.
+The Angular 21 admin UI for the e-commerce platform. **Read [`DESIGN.md`](DESIGN.md) before changing any page**: it holds the colour, type, layout and wording rules.
 
 The **Identity Service** backend is its first consumer, but all foundational design system tokens, utility mixins, and shared UI components are built domain-agnostic to power future platform services (Party, Product, Order, Inventory, Payment, Campaigns).
 
@@ -16,14 +16,15 @@ The **Identity Service** backend is its first consumer, but all foundational des
                      │    System      │  Business-Agnostic Components)
                      └───────┬────────┘
                              │
-        ┌────────────────────┼────────────────────┐
-        │                    │                    │
-     Identity              Party              Product
-  (1st Consumer)       (Future Consumer)   (Future Consumer)
-        │
-        ▼
- Identity Service Backend (http://localhost:8081)
- [100% POST-Only APIs across all 23 endpoints]
+        ┌──────────────┬──────────────┬──────────────┬──────────────┐
+        │              │              │              │              │
+     Identity         Party        Workflow        Product
+  (1st Consumer)     (Built)        (Built)    (Future Consumer)
+        │              │              │
+        ▼              ▼              ▼
+   Identity Svc    Party Svc    Workflow Svc
+   (:8081)          (:8082)       (:8083)
+ [100% POST-Only APIs across all 23 Identity endpoints]
 ```
 
 ---
@@ -78,7 +79,6 @@ frontend/
         │   │   ├── role.service.ts      # Pure POST client for /api/v1/roles/*
         │   │   ├── permission.service.ts# Pure POST client for /api/v1/permissions/*
         │   │   ├── session.service.ts   # Pure POST client for /api/v1/sessions/*
-        │   │   ├── audit.service.ts     # Audit client with Rule 40 compliance
         │   │   ├── preference.service.ts# Navigation mode & Theme state (Signals + localStorage)
         │   │   └── notification.service.ts# Toast notification queue
         │   ├── interceptors/
@@ -102,9 +102,6 @@ frontend/
         │   │   ├── empty-state/         # Empty list illustration and call to action
         │   │   └── tabs/                # Accessible tab navigation with active state indicator
         │   ├── cards/
-        │   │   ├── stat-card/           # KPI stat metric card with trend badge and themed icon
-        │   │   ├── quick-action-card/   # Action shortcut card with hover elevation
-        │   │   ├── activity-card/       # Timeline stream of recent platform activities
         │   │   └── info-card/           # Key-value metadata card with copy-to-clipboard support
         │   └── layout/
         │       ├── app-shell/           # Master AppShell coordinating Sidebar and TopNav modes
@@ -114,7 +111,7 @@ frontend/
         │
         └── features/                    # FEATURE PAGES (STANDALONE & LAZY LOADED)
             ├── auth/
-            │   ├── login/               # Modern SaaS login with ambient glow & validation
+            │   ├── login/               # Sign-in form (shares auth-frame with the password pages)
             │   ├── forgot-password/     # Password reset request screen
             │   └── reset-password/      # Token entry & password update screen
             ├── dashboard/               # Overview stats (live backend counts), chart, actions, activity
@@ -168,10 +165,7 @@ frontend/
 | **Sessions** | `SessionService.revokeSession()` | `POST` | `/api/v1/sessions/revoke` | `RevokeSessionRequest` (`sessionReferenceId`, `userReferenceId`) | `Void` |
 
 ### Required Backend APIs (Rule 40 Compliance)
-1. **Audit Logs REST API**:
-   - Status: Backend has internal `AuditService` and `iam_auth_audit` table, but no REST Controller.
-   - Recommended Backend Endpoint: `POST /api/v1/audit/search` accepting `{ page, size, userReferenceId, action }` returning `ApiResponse<PageDto<AuditLog>>`.
-   - Current Frontend Behavior: Graceful client fallback with structured mock telemetry.
+1. **Audit logs**: done. `features/audit/audit-log.service.ts` calls `POST /api/v1/audit/search`.
 2. **Aggregated Dashboard Metrics**:
    - Status: Backend does not have an aggregated summary endpoint.
    - Recommended Backend Endpoint: `POST /api/v1/dashboard/stats`.
@@ -225,8 +219,7 @@ The user can customize their navigation layout at any time via the User Profile 
 
 ## 8. Theme System (Light, Dark, System)
 
-- **Light Mode**: High-contrast, clean slate aesthetic with subtle borders and crisp text (`--bg-canvas: #f8fafc`, `--bg-surface: #ffffff`).
-- **Dark Mode**: Activated via `data-theme="dark"` attribute on `<html>`. Deep dark midnight palette (`--bg-canvas: #090d16`, `--bg-surface: #111827`, `--border-default: #2d3748`).
+- **Light and dark** share one set of tokens in `src/styles/_variables.scss`; dark is `data-theme="dark"` on `<html>`.
 - **System Mode**: Listens to OS `prefers-color-scheme` media query changes dynamically.
 
 ---

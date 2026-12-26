@@ -50,52 +50,16 @@ import { ModalComponent } from '../modal/modal.component';
       </div>
     </app-modal>
   `,
-  styles: [`
-    .confirm-content {
-      display: flex;
-      align-items: flex-start;
-      gap: var(--space-4);
-      padding: var(--space-2) 0;
-    }
-
-    .icon-container {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 44px;
-      height: 44px;
-      border-radius: var(--radius-full);
-      background-color: var(--color-info-bg);
-      color: var(--color-info);
-      flex-shrink: 0;
-
-      &.danger {
-        background-color: var(--color-danger-bg);
-        color: var(--color-danger);
-      }
-    }
-
-    .dialog-icon {
-      width: 22px;
-      height: 22px;
-    }
-
-    .message-container {
-      flex: 1;
-    }
-
-    .confirm-message {
-      font-size: var(--font-size-base);
-      color: var(--text-secondary);
-      line-height: var(--line-height-normal);
-      margin: 0;
-    }
-
-    .confirm-actions {
-      display: flex;
-      gap: var(--space-2);
-    }
-  `]
+  styles: [
+    `
+      .confirm-content { display: flex; gap: var(--space-4); align-items: flex-start; }
+      .icon-container { flex: none; color: var(--color-info); }
+      .icon-container.danger { color: var(--color-danger); }
+      .dialog-icon { display: block; width: 20px; height: 20px; }
+      .confirm-message { color: var(--text-primary); }
+      .confirm-actions { display: contents; }
+    `,
+  ],
 })
 export class ConfirmDialogComponent {
   readonly isOpen = input<boolean>(false);

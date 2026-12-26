@@ -54,86 +54,17 @@ export interface InfoItem {
       </div>
     </div>
   `,
-  styles: [`
-    .info-card {
-      padding: var(--space-5);
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
-    }
-
-    .info-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-bottom: 1px solid var(--border-subtle);
-      padding-bottom: var(--space-3);
-    }
-
-    .info-title {
-      font-size: var(--font-size-base);
-      font-weight: var(--font-weight-semibold);
-      color: var(--text-primary);
-      margin: 0;
-    }
-
-    .info-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: var(--space-4);
-    }
-
-    .info-cell {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .info-label {
-      font-size: var(--font-size-xs);
-      color: var(--text-muted);
-      font-weight: var(--font-weight-medium);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-
-    .info-value-wrapper {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-    }
-
-    .info-text {
-      font-size: var(--font-size-sm);
-      color: var(--text-primary);
-      font-weight: var(--font-weight-normal);
-      word-break: break-all;
-    }
-
-    .info-code {
-      font-size: var(--font-size-xs);
-      background-color: var(--bg-inset);
-      padding: 2px 6px;
-      border-radius: var(--radius-xs);
-      border: 1px solid var(--border-default);
-      color: var(--color-primary);
-    }
-
-    .copy-btn {
-      padding: 2px;
-      opacity: 0.7;
-
-      &:hover {
-        opacity: 1;
-        color: var(--color-primary);
-      }
-    }
-
-    .copy-icon {
-      width: 14px;
-      height: 14px;
-    }
-  `]
+  styles: [
+    `
+      .info-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: 48px; padding: var(--space-2) var(--space-5); border-bottom: 1px solid var(--border-subtle); }
+      .info-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: var(--space-4) var(--space-6); padding: var(--space-5); }
+      .info-cell { min-width: 0; }
+      .info-label { display: block; margin-bottom: 2px; font-size: var(--font-size-xs); color: var(--text-muted); }
+      .info-value-wrapper { display: flex; align-items: center; gap: var(--space-1); min-height: 24px; overflow-wrap: anywhere; }
+      .copy-btn { width: 24px; height: 24px; }
+      .copy-icon { width: 13px; height: 13px; }
+    `,
+  ],
 })
 export class InfoCardComponent {
   private readonly notificationService = inject(NotificationService);

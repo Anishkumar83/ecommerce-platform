@@ -47,4 +47,21 @@ describe('SearchBarComponent', () => {
     expect(component.searchTerm()).toBe('');
     expect(emitted).toBe('');
   });
+
+  it('should emit the same term again after the parent clears it', async () => {
+    const emitted: string[] = [];
+    component.searchChange.subscribe((val: string) => emitted.push(val));
+    const wait = () => new Promise(resolve => setTimeout(resolve, 350));
+
+    component.onInputChange('alice');
+    await wait();
+    fixture.componentRef.setInput('value', 'alice');
+    fixture.detectChanges();
+    fixture.componentRef.setInput('value', '');
+    fixture.detectChanges();
+    component.onInputChange('alice');
+    await wait();
+
+    expect(emitted).toEqual(['alice', 'alice']);
+  });
 });

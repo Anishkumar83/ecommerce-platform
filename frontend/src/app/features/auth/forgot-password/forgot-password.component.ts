@@ -1,151 +1,59 @@
 import { Component, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
+import { AuthFrameComponent } from '../auth-frame/auth-frame.component';
 
 @Component({
   selector: 'app-forgot-password',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterModule],
+  imports: [ReactiveFormsModule, RouterModule, AuthFrameComponent],
   template: `
-    <div class="auth-wrapper">
-      <div class="auth-card surface-card animate-slide-up">
-        <div class="auth-header">
-          <h2 class="auth-title">Reset Password</h2>
-          <p class="auth-desc">Enter your username or email address and we'll send instructions to reset your password.</p>
+    @if (submitted()) {
+      <app-auth-frame title="Request received">
+        <div class="auth-form">
+          <p role="status">
+            If an active account matches <strong>{{ form.value.usernameOrEmail }}</strong
+            >, a reset token has been created for it. Enter the token to choose a new password.
+          </p>
+          <a routerLink="/reset-password" class="btn btn-primary btn-lg">Enter reset token</a>
+          <a routerLink="/login" class="btn btn-ghost">Back to sign in</a>
         </div>
-
-        @if (submitted()) {
-          <div class="success-box animate-fade-in">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="success-icon">
-              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
-              <polyline points="22 4 12 14.01 9 11.01"/>
-            </svg>
-            <p>If an account exists for this identifier, password reset instructions have been generated.</p>
-            <a routerLink="/reset-password" class="btn btn-primary" style="margin-top: var(--space-4);">Enter Reset Token</a>
+      </app-auth-frame>
+    } @else {
+      <app-auth-frame title="Forgot your password?" subtitle="Tell us which account it is and we will create a reset token.">
+        <form class="auth-form" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+          @if (errorMessage()) {
+            <div class="notice notice-danger" role="alert">{{ errorMessage() }}</div>
+          }
+          <div class="form-group">
+            <label for="identifier" class="form-label">Username or email<span class="required">*</span></label>
+            <input
+              id="identifier"
+              type="text"
+              class="form-control"
+              formControlName="usernameOrEmail"
+              autocomplete="username"
+              aria-describedby="identifier-error"
+              [class.is-invalid]="showError()"
+              [attr.aria-invalid]="showError()"
+            />
+            @if (showError()) {
+              <span id="identifier-error" class="form-error">Enter your username or email</span>
+            }
           </div>
-        } @else {
-          <form [formGroup]="form" (ngSubmit)="onSubmit()">
-            <div class="form-group">
-              <label for="identifier" class="form-label">Username or Email</label>
-              <input
-                id="identifier"
-                type="text"
-                class="form-control"
-                placeholder="Enter username or email"
-                formControlName="usernameOrEmail"
-                [class.is-invalid]="f['usernameOrEmail'].touched && f['usernameOrEmail'].invalid"
-              />
-              @if (f['usernameOrEmail'].touched && f['usernameOrEmail'].errors?.['required']) {
-                <span class="form-error">This field is required</span>
-              }
-            </div>
-
-            <button type="submit" class="btn btn-primary btn-lg submit-btn" [disabled]="loading() || form.invalid">
-              @if (loading()) {
-                <span class="spinner"></span>
-                Sending...
-              } @else {
-                Send Instructions
-              }
-            </button>
-          </form>
-        }
-
-        <div class="auth-footer">
-          <a routerLink="/login" class="back-link">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="back-icon">
-              <line x1="19" y1="12" x2="5" y2="12"></line>
-              <polyline points="12 19 5 12 12 5"></polyline>
-            </svg>
-            Back to Sign In
-          </a>
-        </div>
-      </div>
-    </div>
+          <button type="submit" class="btn btn-primary btn-lg" [disabled]="loading()">
+            @if (loading()) {
+              <span class="spinner"></span>
+            }
+            Request reset token
+          </button>
+          <a routerLink="/login" class="btn btn-ghost">Back to sign in</a>
+        </form>
+      </app-auth-frame>
+    }
   `,
-  styles: [`
-    .auth-wrapper {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background-color: var(--bg-canvas);
-      padding: var(--space-6);
-    }
-
-    .auth-card {
-      width: 100%;
-      max-width: 440px;
-      padding: var(--space-8);
-      border-radius: var(--radius-2xl);
-    }
-
-    .auth-header {
-      text-align: center;
-      margin-bottom: var(--space-6);
-    }
-
-    .auth-title {
-      font-size: var(--font-size-2xl);
-      font-weight: var(--font-weight-bold);
-      color: var(--text-primary);
-      margin-bottom: var(--space-2);
-    }
-
-    .auth-desc {
-      font-size: var(--font-size-sm);
-      color: var(--text-secondary);
-      margin: 0;
-    }
-
-    .submit-btn {
-      width: 100%;
-      margin-top: var(--space-4);
-    }
-
-    .success-box {
-      text-align: center;
-      padding: var(--space-4);
-      background-color: var(--color-success-bg);
-      border: 1px solid var(--color-success-border);
-      border-radius: var(--radius-lg);
-      color: var(--color-success);
-      font-size: var(--font-size-sm);
-    }
-
-    .success-icon {
-      width: 36px;
-      height: 36px;
-      margin-bottom: var(--space-2);
-    }
-
-    .auth-footer {
-      margin-top: var(--space-6);
-      text-align: center;
-      border-top: 1px solid var(--border-subtle);
-      padding-top: var(--space-4);
-    }
-
-    .back-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: var(--font-size-sm);
-      color: var(--text-secondary);
-      text-decoration: none;
-
-      &:hover {
-        color: var(--color-primary);
-      }
-    }
-
-    .back-icon {
-      width: 16px;
-      height: 16px;
-    }
-  `]
+  styles: [`.auth-form { display: flex; flex-direction: column; gap: var(--space-5); margin-top: var(--space-8); }`],
 })
 export class ForgotPasswordComponent {
   private readonly fb = inject(FormBuilder);
@@ -153,28 +61,35 @@ export class ForgotPasswordComponent {
 
   readonly loading = signal<boolean>(false);
   readonly submitted = signal<boolean>(false);
+  readonly errorMessage = signal<string | null>(null);
 
   readonly form: FormGroup = this.fb.group({
-    usernameOrEmail: ['', [Validators.required]]
+    usernameOrEmail: ['', [Validators.required]],
   });
 
-  get f() {
-    return this.form.controls;
+  showError(): boolean {
+    const control = this.form.controls['usernameOrEmail'];
+    return control.touched && control.invalid;
   }
 
   onSubmit(): void {
-    if (this.form.invalid) return;
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
 
     this.loading.set(true);
+    this.errorMessage.set(null);
     this.authService.forgotPassword(this.form.value.usernameOrEmail).subscribe({
       next: () => {
         this.loading.set(false);
         this.submitted.set(true);
       },
       error: () => {
+        // The backend answers "success" for unknown accounts, so an error here is a real failure.
         this.loading.set(false);
-        this.submitted.set(true);
-      }
+        this.errorMessage.set('The request could not be sent. Try again in a moment.');
+      },
     });
   }
 }

@@ -1,488 +1,127 @@
-import { Component, EventEmitter, Input, OnInit, Output, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, EventEmitter, Input, OnInit, Output, inject, signal, viewChild } from '@angular/core';
+import { LowerCasePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { WorkflowService } from '../services/workflow.service';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { SkeletonComponent } from '../../../shared/components/skeleton/skeleton.component';
+import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { LabelPipe } from '../../../shared/pipes/label.pipe';
 import { ActionConfig, FieldConfig, WorkflowInstanceDetail } from '../models/workflow.models';
+import { WorkflowService } from '../services/workflow.service';
+import { statusTone } from '../workflow-instances/status-tone';
+import { WorkflowFieldsComponent } from './workflow-fields.component';
 
+/** The current step of a workflow run: its fields and the actions it allows. */
 @Component({
   selector: 'app-workflow-runtime-form',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [
+    LowerCasePipe,
+    FormsModule,
+    ConfirmDialogComponent,
+    SkeletonComponent,
+    StatusBadgeComponent,
+    LabelPipe,
+    WorkflowFieldsComponent,
+  ],
   template: `
-    <div class="runtime-form-container surface-card">
-      @if (loading()) {
-        <div class="form-loading">
-          <div class="loading-spinner"></div>
-          <span>Loading task form...</span>
-        </div>
-      } @else if (instance()) {
-        <!-- State Header -->
-        <div class="form-header">
-          <div class="header-main">
+    <section class="panel">
+      @if (instance(); as inst) {
+        <header class="panel-head">
+          <div>
+            <h2 class="h3">{{ inst.currentStateConfig?.stateName || (inst.currentState | label) }}</h2>
             @if (stepPrefix) {
-              <span class="step-indicator-tag">{{ stepPrefix }}</span>
-            } @else if (!hideTechnicalBadges) {
-              <span class="state-category">{{ instance()?.currentStateConfig?.category || 'TASK' }}</span>
+              <span class="cell-sub">{{ stepPrefix }}</span>
             }
-            <h3 class="state-title">{{ instance()?.currentStateConfig?.stateName || getFriendlyStateName(instance()?.currentState) }}</h3>
-            <p class="state-desc">{{ instance()?.currentStateConfig?.description || 'Complete the following step to advance.' }}</p>
           </div>
           @if (!hideTechnicalBadges) {
-            <div class="header-badges">
-              @if (instance()?.resumed) {
-                <span class="badge badge-resumed">Resumed</span>
+            <app-status-badge [status]="tone(inst.statusCode)" [customLabel]="inst.statusCode | label" />
+          }
+        </header>
+
+        <form novalidate (submit)="$event.preventDefault()">
+          <div class="panel-body fields">
+            @if (inst.currentStateConfig?.description; as description) {
+              <p>{{ description }}</p>
+            }
+            @if (errorMessage()) {
+              <div class="notice notice-danger" role="alert">{{ errorMessage() }}</div>
+            }
+            @if (!isOpen(inst)) {
+              <p>This run is {{ inst.statusCode | label | lowercase }}. There is nothing left to fill in.</p>
+            } @else if (fields(inst).length) {
+              <app-workflow-fields
+                [fields]="fields(inst)"
+                [data]="formData()"
+                [errors]="fieldErrors()"
+                (dataChange)="onDataChange($event)"
+              />
+            } @else if (inst.availableActions?.length) {
+              <p>No details are needed for this step. Choose an action to continue.</p>
+            } @else {
+              <p>This step continues on its own. There is nothing to do here.</p>
+            }
+          </div>
+
+          @if (isOpen(inst)) {
+            <div class="form-actions">
+              <button type="button" class="btn btn-ghost save" [disabled]="submitting()" (click)="saveDraft()">
+                Save progress
+              </button>
+              @if (inst.statusCode === 'PAUSED') {
+                <button type="button" class="btn btn-secondary" [disabled]="submitting()" (click)="resumeWorkflow()">
+                  Resume run
+                </button>
               }
-              <span class="badge badge-state">{{ instance()?.currentState }}</span>
-              <span class="badge badge-status" [class.in-progress]="instance()?.statusCode === 'IN_PROGRESS'" [class.paused]="instance()?.statusCode === 'PAUSED'">
-                {{ instance()?.statusCode }}
-              </span>
+              @for (action of orderedActions(inst); track action.actionCode) {
+                <button
+                  type="button"
+                  [class]="'btn ' + buttonClass(action)"
+                  [disabled]="submitting()"
+                  (click)="submitAction(action)"
+                >
+                  @if (activeAction() === action.actionCode) {
+                    <span class="spinner"></span>
+                  }
+                  {{ action.actionName }}
+                </button>
+              }
             </div>
-          } @else if (instance()?.resumed) {
-            <div class="header-badges">
-              <span class="badge badge-resumed">Resumed Session</span>
-            </div>
+          }
+        </form>
+      } @else {
+        <div class="panel-body fields">
+          @if (loading()) {
+            <app-skeleton [lines]="4" height="1.5rem" gap="16px" />
+          } @else if (errorMessage()) {
+            <div class="notice notice-danger" role="alert">{{ errorMessage() }}</div>
+            <div><button type="button" class="btn btn-secondary" (click)="load()">Try again</button></div>
           }
         </div>
-
-        <!-- Form Fields Grid -->
-        <form (ngSubmit)="$event.preventDefault()" class="form-body">
-          @if (instance()?.currentStateConfig?.fields?.length) {
-            <div class="fields-grid">
-              @for (field of instance()?.currentStateConfig?.fields || []; track field.fieldCode) {
-                <div class="form-group" [class.full-width]="field.fieldType === 'TEXTAREA' || field.fieldType === 'JSON'">
-                  <label [for]="field.fieldCode">
-                    {{ field.fieldName }}
-                    @if (field.required) { <span class="required-star">*</span> }
-                  </label>
-
-                  @if (field.fieldType === 'TEXT' || field.fieldType === 'EMAIL' || field.fieldType === 'PHONE') {
-                    <input
-                      [type]="field.fieldType === 'EMAIL' ? 'email' : (field.fieldType === 'PHONE' ? 'tel' : 'text')"
-                      [id]="field.fieldCode"
-                      [(ngModel)]="formData[field.fieldCode]"
-                      (ngModelChange)="onFieldChange()"
-                      [name]="field.fieldCode"
-                      [placeholder]="field.placeholder || ''"
-                      [readonly]="field.readOnly"
-                      [required]="!!field.required"
-                      class="form-control"
-                    />
-                  } @else if (field.fieldType === 'NUMBER') {
-                    <input
-                      type="number"
-                      [id]="field.fieldCode"
-                      [(ngModel)]="formData[field.fieldCode]"
-                      (ngModelChange)="onFieldChange()"
-                      [name]="field.fieldCode"
-                      [placeholder]="field.placeholder || ''"
-                      [readonly]="field.readOnly"
-                      [required]="!!field.required"
-                      class="form-control"
-                    />
-                  } @else if (field.fieldType === 'SELECT') {
-                    <select
-                      [id]="field.fieldCode"
-                      [(ngModel)]="formData[field.fieldCode]"
-                      (ngModelChange)="onFieldChange()"
-                      [name]="field.fieldCode"
-                      [disabled]="!!field.readOnly"
-                      [required]="!!field.required"
-                      class="form-control"
-                    >
-                      <option value="">Select option</option>
-                      @for (opt of field.options || []; track opt.value) {
-                        <option [value]="opt.value">{{ opt.label }}</option>
-                      }
-                    </select>
-                  } @else if (field.fieldType === 'TEXTAREA') {
-                    <textarea
-                      [id]="field.fieldCode"
-                      rows="3"
-                      [(ngModel)]="formData[field.fieldCode]"
-                      (ngModelChange)="onFieldChange()"
-                      [name]="field.fieldCode"
-                      [placeholder]="field.placeholder || ''"
-                      [readonly]="field.readOnly"
-                      [required]="!!field.required"
-                      class="form-control"
-                    ></textarea>
-                  } @else if (field.fieldType === 'CHECKBOX') {
-                    <label class="checkbox-label">
-                      <input
-                        type="checkbox"
-                        [id]="field.fieldCode"
-                        [(ngModel)]="formData[field.fieldCode]"
-                        (ngModelChange)="onFieldChange()"
-                        [name]="field.fieldCode"
-                        [disabled]="!!field.readOnly"
-                      />
-                      <span>{{ field.placeholder || 'Confirmed' }}</span>
-                    </label>
-                  }
-                </div>
-              }
-            </div>
-          } @else if (instance()?.currentState === 'START') {
-            <div class="state-advancing-notice">
-              <div class="spinner-sm"></div>
-              <span>Transitioning to initial step...</span>
-            </div>
-          } @else {
-            <div class="no-fields-notice">
-              <p>No interactive input fields required for <strong>{{ getFriendlyStateName(instance()?.currentState) }}</strong>. Select an action below to proceed.</p>
-            </div>
-          }
-
-          <!-- Feedback / Errors -->
-          @if (errorMessage()) {
-            <div class="error-banner">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="error-icon">
-                <circle cx="12" cy="12" r="10"/>
-                <line x1="12" y1="8" x2="12" y2="12"/>
-                <line x1="12" y1="16" x2="12.01" y2="16"/>
-              </svg>
-              <span>{{ errorMessage() }}</span>
-            </div>
-          }
-
-          <!-- Form Actions Footer -->
-          <div class="form-footer">
-            <div class="footer-left">
-              <button
-                type="button"
-                class="btn btn-secondary btn-sm"
-                (click)="saveDraft()"
-                [disabled]="submitting()"
-                title="Save intermediate data without advancing state"
-              >
-                Save Progress
-              </button>
-              @if (instance()?.statusCode === 'PAUSED') {
-                <button
-                  type="button"
-                  class="btn btn-primary btn-sm"
-                  (click)="resumeWorkflow()"
-                  [disabled]="submitting()"
-                  title="Resume workflow execution"
-                >
-                  Resume Execution
-                </button>
-              }
-            </div>
-
-            <div class="footer-right">
-              @for (action of instance()?.availableActions || []; track action.actionCode) {
-                <button
-                  type="button"
-                  class="btn"
-                  [ngClass]="'btn-' + (action.actionType?.toLowerCase() || 'primary')"
-                  (click)="submitAction(action)"
-                  [disabled]="submitting()"
-                >
-                  @if (submitting() && activeAction() === action.actionCode) {
-                    <span class="spinner-sm"></span> Processing...
-                  } @else {
-                    {{ action.actionName }}
-                  }
-                </button>
-              }
-            </div>
-          </div>
-        </form>
       }
-    </div>
+    </section>
+
+    <app-confirm-dialog
+      [isOpen]="!!confirming()"
+      [title]="confirming()?.actionName ?? ''"
+      [message]="confirming()?.confirmationMessage || 'Do you want to continue with this action?'"
+      [confirmText]="confirming()?.actionName ?? 'Continue'"
+      [isDanger]="confirming()?.actionType === 'DANGER'"
+      (confirm)="runConfirmed()"
+      (cancel)="confirming.set(null)"
+    />
   `,
-  styles: [`
-    .runtime-form-container {
-      background: var(--bg-surface);
-      border: 1px solid var(--border-default);
-      border-radius: var(--radius-xl);
-      padding: var(--space-6);
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-5);
-      box-shadow: var(--shadow-md);
-    }
-
-    .form-loading {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: var(--space-3);
-      padding: var(--space-8);
-      color: var(--text-muted);
-    }
-
-    .form-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      border-bottom: 1px solid var(--border-subtle);
-      padding-bottom: var(--space-4);
-    }
-
-    .state-category {
-      font-size: 10px;
-      font-weight: 700;
-      color: var(--color-info);
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-    }
-
-    .state-title {
-      font-size: 1.35rem;
-      font-weight: 700;
-      color: var(--text-primary);
-      margin: 2px 0;
-      text-wrap: balance;
-    }
-
-    .state-desc {
-      font-size: var(--font-size-xs);
-      color: var(--text-secondary);
-      margin: 0;
-      text-wrap: pretty;
-      max-width: 80ch;
-    }
-
-    .header-badges {
-      display: flex;
-      gap: var(--space-2);
-    }
-
-    .badge {
-      font-size: 10px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: var(--radius-full);
-      text-transform: uppercase;
-    }
-
-    .badge-state {
-      background: var(--bg-inset);
-      color: var(--color-info);
-      border: 1px solid var(--border-subtle);
-      font-family: var(--font-family-mono);
-    }
-
-    .badge-resumed {
-      background: var(--color-success-bg);
-      color: var(--color-success);
-      border: 1px solid var(--color-success-border);
-      box-shadow: 0 0 8px rgba(16, 185, 129, 0.2);
-    }
-
-    .badge-status {
-      background: var(--status-inactive-bg);
-      color: var(--text-muted);
-      border: 1px solid var(--border-default);
-
-      &.in-progress {
-        background: var(--color-info-bg);
-        color: var(--color-info);
-        border-color: var(--color-info-border);
-      }
-
-      &.paused {
-        background: var(--color-warning-bg);
-        color: var(--color-warning);
-        border-color: var(--color-warning-border);
-      }
-    }
-
-    .fields-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: var(--space-4);
-    }
-
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-
-      &.full-width {
-        grid-column: 1 / -1;
-      }
-
-      label {
-        font-size: 11px;
-        font-weight: 600;
-        color: var(--text-secondary);
-      }
-    }
-
-    .required-star {
-      color: var(--color-danger);
-    }
-
-    .form-control {
-      background: var(--bg-surface);
-      border: 1px solid var(--border-default);
-      border-radius: var(--radius-md);
-      padding: 10px 12px;
-      color: var(--text-primary);
-      font-size: var(--font-size-sm);
-      outline: none;
-      transition: border-color 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
-
-      &:focus {
-        border-color: var(--border-focus);
-        box-shadow: var(--focus-ring);
-      }
-      &[readonly] {
-        background-color: var(--bg-inset);
-        color: var(--text-muted);
-      }
-    }
-
-    .checkbox-label {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      font-size: var(--font-size-xs);
-      color: var(--text-primary);
-      cursor: pointer;
-    }
-
-    .no-fields-notice {
-      padding: var(--space-4);
-      background: var(--bg-inset);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-md);
-      color: var(--text-secondary);
-      font-size: var(--font-size-xs);
-    }
-
-    .error-banner {
-      background: var(--color-danger-bg);
-      border: 1px solid var(--color-danger-border);
-      color: var(--color-danger);
-      padding: 10px 12px;
-      border-radius: var(--radius-md);
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      font-size: var(--font-size-xs);
-      margin-top: var(--space-3);
-    }
-
-    .error-icon { width: 16px; height: 16px; flex-shrink: 0; }
-
-    .form-footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-top: 1px solid var(--border-subtle);
-      padding-top: var(--space-4);
-      margin-top: var(--space-4);
-      flex-wrap: wrap;
-      gap: var(--space-3);
-    }
-
-    .footer-left {
-      display: flex;
-      gap: var(--space-2);
-    }
-
-    .footer-right {
-      display: flex;
-      gap: var(--space-2);
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 8px 16px;
-      border-radius: var(--radius-md);
-      font-size: var(--font-size-xs);
-      font-weight: 600;
-      cursor: pointer;
-      border: none;
-      transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
-
-      &:hover:not(:disabled) {
-        transform: translateY(-1px);
-        box-shadow: var(--shadow-sm);
-      }
-
-      &:active:not(:disabled) {
-        transform: translateY(0);
-      }
-
-      &.btn-sm { padding: 6px 12px; }
-      &.btn-primary {
-        background: var(--color-primary-gradient);
-        color: #ffffff;
-        box-shadow: 0 4px 14px -2px var(--color-primary-glow);
-
-        &:hover {
-          opacity: 0.95;
-          transform: translateY(-1px);
-        }
-      }
-      &.btn-secondary {
-        background: var(--bg-surface);
-        color: var(--text-primary);
-        border: 1px solid var(--border-default);
-        box-shadow: var(--shadow-xs);
-
-        &:hover {
-          background: var(--bg-surface-hover);
-          color: var(--color-primary);
-          border-color: var(--color-primary-border);
-        }
-      }
-      &.btn-danger {
-        background: var(--color-danger);
-        color: #ffffff;
-        border: 1px solid var(--color-danger-hover);
-
-        &:hover {
-          background: var(--color-danger-hover);
-        }
-      }
-    }
-
-    .step-indicator-tag {
-      display: inline-block;
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--color-primary);
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      margin-bottom: 2px;
-    }
-
-    .state-advancing-notice {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-      padding: var(--space-6);
-      color: var(--text-secondary);
-      font-size: var(--font-size-sm);
-    }
-
-    .spinner-sm {
-      width: 14px;
-      height: 14px;
-      border: 2px solid currentColor;
-      border-right-color: transparent;
-      border-radius: 50%;
-      display: inline-block;
-      animation: spin 0.8s linear infinite;
-    }
-
-    /* Modern Web Guidance: validate-input-after-interaction */
-    .form-control:user-invalid {
-      border-color: var(--color-danger);
-      background-color: var(--color-danger-bg);
-    }
-    .form-control:user-valid:not([readonly]) {
-      border-color: var(--color-success);
-    }
-  `]
+  styles: [
+    `
+      :host { display: block; }
+      .panel { container-type: inline-size; }
+      .fields { display: flex; flex-direction: column; gap: var(--space-5); }
+      .form-actions { flex-wrap: wrap; padding-inline: var(--space-5); }
+      .save { margin-right: auto; margin-left: -14px; }
+      /* A drawer is already a surface */
+      :host-context(.drawer-body) .panel { border: 0; background: none; }
+      :host-context(.drawer-body) :is(.panel-head, .panel-body, .form-actions) { padding-inline: 0; }
+    `,
+  ],
 })
 export class WorkflowRuntimeFormComponent implements OnInit {
   private readonly workflowService = inject(WorkflowService);
@@ -495,195 +134,238 @@ export class WorkflowRuntimeFormComponent implements OnInit {
   @Output() actionCompleted = new EventEmitter<WorkflowInstanceDetail>();
   @Output() formDataChange = new EventEmitter<Record<string, any>>();
   @Output() draftSaved = new EventEmitter<WorkflowInstanceDetail>();
+  @Output() resumed = new EventEmitter<WorkflowInstanceDetail>();
 
   readonly instance = signal<WorkflowInstanceDetail | null>(null);
   readonly loading = signal<boolean>(false);
   readonly submitting = signal<boolean>(false);
   readonly activeAction = signal<string>('');
   readonly errorMessage = signal<string>('');
+  readonly fieldErrors = signal<Record<string, string>>({});
+  readonly formData = signal<Record<string, any>>({});
+  readonly confirming = signal<ActionConfig | null>(null);
 
-  formData: Record<string, any> = {};
+  readonly tone = statusTone;
+  private readonly fieldsForm = viewChild(WorkflowFieldsComponent);
 
   ngOnInit(): void {
-    if (this.instanceReferenceId) {
-      this.loadInstance();
-    } else if (this.workflowCode && this.businessReferenceId) {
-      this.findAndResume();
-    }
+    this.load();
   }
 
-  onFieldChange(): void {
-    this.formDataChange.emit({ ...this.formData });
-  }
+  load(): void {
+    const request$ = this.instanceReferenceId
+      ? this.workflowService.getInstance({ referenceId: this.instanceReferenceId })
+      : this.workflowCode && this.businessReferenceId
+        ? this.workflowService.findActiveInstance({
+            workflowCode: this.workflowCode,
+            businessReferenceId: this.businessReferenceId,
+          })
+        : null;
+    if (!request$) return;
 
-  getFriendlyStateName(stateCode?: string): string {
-    if (!stateCode) return 'Step Form';
-    switch (stateCode.toUpperCase()) {
-      case 'START': return 'Partner Registration Start';
-      case 'BASIC_DETAILS': return 'Basic Information';
-      case 'BUSINESS_DETAILS': return 'Business Details';
-      case 'VALIDATE_PARTNER': return 'Automated Verification';
-      case 'BANK_DETAILS': return 'Banking Details';
-      case 'COMPLIANCE_REVIEW': return 'Compliance Review';
-      case 'CORRECTION_REQUIRED': return 'Correction Required';
-      case 'END_SUCCESS': return 'Onboarding Complete';
-      default: return stateCode.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
-    }
-  }
-
-  findAndResume(): void {
     this.loading.set(true);
-    this.workflowService.findActiveInstance({
-      workflowCode: this.workflowCode,
-      businessReferenceId: this.businessReferenceId
-    }).subscribe({
-      next: detail => {
+    this.errorMessage.set('');
+    request$.subscribe({
+      next: (detail) => {
         this.loading.set(false);
         if (detail.currentState === 'START') {
-          this.autoAdvanceStart(detail.referenceId);
-          return;
+          this.autoAdvanceStart(detail);
+        } else {
+          this.show(detail);
         }
-        this.instance.set(detail);
-        this.instanceReferenceId = detail.referenceId;
-        this.formData = { ...(detail.currentStateData || {}) };
-        this.formDataChange.emit({ ...this.formData });
       },
-      error: () => {
+      error: (err) => {
         this.loading.set(false);
-      }
+        this.errorMessage.set(this.messageOf(err, 'This step could not be loaded.'));
+      },
     });
+  }
+
+  fields(inst: WorkflowInstanceDetail): FieldConfig[] {
+    return inst.currentStateConfig?.fields ?? [];
+  }
+
+  isOpen(inst: WorkflowInstanceDetail): boolean {
+    return inst.statusCode === 'IN_PROGRESS' || inst.statusCode === 'PAUSED';
+  }
+
+  /** The primary action goes last, next to the edge, as on every other form. */
+  orderedActions(inst: WorkflowInstanceDetail): ActionConfig[] {
+    const actions = inst.availableActions ?? [];
+    const isPrimary = (a: ActionConfig) => this.buttonClass(a) === 'btn-primary';
+    return [...actions.filter((a) => !isPrimary(a)), ...actions.filter(isPrimary)];
+  }
+
+  buttonClass(action: ActionConfig): string {
+    switch (action.actionType) {
+      case 'DANGER':
+        return 'btn-danger';
+      case 'SECONDARY':
+      case 'DEFAULT':
+        return 'btn-secondary';
+      default:
+        return 'btn-primary';
+    }
+  }
+
+  onDataChange(data: Record<string, any>): void {
+    const before = this.formData();
+    // A server message stands until its field is edited.
+    this.fieldErrors.update((errors) =>
+      Object.fromEntries(Object.entries(errors).filter(([code]) => before[code] === data[code])),
+    );
+    this.setData(data);
   }
 
   resumeWorkflow(): void {
-    if (!this.instanceReferenceId && (!this.workflowCode || !this.businessReferenceId)) return;
-
-    this.submitting.set(true);
-    this.errorMessage.set('');
-
+    if (!this.instanceReferenceId) return;
+    this.begin();
     this.workflowService
       .resumeInstance({
-        instanceReferenceId: this.instanceReferenceId || undefined,
+        instanceReferenceId: this.instanceReferenceId,
         workflowCode: this.workflowCode || undefined,
         businessReferenceId: this.businessReferenceId || undefined,
-        data: this.formData,
-        actor: 'USER'
+        data: this.formData(),
+        actor: 'USER',
       })
       .subscribe({
-        next: updated => {
-          this.submitting.set(false);
-          this.instance.set(updated);
-          this.instanceReferenceId = updated.referenceId;
-          this.formData = { ...(updated.currentStateData || {}) };
-          this.formDataChange.emit({ ...this.formData });
+        next: (updated) => {
+          this.finish();
+          this.show(updated);
+          this.resumed.emit(updated);
         },
-        error: err => {
-          this.submitting.set(false);
-          this.errorMessage.set(err.error?.message || err.message || 'Failed to resume workflow');
-        }
+        error: (err) => this.fail(err, 'The run could not be resumed.'),
       });
-  }
-
-  loadInstance(): void {
-    this.loading.set(true);
-    this.workflowService.getInstance({ referenceId: this.instanceReferenceId }).subscribe({
-      next: detail => {
-        this.loading.set(false);
-        if (detail.currentState === 'START') {
-          this.autoAdvanceStart(detail.referenceId);
-          return;
-        }
-        this.instance.set(detail);
-        this.formData = { ...(detail.currentStateData || {}) };
-        this.formDataChange.emit({ ...this.formData });
-      },
-      error: err => {
-        this.loading.set(false);
-        this.errorMessage.set(err.message || 'Failed to load workflow task form');
-      }
-    });
-  }
-
-  private autoAdvanceStart(refId: string): void {
-    this.loading.set(true);
-    this.workflowService.executeAction({
-      instanceReferenceId: refId,
-      actionCode: '*',
-      data: {},
-      actor: 'SYSTEM'
-    }).subscribe({
-      next: updated => {
-        this.loading.set(false);
-        this.instance.set(updated);
-        this.formData = { ...(updated.currentStateData || {}) };
-        this.formDataChange.emit({ ...this.formData });
-        this.actionCompleted.emit(updated);
-      },
-      error: () => {
-        this.loading.set(false);
-        this.workflowService.getInstance({ referenceId: refId }).subscribe(d => {
-          this.instance.set(d);
-          this.formData = { ...(d.currentStateData || {}) };
-          this.formDataChange.emit({ ...this.formData });
-        });
-      }
-    });
   }
 
   saveDraft(): void {
     if (!this.instanceReferenceId) return;
-
-    this.submitting.set(true);
+    this.begin();
     this.workflowService
-      .saveDraft({
-        instanceReferenceId: this.instanceReferenceId,
-        data: this.formData,
-        actor: 'USER'
-      })
+      .saveDraft({ instanceReferenceId: this.instanceReferenceId, data: this.formData(), actor: 'USER' })
       .subscribe({
-        next: updated => {
-          this.submitting.set(false);
+        next: (updated) => {
+          this.finish();
           this.instance.set(updated);
           this.draftSaved.emit(updated);
         },
-        error: err => {
-          this.submitting.set(false);
-          this.errorMessage.set(err.message || 'Failed to save draft');
-        }
+        error: (err) => this.fail(err, 'Your progress could not be saved.'),
       });
   }
 
   submitAction(action: ActionConfig): void {
     if (!this.instanceReferenceId) return;
-
+    if (this.fieldsForm()?.validate() === false) return;
     if (action.requiresConfirmation) {
-      const confirmed = confirm(action.confirmationMessage || 'Are you sure you want to proceed with this action?');
-      if (!confirmed) return;
+      this.confirming.set(action);
+      return;
     }
+    this.execute(action);
+  }
 
+  runConfirmed(): void {
+    const action = this.confirming();
+    this.confirming.set(null);
+    if (action) this.execute(action);
+  }
+
+  private execute(action: ActionConfig): void {
+    this.begin();
     this.activeAction.set(action.actionCode);
-    this.submitting.set(true);
-    this.errorMessage.set('');
-
     this.workflowService
       .executeAction({
         instanceReferenceId: this.instanceReferenceId,
         actionCode: action.actionCode,
-        data: this.formData,
-        actor: 'USER'
+        data: this.formData(),
+        actor: 'USER',
       })
       .subscribe({
-        next: updated => {
-          this.submitting.set(false);
-          this.activeAction.set('');
-          this.instance.set(updated);
+        next: (updated) => {
+          this.finish();
+          this.show(updated);
           this.actionCompleted.emit(updated);
         },
-        error: err => {
-          this.submitting.set(false);
-          this.activeAction.set('');
-          this.errorMessage.set(err.error?.message || err.message || 'Action execution failed');
-        }
+        error: (err) => this.fail(err, `"${action.actionName}" did not go through.`),
       });
   }
-}
 
+  private autoAdvanceStart(detail: WorkflowInstanceDetail): void {
+    this.loading.set(true);
+    this.workflowService
+      .executeAction({ instanceReferenceId: detail.referenceId, actionCode: '*', data: {}, actor: 'SYSTEM' })
+      .subscribe({
+        next: (updated) => {
+          this.loading.set(false);
+          this.show(updated);
+          this.actionCompleted.emit(updated);
+        },
+        error: (err) => {
+          this.loading.set(false);
+          this.show(detail);
+          this.errorMessage.set(this.messageOf(err, 'The run could not move past its start.'));
+        },
+      });
+  }
+
+  private show(detail: WorkflowInstanceDetail): void {
+    this.instance.set(detail);
+    this.instanceReferenceId = detail.referenceId;
+    this.fieldsForm()?.reset();
+    this.setData({ ...(detail.currentStateData ?? {}) });
+  }
+
+  private setData(data: Record<string, any>): void {
+    this.formData.set(data);
+    this.formDataChange.emit({ ...data });
+  }
+
+  private begin(): void {
+    this.submitting.set(true);
+    this.errorMessage.set('');
+    this.fieldErrors.set({});
+  }
+
+  private finish(): void {
+    this.submitting.set(false);
+    this.activeAction.set('');
+  }
+
+  private fail(err: any, fallback: string): void {
+    this.finish();
+    this.showServerErrors(this.messageOf(err, fallback));
+  }
+
+  private messageOf(err: any, fallback: string): string {
+    return err?.error?.message || fallback;
+  }
+
+  /**
+   * The service answers "Form validation failed for state: Field 'Country' (country) is required; ...".
+   * Each part that names a field goes under that field, and the rest stays above the form.
+   */
+  private showServerErrors(message: string): void {
+    const prefix = /^Form validation failed[^:]*:\s*/;
+    const inst = this.instance();
+    if (!inst || !prefix.test(message)) {
+      this.errorMessage.set(message);
+      return;
+    }
+    const byField: Record<string, string> = {};
+    const rest: string[] = [];
+    for (const part of message.replace(prefix, '').split('; ')) {
+      const field = this.fields(inst).find(
+        (f) =>
+          part.includes(`(${f.fieldCode})`) ||
+          part.startsWith(`Field '${f.fieldName}'`) ||
+          part === f.validation?.customErrorMessage,
+      );
+      if (field) {
+        byField[field.fieldCode] = part.replace(/^Field '(.+?)'( \([^)]*\))?/, '$1') + '.';
+      } else {
+        rest.push(part);
+      }
+    }
+    this.fieldErrors.set(byField);
+    this.errorMessage.set(rest.join('; '));
+  }
+}

@@ -1,208 +1,124 @@
-import { Component, inject, OnInit, signal, input } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
-import { FormsModule } from '@angular/forms';
-import { RoleService } from '../../../core/services/role.service';
-import { PermissionService } from '../../../core/services/permission.service';
+import { formatDate } from '@angular/common';
+import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { PermissionResponse, RoleResponse } from '../../../core/models/identity.models';
 import { NotificationService } from '../../../core/services/notification.service';
-import { RoleResponse, PermissionResponse } from '../../../core/models/identity.models';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { PermissionService } from '../../../core/services/permission.service';
+import { RoleService } from '../../../core/services/role.service';
 import { InfoCardComponent, InfoItem } from '../../../shared/cards/info-card/info-card.component';
+import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { SearchBarComponent } from '../../../shared/components/search-bar/search-bar.component';
+import { SkeletonComponent } from '../../../shared/components/skeleton/skeleton.component';
+import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import {
+  loadAllPermissions,
+  matchesPermission,
+  PermissionGroupsComponent,
+} from '../../permissions/permission-groups.component';
 
 @Component({
   selector: 'app-role-detail',
   standalone: true,
   imports: [
-    CommonModule,
-    RouterModule,
-    FormsModule,
     PageHeaderComponent,
     InfoCardComponent,
-    SearchBarComponent
+    SearchBarComponent,
+    StatusBadgeComponent,
+    EmptyStateComponent,
+    SkeletonComponent,
+    PermissionGroupsComponent,
   ],
   template: `
-    <div class="role-detail-page animate-fade-in">
+    <div class="page">
       <app-page-header
         [title]="role()?.roleName || id()"
-        [subtitle]="'Role Code: ' + id()"
-        [breadcrumbs]="[
-          { label: 'Dashboard', url: '/dashboard' },
-          { label: 'Roles', url: '/roles' },
-          { label: id() }
-        ]"
+        [subtitle]="role()?.description"
+        [breadcrumbs]="[{ label: 'Roles', url: '/admin/roles' }, { label: role()?.roleName || id() }]"
       >
-        <a routerLink="/roles" class="btn btn-secondary">← Back to Roles</a>
+        @if (role(); as r) {
+          <app-status-badge meta [status]="r.statusCode" />
+        }
       </app-page-header>
 
-      <!-- Overview InfoCard -->
-      <app-info-card
-        title="Role Specifications"
-        [items]="overviewItems()"
-      ></app-info-card>
+      @if (loadError()) {
+        <div class="panel">
+          <app-empty-state title="This role could not be loaded" [description]="loadError()">
+            <button type="button" class="btn btn-secondary" (click)="load()">Try again</button>
+          </app-empty-state>
+        </div>
+      } @else if (!role()) {
+        <div class="panel panel-body"><app-skeleton [lines]="4" gap="16px" /></div>
+      } @else {
+        <app-info-card title="Details" [items]="facts()" />
 
-      <!-- Permissions Management Section -->
-      <div class="surface-card permissions-card">
-        <div class="perm-header">
-          <div>
-            <h3 class="perm-title">Role Permissions Management</h3>
-            <p class="perm-subtitle">
-              Grant or revoke fine-grained system access controls for users assigned this role.
-            </p>
+        <section class="panel">
+          <div class="panel-head">
+            <div class="intro">
+              <h2 class="h3">Permissions</h2>
+              <p class="cell-sub">Ticking or unticking a permission saves straight away.</p>
+            </div>
+            <div class="tools">
+              <app-search-bar
+                placeholder="Permission name or code"
+                [value]="permSearchText()"
+                (searchChange)="permSearchText.set($event)"
+              />
+              <div class="segmented" role="group" aria-label="Permissions to show">
+                <button type="button" [attr.aria-pressed]="!grantedOnly()" (click)="grantedOnly.set(false)">All</button>
+                <button type="button" [attr.aria-pressed]="grantedOnly()" (click)="grantedOnly.set(true)">
+                  Granted
+                </button>
+              </div>
+            </div>
           </div>
 
-          <app-search-bar
-            placeholder="Search permissions..."
-            [value]="permSearchText()"
-            (searchChange)="permSearchText.set($event)"
-          ></app-search-bar>
-        </div>
-
-        <div class="permissions-list">
-          @for (perm of filteredPermissions(); track perm.permissionCode) {
-            <div class="perm-row" [class.assigned]="isPermissionAssigned(perm.permissionCode)">
-              <label class="perm-checkbox-label">
-                <input
-                  type="checkbox"
-                  [checked]="isPermissionAssigned(perm.permissionCode)"
-                  [disabled]="updatingPerm() === perm.permissionCode"
-                  (change)="togglePermission(perm.permissionCode)"
-                />
-                <div class="perm-meta">
-                  <div class="perm-title-row">
-                    <span class="perm-name">{{ perm.permissionName }}</span>
-                    <code class="font-mono perm-code">{{ perm.permissionCode }}</code>
-                    <span class="badge" style="background-color: var(--bg-inset); color: var(--text-secondary);">
-                      {{ perm.resourceCode }} : {{ perm.operationCode }}
+          @if (permissionsError()) {
+            <app-empty-state title="Permissions could not be loaded" [description]="permissionsError()">
+              <button type="button" class="btn btn-secondary" (click)="loadPermissions()">Try again</button>
+            </app-empty-state>
+          } @else if (loadingPermissions()) {
+            <div class="panel-body"><app-skeleton [lines]="8" height="1.5rem" gap="16px" /></div>
+          } @else if (!filteredPermissions().length) {
+            <app-empty-state
+              title="No permissions to show"
+              [description]="
+                permSearchText() ? 'Try a different name or clear the search.' : 'This role does not allow anything yet.'
+              "
+            />
+          } @else {
+            <app-permission-groups [permissions]="filteredPermissions()" [granted]="isFiltered() ? null : assignedPermissions()">
+              <ng-template let-permission>
+                <label class="flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    [checked]="isPermissionAssigned(permission.permissionCode)"
+                    [disabled]="updatingPerm() !== null"
+                    (change)="togglePermission(permission, $any($event.target))"
+                  />
+                  <span class="flex flex-1 flex-wrap items-start justify-between gap-1">
+                    <span>
+                      <span class="cell-main">{{ permission.permissionName }}</span>
+                      <span class="cell-sub">{{ permission.description }}</span>
                     </span>
-                  </div>
-                  <p class="perm-desc">{{ perm.description || 'No description provided' }}</p>
-                </div>
-              </label>
-
-              @if (updatingPerm() === perm.permissionCode) {
-                <span class="spinner spinner-primary"></span>
-              }
-            </div>
+                    <span class="ref">{{ permission.permissionCode }}</span>
+                  </span>
+                </label>
+              </ng-template>
+            </app-permission-groups>
           }
-          @if (filteredPermissions().length === 0) {
-            <div class="perm-empty">No permissions match your search query.</div>
-          }
-        </div>
-      </div>
+        </section>
+      }
     </div>
   `,
-  styles: [`
-    .role-detail-page {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-6);
-    }
-
-    .permissions-card {
-      padding: var(--space-6);
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
-    }
-
-    .perm-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-4);
-      border-bottom: 1px solid var(--border-subtle);
-      padding-bottom: var(--space-4);
-      flex-wrap: wrap;
-    }
-
-    .perm-title {
-      font-size: var(--font-size-base);
-      font-weight: var(--font-weight-semibold);
-      color: var(--text-primary);
-      margin: 0;
-    }
-
-    .perm-subtitle {
-      font-size: var(--font-size-xs);
-      color: var(--text-secondary);
-      margin: 2px 0 0 0;
-    }
-
-    .permissions-list {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
-      max-height: 480px;
-      overflow-y: auto;
-    }
-
-    .perm-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: var(--space-3) var(--space-4);
-      border: 1px solid var(--border-default);
-      border-radius: var(--radius-md);
-      transition: all var(--transition-fast);
-      background-color: var(--bg-surface);
-
-      &:hover {
-        border-color: var(--border-strong);
-      }
-
-      &.assigned {
-        border-color: var(--color-primary-border);
-        background-color: var(--color-primary-light);
-      }
-    }
-
-    .perm-checkbox-label {
-      display: flex;
-      align-items: flex-start;
-      gap: var(--space-3);
-      cursor: pointer;
-      flex: 1;
-    }
-
-    .perm-meta {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .perm-title-row {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      flex-wrap: wrap;
-    }
-
-    .perm-name {
-      font-size: var(--font-size-sm);
-      font-weight: var(--font-weight-semibold);
-      color: var(--text-primary);
-    }
-
-    .perm-code {
-      font-size: 11px;
-      color: var(--color-primary);
-    }
-
-    .perm-desc {
-      font-size: var(--font-size-xs);
-      color: var(--text-muted);
-      margin: 0;
-    }
-
-    .perm-empty {
-      padding: var(--space-8);
-      text-align: center;
-      color: var(--text-muted);
-      font-size: var(--font-size-sm);
-    }
-  `]
+  styles: [
+    `
+      .intro { padding: var(--space-2) 0; }
+      .tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+      .tools app-search-bar { width: 280px; max-width: 100%; }
+      label { cursor: pointer; }
+      input { margin-top: 2px; }
+    `,
+  ],
 })
 export class RoleDetailComponent implements OnInit {
   private readonly roleService = inject(RoleService);
@@ -212,46 +128,64 @@ export class RoleDetailComponent implements OnInit {
   readonly id = input.required<string>(); // roleCode from route
 
   readonly role = signal<RoleResponse | null>(null);
+  readonly loadError = signal<string>('');
   readonly allPermissions = signal<PermissionResponse[]>([]);
+  readonly loadingPermissions = signal<boolean>(true);
+  readonly permissionsError = signal<string>('');
   readonly assignedPermissions = signal<string[]>([]);
   readonly permSearchText = signal<string>('');
+  readonly grantedOnly = signal<boolean>(false);
   readonly updatingPerm = signal<string | null>(null);
 
-  readonly overviewItems = signal<InfoItem[]>([]);
+  readonly facts = computed<InfoItem[]>(() => {
+    const r = this.role();
+    if (!r) return [];
+    return [
+      { label: 'Code', value: r.roleCode, isCode: true, copyable: true },
+      { label: 'Permissions granted', value: String(this.assignedPermissions().length) },
+      { label: 'Created', value: formatDate(r.createdAt, 'd MMM y, HH:mm', 'en-US') },
+    ];
+  });
+
+  /** "2 of 3 granted" would be wrong while some of the three are hidden. */
+  readonly isFiltered = computed(() => this.grantedOnly() || !!this.permSearchText());
+
+  readonly filteredPermissions = computed(() =>
+    this.allPermissions().filter(
+      (p) =>
+        (!this.grantedOnly() || this.isPermissionAssigned(p.permissionCode)) &&
+        matchesPermission(p, this.permSearchText()),
+    ),
+  );
 
   ngOnInit(): void {
-    this.loadRoleDetail();
-    this.loadAllPermissions();
+    this.load();
+    this.loadPermissions();
   }
 
-  loadRoleDetail(): void {
+  load(): void {
+    this.loadError.set('');
     this.roleService.getRoleDetail({ roleCode: this.id() }).subscribe({
       next: (res) => {
-        if (res.data) {
-          const r = res.data;
-          this.role.set(r);
-          this.assignedPermissions.set(r.permissions || []);
-          this.overviewItems.set([
-            { label: 'Role Code', value: r.roleCode, isCode: true, copyable: true },
-            { label: 'Role Name', value: r.roleName },
-            { label: 'Description', value: r.description || 'None' },
-            { label: 'Status', value: r.statusCode, isBadge: true },
-            { label: 'Version', value: String(r.version) },
-            { label: 'Created At', value: new Date(r.createdAt).toLocaleString() }
-          ]);
-        }
+        this.assignedPermissions.set(res.data?.permissions ?? []);
+        this.role.set(res.data);
       },
-      error: (err) => this.notificationService.error(err?.error?.message || 'Failed to load role details')
+      error: (err) => this.loadError.set(err?.error?.message || 'The server did not respond.'),
     });
   }
 
-  loadAllPermissions(): void {
-    this.permissionService.searchPermissions({ size: 100 }).subscribe({
-      next: (res) => {
-        if (res.data?.items) {
-          this.allPermissions.set(res.data.items);
-        }
-      }
+  loadPermissions(): void {
+    this.loadingPermissions.set(true);
+    this.permissionsError.set('');
+    loadAllPermissions(this.permissionService).subscribe({
+      next: (items) => {
+        this.allPermissions.set(items);
+        this.loadingPermissions.set(false);
+      },
+      error: (err) => {
+        this.permissionsError.set(err?.error?.message || 'The server did not respond.');
+        this.loadingPermissions.set(false);
+      },
     });
   }
 
@@ -259,44 +193,25 @@ export class RoleDetailComponent implements OnInit {
     return this.assignedPermissions().includes(permCode);
   }
 
-  filteredPermissions(): PermissionResponse[] {
-    const q = this.permSearchText().toLowerCase().trim();
-    if (!q) return this.allPermissions();
-    return this.allPermissions().filter(p =>
-      p.permissionCode.toLowerCase().includes(q) ||
-      p.permissionName.toLowerCase().includes(q) ||
-      p.resourceCode.toLowerCase().includes(q)
-    );
-  }
+  togglePermission(permission: PermissionResponse, checkbox: HTMLInputElement): void {
+    const { permissionCode, permissionName } = permission;
+    const wasGranted = this.isPermissionAssigned(permissionCode);
+    const request = { roleCode: this.id(), permissionCode };
+    this.updatingPerm.set(permissionCode);
 
-  togglePermission(permCode: string): void {
-    const isAssigned = this.isPermissionAssigned(permCode);
-    this.updatingPerm.set(permCode);
-
-    if (isAssigned) {
-      this.roleService.revokePermission({ roleCode: this.id(), permissionCode: permCode }).subscribe({
-        next: () => {
-          this.assignedPermissions.update(list => list.filter(p => p !== permCode));
-          this.updatingPerm.set(null);
-          this.notificationService.success(`Revoked ${permCode} from ${this.id()}`);
-        },
-        error: (err) => {
-          this.updatingPerm.set(null);
-          this.notificationService.error(err?.error?.message || 'Failed to revoke permission');
-        }
-      });
-    } else {
-      this.roleService.assignPermission({ roleCode: this.id(), permissionCode: permCode }).subscribe({
-        next: () => {
-          this.assignedPermissions.update(list => [...list, permCode]);
-          this.updatingPerm.set(null);
-          this.notificationService.success(`Assigned ${permCode} to ${this.id()}`);
-        },
-        error: (err) => {
-          this.updatingPerm.set(null);
-          this.notificationService.error(err?.error?.message || 'Failed to assign permission');
-        }
-      });
-    }
+    (wasGranted ? this.roleService.revokePermission(request) : this.roleService.assignPermission(request)).subscribe({
+      next: () => {
+        this.assignedPermissions.update((list) =>
+          wasGranted ? list.filter((p) => p !== permissionCode) : [...list, permissionCode],
+        );
+        this.updatingPerm.set(null);
+        this.notificationService.success(permissionName, wasGranted ? 'Permission removed' : 'Permission granted');
+      },
+      error: (err) => {
+        checkbox.checked = wasGranted; // the binding never changed, so put the box back by hand
+        this.updatingPerm.set(null);
+        this.notificationService.error(err?.error?.message || 'The permission could not be changed');
+      },
+    });
   }
 }

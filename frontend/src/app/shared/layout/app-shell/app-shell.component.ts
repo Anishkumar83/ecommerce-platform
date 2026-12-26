@@ -32,8 +32,8 @@ import { ToastContainerComponent } from '../../components/toast/toast.component'
       <!-- Mobile Sidebar Overlay Drawer -->
       @if (isMobileMenuOpen()) {
         <div class="mobile-sidebar-backdrop animate-fade-in" (click)="closeMobileMenu()">
-          <div class="mobile-sidebar-drawer animate-slide-up" (click)="$event.stopPropagation()">
-            <app-sidebar></app-sidebar>
+          <div class="mobile-sidebar-drawer" (click)="$event.stopPropagation()">
+            <app-sidebar (click)="closeMobileMenu()"></app-sidebar>
           </div>
         </div>
       }
@@ -73,7 +73,7 @@ import { ToastContainerComponent } from '../../components/toast/toast.component'
 
     .page-viewport {
       flex: 1;
-      padding: var(--space-6) 0 var(--space-12) 0;
+      padding: var(--space-6) 0 var(--space-12);
     }
 
     .page-content {
@@ -86,7 +86,6 @@ import { ToastContainerComponent } from '../../components/toast/toast.component'
       inset: 0;
       z-index: 1070;
       background-color: var(--bg-overlay);
-      backdrop-filter: blur(2px);
       display: flex;
     }
 

@@ -11,128 +11,22 @@ import { CommonModule } from '@angular/common';
       <span class="status-label">{{ label() }}</span>
     </span>
   `,
-  styles: [`
-    .status-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 3px 10px;
-      border-radius: var(--radius-full);
-      font-size: var(--font-size-xs);
-      font-weight: var(--font-weight-medium);
-      line-height: 1.25;
-      border: 1px solid transparent;
-      user-select: none;
-      white-space: nowrap;
-      transition: all var(--transition-fast);
-    }
-
-    .status-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-    }
-
-    /* Active */
-    .status-badge-active {
-      background-color: var(--status-active-bg);
-      color: var(--status-active);
-      border-color: var(--status-active-border);
-      .status-dot {
-        background-color: var(--status-active);
-        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
-        animation: pulseRadar 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
-      }
-    }
-
-    /* Inactive */
-    .status-badge-inactive {
-      background-color: var(--status-inactive-bg);
-      color: var(--status-inactive);
-      border-color: var(--status-inactive-border);
-      .status-dot { background-color: var(--status-inactive); }
-    }
-
-    /* Locked / Danger */
-    .status-badge-locked {
-      background-color: var(--status-locked-bg);
-      color: var(--status-locked);
-      border-color: var(--status-locked-border);
-      .status-dot { background-color: var(--status-locked); }
-    }
-
-    /* Suspended / Warning */
-    .status-badge-suspended {
-      background-color: var(--status-suspended-bg);
-      color: var(--status-suspended);
-      border-color: var(--status-suspended-border);
-      .status-dot { background-color: var(--status-suspended); }
-    }
-
-    /* Pending / Info */
-    .status-badge-pending {
-      background-color: var(--status-pending-bg);
-      color: var(--status-pending);
-      border-color: var(--status-pending-border);
-      .status-dot {
-        background-color: var(--status-pending);
-        box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.6);
-        animation: pulseRadar 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
-      }
-    }
-
-    /* Expired */
-    .status-badge-expired {
-      background-color: var(--status-expired-bg);
-      color: var(--status-expired);
-      border-color: var(--status-expired-border);
-      .status-dot { background-color: var(--status-expired); }
-    }
-    /* Verified */
-    .status-badge-verified {
-      background-color: rgba(16, 185, 129, 0.12);
-      color: #059669;
-      border-color: rgba(16, 185, 129, 0.3);
-      .status-dot { background-color: #10b981; }
-    }
-
-    /* Draft */
-    .status-badge-draft {
-      background-color: rgba(148, 163, 184, 0.12);
-      color: #64748b;
-      border-color: rgba(148, 163, 184, 0.25);
-      .status-dot { background-color: #94a3b8; }
-    }
-
-    /* Role Badges */
-    .status-badge-role {
-      background-color: rgba(99, 102, 241, 0.1);
-      color: #6366f1;
-      border-color: rgba(99, 102, 241, 0.25);
-      .status-dot { background-color: #6366f1; }
-    }
-
-    .status-badge-partner {
-      background-color: rgba(99, 102, 241, 0.1);
-      color: #4f46e5;
-      border-color: rgba(99, 102, 241, 0.25);
-      .status-dot { background-color: #6366f1; }
-    }
-
-    .status-badge-creator {
-      background-color: rgba(168, 85, 247, 0.1);
-      color: #9333ea;
-      border-color: rgba(168, 85, 247, 0.25);
-      .status-dot { background-color: #a855f7; }
-    }
-
-    .status-badge-entity {
-      background-color: rgba(245, 158, 11, 0.1);
-      color: #d97706;
-      border-color: rgba(245, 158, 11, 0.25);
-      .status-dot { background-color: #f59e0b; }
-    }
-  `]
+  styles: [
+    `
+      /* A dot and a word. Colour carries state, so categories stay neutral. */
+      .status-badge { --tone: var(--status-inactive); display: inline-flex; align-items: center; gap: 7px; font-size: var(--font-size-sm); color: var(--text-primary); white-space: nowrap; }
+      .status-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--tone); }
+      .status-label { display: inline-block; text-transform: lowercase; }
+      .status-label::first-letter { text-transform: uppercase; }
+      .status-badge-active, .status-badge-verified { --tone: var(--status-active); }
+      .status-badge-locked { --tone: var(--status-locked); }
+      .status-badge-suspended { --tone: var(--status-suspended); }
+      .status-badge-pending { --tone: var(--status-pending); }
+      .status-badge-draft .status-dot, .status-badge-inactive .status-dot, .status-badge-expired .status-dot { background: none; border: 1.5px solid var(--tone); }
+      .status-badge-role, .status-badge-partner, .status-badge-creator, .status-badge-entity { padding: 1px 6px; border: 1px solid var(--border-default); border-radius: var(--radius-sm); background: var(--bg-subtle); color: var(--text-secondary); font-size: var(--font-size-xs); }
+      :is(.status-badge-role, .status-badge-partner, .status-badge-creator, .status-badge-entity) .status-dot { display: none; }
+    `,
+  ],
 })
 export class StatusBadgeComponent {
   readonly status = input<string>('ACTIVE');
@@ -150,6 +44,8 @@ export class StatusBadgeComponent {
       case 'ACTV':
       case 'ENABLED':
       case 'SUCCESS':
+      case 'PUBLISHED':
+      case 'COMPLETED':
       case 'TRUE':
         return 'status-badge-active';
       case 'VERIFIED':
@@ -174,6 +70,8 @@ export class StatusBadgeComponent {
       case 'PENDING':
       case 'KYC_PENDING':
       case 'PROCESSING':
+      case 'IN_PROGRESS':
+      case 'RUNNING':
         return 'status-badge-pending';
       case 'EXPIRED':
         return 'status-badge-expired';

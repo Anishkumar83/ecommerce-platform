@@ -1,257 +1,185 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterModule } from '@angular/router';
-import { FormsModule, FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
-import { PermissionService } from '../../../core/services/permission.service';
+import { PermissionResponse } from '../../../core/models/identity.models';
 import { NotificationService } from '../../../core/services/notification.service';
-import { PermissionResponse, PermissionSearchRequest } from '../../../core/models/identity.models';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { PermissionService } from '../../../core/services/permission.service';
+import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { FilterBarComponent } from '../../../shared/components/filter-bar/filter-bar.component';
-import { SearchBarComponent } from '../../../shared/components/search-bar/search-bar.component';
-import { DataTableComponent, TableColumn } from '../../../shared/components/data-table/data-table.component';
-import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { ModalComponent } from '../../../shared/components/modal/modal.component';
+import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { SearchBarComponent } from '../../../shared/components/search-bar/search-bar.component';
+import { SkeletonComponent } from '../../../shared/components/skeleton/skeleton.component';
+import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { LabelPipe } from '../../../shared/pipes/label.pipe';
+import { loadAllPermissions, matchesPermission, PermissionGroupsComponent } from '../permission-groups.component';
 
 @Component({
   selector: 'app-permission-list',
   standalone: true,
   imports: [
-    CommonModule,
     RouterModule,
     FormsModule,
     ReactiveFormsModule,
     PageHeaderComponent,
     FilterBarComponent,
     SearchBarComponent,
-    DataTableComponent,
+    PermissionGroupsComponent,
     StatusBadgeComponent,
-    ModalComponent
+    EmptyStateComponent,
+    SkeletonComponent,
+    ModalComponent,
+    IconComponent,
+    LabelPipe,
   ],
   template: `
-    <div class="permission-list-page animate-fade-in">
-      <app-page-header
-        title="Permissions"
-        subtitle="Granular resource actions enforceable throughout the platform"
-        [breadcrumbs]="[{ label: 'Dashboard', url: '/dashboard' }, { label: 'Permissions' }]"
-      >
+    <div class="page">
+      <app-page-header title="Permissions" subtitle="Single actions that roles can allow, grouped by what they act on.">
         <button type="button" class="btn btn-primary" (click)="openCreateModal()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon-svg">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-          Create Permission
+          <app-icon name="plus" />
+          Create permission
         </button>
       </app-page-header>
 
-      <!-- Filter Bar -->
-      <app-filter-bar
-        [hasActiveFilters]="!!searchText() || !!selectedResource()"
-        (reset)="onResetFilters()"
-      >
-        <div filters class="filters-group">
-          <app-search-bar
-            placeholder="Search permissions..."
-            [value]="searchText()"
-            (searchChange)="onSearchChange($event)"
-          ></app-search-bar>
+      <div class="panel">
+        <app-filter-bar [hasActiveFilters]="!!searchText() || !!selectedResource()" (reset)="onResetFilters()">
+          <ng-container filters>
+            <app-search-bar placeholder="Name or code" [value]="searchText()" (searchChange)="searchText.set($event)" />
+            <select
+              class="form-control form-select"
+              [ngModel]="selectedResource()"
+              (ngModelChange)="selectedResource.set($event)"
+              aria-label="Resource"
+            >
+              <option value="">Any resource</option>
+              @for (resource of resources(); track resource) {
+                <option [value]="resource">{{ resource | label }}</option>
+              }
+            </select>
+          </ng-container>
+        </app-filter-bar>
 
-          <select
-            class="form-control form-select filter-select"
-            [ngModel]="selectedResource()"
-            (ngModelChange)="onResourceFilterChange($event)"
-            aria-label="Filter by Resource"
-          >
-            <option value="">All Resources</option>
-            <option value="USER">USER</option>
-            <option value="ROLE">ROLE</option>
-            <option value="PERMISSION">PERMISSION</option>
-            <option value="SESSION">SESSION</option>
-            <option value="ORDER">ORDER</option>
-            <option value="PRODUCT">PRODUCT</option>
-          </select>
-        </div>
-      </app-filter-bar>
-
-      <!-- Data Table -->
-      <app-data-table
-        [columns]="columns"
-        [data]="permissions()"
-        [loading]="loading()"
-        [page]="page()"
-        [size]="size()"
-        [totalElements]="totalElements()"
-        [totalPages]="totalPages()"
-        emptyTitle="No permissions found"
-        emptyDescription="No permissions match your search criteria."
-        (pageChange)="onPageChange($event)"
-        (sizeChange)="onSizeChange($event)"
-      >
-        <ng-template #cellTemplate let-val let-row="row" let-col="column">
-          @switch (col.key) {
-            @case ('permissionCode') {
-              <a [routerLink]="['/permissions', row.permissionCode]" class="font-mono perm-link">
-                {{ val }}
-              </a>
-            }
-            @case ('resourceCode') {
-              <span class="badge" style="background-color: var(--color-primary-light); color: var(--color-primary);">
-                {{ row.resourceCode }} : {{ row.operationCode }}
-              </span>
-            }
-            @case ('statusCode') {
-              <app-status-badge [status]="val"></app-status-badge>
-            }
-            @case ('actions') {
-              <div class="actions-cell">
-                <a [routerLink]="['/permissions', row.permissionCode]" class="btn btn-secondary btn-sm">
-                  View
-                </a>
+        @if (loading()) {
+          <div class="panel-body"><app-skeleton [lines]="8" height="1.5rem" gap="16px" /></div>
+        } @else if (loadError()) {
+          <app-empty-state title="Permissions could not be loaded" [description]="loadError()">
+            <button type="button" class="btn btn-secondary" (click)="loadPermissions()">Try again</button>
+          </app-empty-state>
+        } @else if (!filtered().length) {
+          <app-empty-state title="No permissions match" description="Try a different name or clear the filters." />
+        } @else {
+          <app-permission-groups [permissions]="filtered()">
+            <ng-template let-permission>
+              <div class="flex flex-wrap items-start justify-between gap-1">
+                <div>
+                  <a class="cell-main" [routerLink]="['/admin/permissions', permission.permissionCode]">{{
+                    permission.permissionName
+                  }}</a>
+                  <span class="cell-sub">{{ permission.description }}</span>
+                </div>
+                <span class="flex items-center gap-4">
+                  @if (permission.statusCode !== 'ACTIVE') {
+                    <app-status-badge [status]="permission.statusCode" />
+                  }
+                  <span class="ref">{{ permission.permissionCode }}</span>
+                </span>
               </div>
-            }
-          }
-        </ng-template>
-      </app-data-table>
+            </ng-template>
+          </app-permission-groups>
+        }
+      </div>
 
-      <!-- Create Permission Modal -->
       <app-modal
         [isOpen]="isCreateModalOpen()"
-        title="Create New System Permission"
-        maxWidth="500px"
+        title="Create permission"
+        maxWidth="560px"
         (close)="isCreateModalOpen.set(false)"
       >
-        <form [formGroup]="createPermForm" (ngSubmit)="submitCreatePermission()">
-          <div class="form-group">
-            <label for="permCode" class="form-label">
-              Permission Code
-              <span class="required">*</span>
-            </label>
-            <input
-              id="permCode"
-              type="text"
-              class="form-control font-mono"
-              placeholder="e.g. ORDER_CANCEL"
-              formControlName="permissionCode"
-              [class.is-invalid]="f['permissionCode'].touched && f['permissionCode'].invalid"
-            />
-            @if (f['permissionCode'].touched && f['permissionCode'].errors?.['required']) {
-              <span class="form-error">Permission code is required</span>
-            }
-          </div>
-
-          <div class="form-group">
-            <label for="permName" class="form-label">
-              Permission Name
-              <span class="required">*</span>
-            </label>
+        <form id="create-permission" class="form-fields" [formGroup]="createPermForm" (ngSubmit)="submitCreatePermission()">
+          <div class="form-group field-wide">
+            <label for="permName" class="form-label">Name<span class="required">*</span></label>
             <input
               id="permName"
               type="text"
               class="form-control"
-              placeholder="e.g. Cancel Customer Order"
               formControlName="permissionName"
-              [class.is-invalid]="f['permissionName'].touched && f['permissionName'].invalid"
+              [class.is-invalid]="showError('permissionName')"
             />
-            @if (f['permissionName'].touched && f['permissionName'].errors?.['required']) {
-              <span class="form-error">Permission name is required</span>
+            @if (showError('permissionName')) {
+              <span class="form-error">{{ errorText('permissionName', 'a name') }}</span>
             }
           </div>
-
-          <div class="form-grid">
-            <div class="form-group">
-              <label for="resCode" class="form-label">
-                Resource Code
-                <span class="required">*</span>
-              </label>
-              <input
-                id="resCode"
-                type="text"
-                class="form-control"
-                placeholder="e.g. ORDER"
-                formControlName="resourceCode"
-                [class.is-invalid]="f['resourceCode'].touched && f['resourceCode'].invalid"
-              />
-            </div>
-
-            <div class="form-group">
-              <label for="opCode" class="form-label">
-                Operation Code
-                <span class="required">*</span>
-              </label>
-              <input
-                id="opCode"
-                type="text"
-                class="form-control"
-                placeholder="e.g. CANCEL"
-                formControlName="operationCode"
-                [class.is-invalid]="f['operationCode'].touched && f['operationCode'].invalid"
-              />
-            </div>
-          </div>
-
           <div class="form-group">
+            <label for="resCode" class="form-label">Resource<span class="required">*</span></label>
+            <input
+              id="resCode"
+              type="text"
+              class="form-control font-mono"
+              placeholder="ORDER"
+              formControlName="resourceCode"
+              [class.is-invalid]="showError('resourceCode')"
+            />
+            @if (showError('resourceCode')) {
+              <span class="form-error">{{ errorText('resourceCode', 'what the permission acts on') }}</span>
+            }
+          </div>
+          <div class="form-group">
+            <label for="opCode" class="form-label">Action<span class="required">*</span></label>
+            <input
+              id="opCode"
+              type="text"
+              class="form-control font-mono"
+              placeholder="CANCEL"
+              formControlName="operationCode"
+              [class.is-invalid]="showError('operationCode')"
+            />
+            @if (showError('operationCode')) {
+              <span class="form-error">{{ errorText('operationCode', 'the action it allows') }}</span>
+            }
+          </div>
+          <div class="form-group field-wide">
+            <label for="permCode" class="form-label">Code<span class="required">*</span></label>
+            <input
+              id="permCode"
+              type="text"
+              class="form-control font-mono"
+              placeholder="ORDER_CANCEL"
+              formControlName="permissionCode"
+              [class.is-invalid]="showError('permissionCode')"
+            />
+            @if (showError('permissionCode')) {
+              <span class="form-error">{{ errorText('permissionCode', 'a code') }}</span>
+            } @else {
+              <span class="form-hint">Usually the resource and the action, joined by an underscore.</span>
+            }
+          </div>
+          <div class="form-group field-wide">
             <label for="permDesc" class="form-label">Description</label>
             <textarea
               id="permDesc"
               rows="3"
               class="form-control"
-              placeholder="Detail what this action authorizes..."
               formControlName="description"
+              [class.is-invalid]="showError('description')"
             ></textarea>
-          </div>
-
-          <div footer>
-            <button type="button" class="btn btn-secondary" (click)="isCreateModalOpen.set(false)">Cancel</button>
-            <button type="submit" class="btn btn-primary" [disabled]="submitting() || createPermForm.invalid">
-              @if (submitting()) {
-                <span class="spinner"></span>
-              }
-              Create Permission
-            </button>
+            @if (showError('description')) {
+              <span class="form-error">{{ errorText('description', 'a description') }}</span>
+            }
           </div>
         </form>
+        <ng-container footer>
+          <button type="button" class="btn btn-secondary" (click)="isCreateModalOpen.set(false)">Cancel</button>
+          <button type="submit" form="create-permission" class="btn btn-primary" [disabled]="submitting()">
+            @if (submitting()) {
+              <span class="spinner"></span>
+            }
+            Create permission
+          </button>
+        </ng-container>
       </app-modal>
     </div>
   `,
-  styles: [`
-    .permission-list-page {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .btn-icon-svg {
-      width: 16px;
-      height: 16px;
-    }
-
-    .filters-group {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-    }
-
-    .filter-select {
-      width: 160px;
-    }
-
-    .perm-link {
-      color: var(--color-primary);
-      text-decoration: underline;
-      &:hover {
-        color: var(--color-primary-hover);
-      }
-    }
-
-    .form-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: var(--space-3);
-    }
-
-    .actions-cell {
-      display: flex;
-      justify-content: flex-end;
-    }
-  `]
 })
 export class PermissionListComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
@@ -260,36 +188,29 @@ export class PermissionListComponent implements OnInit {
 
   readonly permissions = signal<PermissionResponse[]>([]);
   readonly loading = signal<boolean>(true);
-  readonly page = signal<number>(0);
-  readonly size = signal<number>(20);
-  readonly totalElements = signal<number>(0);
-  readonly totalPages = signal<number>(0);
+  readonly loadError = signal<string>('');
   readonly searchText = signal<string>('');
   readonly selectedResource = signal<string>('');
 
+  readonly resources = computed(() => [...new Set(this.permissions().map((p) => p.resourceCode))].sort());
+  // Filtered here because the search endpoint ignores resourceCode.
+  readonly filtered = computed(() =>
+    this.permissions().filter(
+      (p) =>
+        (!this.selectedResource() || p.resourceCode === this.selectedResource()) &&
+        matchesPermission(p, this.searchText()),
+    ),
+  );
+
   readonly isCreateModalOpen = signal<boolean>(false);
   readonly submitting = signal<boolean>(false);
-
   readonly createPermForm: FormGroup = this.fb.group({
-    permissionCode: ['', [Validators.required]],
-    permissionName: ['', [Validators.required]],
-    resourceCode: ['', [Validators.required]],
-    operationCode: ['', [Validators.required]],
-    description: ['']
+    permissionCode: ['', [Validators.required, Validators.maxLength(150)]],
+    permissionName: ['', [Validators.required, Validators.maxLength(150)]],
+    resourceCode: ['', [Validators.required, Validators.maxLength(100)]],
+    operationCode: ['', [Validators.required, Validators.maxLength(100)]],
+    description: ['', [Validators.maxLength(500)]],
   });
-
-  get f() {
-    return this.createPermForm.controls;
-  }
-
-  readonly columns: TableColumn[] = [
-    { key: 'permissionCode', label: 'Permission Code', width: '220px' },
-    { key: 'permissionName', label: 'Name', width: '220px' },
-    { key: 'resourceCode', label: 'Scope (Resource : Op)', width: '180px' },
-    { key: 'description', label: 'Description' },
-    { key: 'statusCode', label: 'Status', width: '120px', type: 'badge' },
-    { key: 'actions', label: 'Actions', width: '100px', align: 'right' }
-  ];
 
   ngOnInit(): void {
     this.loadPermissions();
@@ -297,58 +218,32 @@ export class PermissionListComponent implements OnInit {
 
   loadPermissions(): void {
     this.loading.set(true);
-
-    const req: PermissionSearchRequest = {
-      page: this.page(),
-      size: this.size(),
-      searchText: this.searchText() || undefined,
-      resourceCode: this.selectedResource() || undefined
-    };
-
-    this.permissionService.searchPermissions(req).subscribe({
-      next: (res) => {
-        if (res.data) {
-          this.permissions.set(res.data.items || []);
-          this.totalElements.set(res.data.totalElements);
-          this.totalPages.set(res.data.totalPages);
-        }
+    this.loadError.set('');
+    loadAllPermissions(this.permissionService).subscribe({
+      next: (items) => {
+        this.permissions.set(items);
         this.loading.set(false);
       },
       error: (err) => {
+        this.loadError.set(err?.error?.message || 'The server did not respond.');
         this.loading.set(false);
-        this.notificationService.error(err?.error?.message || 'Failed to fetch permissions');
-      }
+      },
     });
-  }
-
-  onSearchChange(term: string): void {
-    this.searchText.set(term);
-    this.page.set(0);
-    this.loadPermissions();
-  }
-
-  onResourceFilterChange(res: string): void {
-    this.selectedResource.set(res);
-    this.page.set(0);
-    this.loadPermissions();
   }
 
   onResetFilters(): void {
     this.searchText.set('');
     this.selectedResource.set('');
-    this.page.set(0);
-    this.loadPermissions();
   }
 
-  onPageChange(p: number): void {
-    this.page.set(p);
-    this.loadPermissions();
+  showError(name: string): boolean {
+    const control = this.createPermForm.controls[name];
+    return control.touched && control.invalid;
   }
 
-  onSizeChange(s: number): void {
-    this.size.set(s);
-    this.page.set(0);
-    this.loadPermissions();
+  errorText(name: string, what: string): string {
+    const max = this.createPermForm.controls[name].errors?.['maxlength'];
+    return max ? `Use ${max.requiredLength} characters or fewer.` : `Enter ${what}.`;
   }
 
   openCreateModal(): void {
@@ -357,20 +252,24 @@ export class PermissionListComponent implements OnInit {
   }
 
   submitCreatePermission(): void {
-    if (this.createPermForm.invalid) return;
+    if (this.submitting()) return;
+    if (this.createPermForm.invalid) {
+      this.createPermForm.markAllAsTouched();
+      return;
+    }
 
     this.submitting.set(true);
     this.permissionService.createPermission(this.createPermForm.value).subscribe({
       next: () => {
         this.submitting.set(false);
         this.isCreateModalOpen.set(false);
-        this.notificationService.success('Permission created successfully!');
+        this.notificationService.success(`${this.createPermForm.value.permissionName} created`, 'Permission created');
         this.loadPermissions();
       },
       error: (err) => {
         this.submitting.set(false);
-        this.notificationService.error(err?.error?.message || 'Failed to create permission');
-      }
+        this.notificationService.error(err?.error?.message || 'The permission could not be created');
+      },
     });
   }
 }

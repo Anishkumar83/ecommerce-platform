@@ -1,30 +1,39 @@
-import { Component, inject, OnInit, signal, input } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
+import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
+import { DatePipe, formatDate } from '@angular/common';
+import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { UserService } from '../../../core/services/user.service';
+import { RouterModule } from '@angular/router';
+import { RoleResponse, SessionResponse, UserResponse } from '../../../core/models/identity.models';
+import { NotificationService } from '../../../core/services/notification.service';
 import { RoleService } from '../../../core/services/role.service';
 import { SessionService } from '../../../core/services/session.service';
-import { NotificationService } from '../../../core/services/notification.service';
-import {
-  UserResponse,
-  RoleResponse,
-  SessionResponse,
-  AuditLog
-} from '../../../core/models/identity.models';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
-import { TabsComponent, TabItem } from '../../../shared/components/tabs/tabs.component';
+import { UserService } from '../../../core/services/user.service';
 import { InfoCardComponent, InfoItem } from '../../../shared/cards/info-card/info-card.component';
-import { DataTableComponent, TableColumn } from '../../../shared/components/data-table/data-table.component';
-import { ModalComponent } from '../../../shared/components/modal/modal.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { DataTableComponent, TableColumn } from '../../../shared/components/data-table/data-table.component';
+import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { ModalComponent } from '../../../shared/components/modal/modal.component';
+import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { SkeletonComponent } from '../../../shared/components/skeleton/skeleton.component';
+import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { TabItem, TabsComponent } from '../../../shared/components/tabs/tabs.component';
+import { LabelPipe } from '../../../shared/pipes/label.pipe';
+import { groupCodes } from '../../permissions/permission-groups.component';
+import { deviceName } from './device-name';
+
+interface PendingConfirm {
+  title: string;
+  message: string;
+  action: string;
+  run: () => void;
+}
 
 @Component({
   selector: 'app-user-detail',
   standalone: true,
   imports: [
-    CommonModule,
+    AvatarComponent,
+    DatePipe,
     RouterModule,
     FormsModule,
     PageHeaderComponent,
@@ -33,309 +42,237 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
     InfoCardComponent,
     DataTableComponent,
     ModalComponent,
-    ConfirmDialogComponent
+    ConfirmDialogComponent,
+    EmptyStateComponent,
+    SkeletonComponent,
+    LabelPipe,
   ],
   template: `
-    <div class="user-detail-page animate-fade-in">
+    <div class="page">
       <app-page-header
-        [title]="user()?.username || 'User Details'"
-        [subtitle]="'Reference ID: ' + (user()?.referenceId || '')"
-        [breadcrumbs]="[
-          { label: 'Dashboard', url: '/dashboard' },
-          { label: 'Users', url: '/users' },
-          { label: user()?.username || 'Details' }
-        ]"
+        [title]="user()?.username || 'User'"
+        [subtitle]="user()?.email"
+        [breadcrumbs]="[{ label: 'Users', url: '/admin/users' }, { label: user()?.username || id() }]"
       >
-        <button type="button" class="btn btn-secondary" (click)="openStatusModal()">
-          Update Status
-        </button>
+        @if (user(); as u) {
+          <app-avatar lead [name]="u.username" [size]="52" />
+        }
+        @if (user(); as u) {
+          <app-status-badge meta [status]="u.statusCode" />
+        }
+        @if (user()) {
+          <button type="button" class="btn btn-secondary" (click)="openStatusModal()">Change status</button>
+        }
       </app-page-header>
 
-      <!-- Profile Banner -->
-      <div class="surface-card profile-banner">
-        <div class="profile-avatar">
-          {{ userInitials() }}
+      @if (loadError()) {
+        <div class="panel">
+          <app-empty-state title="This user could not be loaded" [description]="loadError()">
+            <button type="button" class="btn btn-secondary" (click)="loadUser()">Try again</button>
+          </app-empty-state>
         </div>
-        <div class="profile-meta">
-          <div class="profile-title-row">
-            <h2 class="profile-name">{{ user()?.username }}</h2>
-            @if (user()?.statusCode) {
-              <app-status-badge [status]="user()!.statusCode"></app-status-badge>
-            }
+      } @else if (!user()) {
+        <div class="panel panel-body"><app-skeleton [lines]="4" gap="16px" /></div>
+      } @else {
+        @if (lockedUntil(); as until) {
+          <div class="notice notice-warning">
+            Sign-in is blocked until {{ until | date: 'd MMM y, HH:mm' }} after too many wrong passwords.
           </div>
-          <span class="profile-email">{{ user()?.email }}</span>
-        </div>
-      </div>
+        }
 
-      <!-- Detail Tabs -->
-      <app-tabs
-        [tabs]="tabs"
-        [activeTab]="activeTab()"
-        (tabChange)="activeTab.set($event)"
-      ></app-tabs>
+        <app-info-card title="Account" [items]="facts()" />
 
-      <!-- TAB 1: Overview -->
-      @if (activeTab() === 'overview') {
-        <div class="tab-pane animate-fade-in">
-          <app-info-card
-            title="Account & Security Metadata"
-            [items]="overviewItems()"
-          ></app-info-card>
-        </div>
-      }
+        <app-tabs [tabs]="tabs()" [activeTab]="activeTab()" (tabChange)="activeTab.set($event)" />
 
-      <!-- TAB 2: Assigned Roles -->
-      @if (activeTab() === 'roles') {
-        <div class="tab-pane animate-fade-in">
-          <div class="tab-action-bar">
-            <h3 class="pane-title">Assigned Roles</h3>
-            <button type="button" class="btn btn-primary btn-sm" (click)="isAssignRoleModalOpen.set(true)">
-              + Assign Role
-            </button>
-          </div>
-
-          <app-data-table
-            [columns]="roleColumns"
-            [data]="userRoles()"
-            [loading]="loadingRoles()"
-            [showPagination]="false"
-            emptyTitle="No roles assigned"
-            emptyDescription="This user does not currently have any assigned platform roles."
-          >
-            <ng-template #cellTemplate let-val let-row="row" let-col="column">
-              @if (col.key === 'actions') {
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-sm text-danger"
-                  (click)="confirmRevokeRole(row.roleCode)"
-                >
-                  Revoke
-                </button>
-              }
-            </ng-template>
-          </app-data-table>
-        </div>
-      }
-
-      <!-- TAB 3: Effective Permissions -->
-      @if (activeTab() === 'permissions') {
-        <div class="tab-pane animate-fade-in">
-          <div class="permissions-card surface-card">
-            <h3 class="pane-title">Effective Platform Permissions</h3>
-            <p class="text-secondary" style="font-size: 13px; margin-bottom: var(--space-4);">
-              Permissions inherited through assigned roles.
-            </p>
-
-            <div class="permissions-tags-grid">
-              @for (perm of effectivePermissions(); track perm) {
-                <span class="perm-tag">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="perm-icon">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </svg>
-                  {{ perm }}
-                </span>
-              }
-              @if (effectivePermissions().length === 0) {
-                <span class="text-muted">No specific permissions granted yet.</span>
-              }
+        @if (activeTab() === 'roles') {
+          <section class="panel">
+            <div class="panel-head">
+              <h2 class="h3">Roles</h2>
+              <button type="button" class="btn btn-secondary btn-sm" (click)="openAssignRoleModal()">Assign role</button>
             </div>
-          </div>
-        </div>
-      }
+            @if (rolesError()) {
+              <app-empty-state title="Roles could not be loaded" [description]="rolesError()">
+                <button type="button" class="btn btn-secondary" (click)="loadRoles()">Try again</button>
+              </app-empty-state>
+            } @else if (!userRoles()) {
+              <div class="panel-body"><app-skeleton [lines]="2" gap="12px" /></div>
+            } @else {
+              <ul class="row-list">
+                @for (role of userRoles(); track role.roleCode) {
+                  <li>
+                    <div>
+                      <a class="cell-main" [routerLink]="['/admin/roles', role.roleCode]">{{ role.roleName }}</a>
+                      <span class="cell-sub">{{ role.description }}</span>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn btn-danger btn-sm"
+                      [attr.aria-label]="'Remove role ' + role.roleName"
+                      (click)="confirmRevokeRole(role)"
+                    >
+                      Remove
+                    </button>
+                  </li>
+                } @empty {
+                  <li class="text-muted">No roles yet, so this user has no access to anything.</li>
+                }
+              </ul>
+            }
+          </section>
 
-      <!-- TAB 4: Active Sessions -->
-      @if (activeTab() === 'sessions') {
-        <div class="tab-pane animate-fade-in">
-          <div class="tab-action-bar">
-            <h3 class="pane-title">User Device Sessions</h3>
-          </div>
-
+          @if (permissionGroups().length) {
+            <section class="panel">
+              <div class="panel-head"><h2 class="h3">What these roles allow</h2></div>
+              <dl class="facts panel-body">
+                @for (group of permissionGroups(); track group.resource) {
+                  <div>
+                    <dt>{{ group.resource | label }}</dt>
+                    <dd class="flex flex-wrap gap-1">
+                      @for (operation of group.operations; track operation) {
+                        <span class="tag">{{ operation | label }}</span>
+                      }
+                    </dd>
+                  </div>
+                }
+              </dl>
+            </section>
+          }
+        } @else {
           <app-data-table
             [columns]="sessionColumns"
-            [data]="userSessions()"
+            [data]="visibleSessions()"
             [loading]="loadingSessions()"
-            [showPagination]="false"
-            emptyTitle="No active sessions"
-            emptyDescription="User currently has no active device sessions."
+            [page]="sessionPage()"
+            [size]="sessionSize()"
+            [totalElements]="sessions().length"
+            [totalPages]="sessionPages()"
+            [emptyTitle]="sessionsError() ? 'Sessions could not be loaded' : 'No sessions'"
+            [emptyDescription]="sessionsError() || 'This user is not signed in anywhere.'"
+            (pageChange)="sessionPage.set($event)"
+            (sizeChange)="sessionSize.set($event); sessionPage.set(0)"
           >
+            <div toolbar class="panel-head">
+              <h2 class="h3">Sessions</h2>
+              <div class="segmented" role="group" aria-label="Sessions to show">
+                <button type="button" [attr.aria-pressed]="activeOnly()" (click)="showSessions(true)">Active</button>
+                <button type="button" [attr.aria-pressed]="!activeOnly()" (click)="showSessions(false)">All</button>
+              </div>
+            </div>
+            @if (sessionsError()) {
+              <button emptyAction type="button" class="btn btn-secondary" (click)="loadSessions()">Try again</button>
+            }
+
             <ng-template #cellTemplate let-val let-row="row" let-col="column">
-              @if (col.key === 'actions') {
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-sm text-danger"
-                  (click)="confirmRevokeSession(row.sessionReferenceId)"
-                >
-                  Revoke Session
-                </button>
+              @switch (col.key) {
+                @case ('userAgent') {
+                  <span class="cell-main" [title]="val ?? ''">{{ deviceName(val) }}</span>
+                  <span class="cell-sub ref">{{ row.sessionReferenceId }}</span>
+                }
+                @case ('ipAddress') {
+                  {{ val || 'Unknown' }}
+                }
+                @case ('active') {
+                  <app-status-badge [status]="isOpen(row) ? 'ACTIVE' : 'EXPIRED'" [customLabel]="isOpen(row) ? null : 'Ended'" />
+                }
+                @case ('actions') {
+                  @if (isOpen(row)) {
+                    <button type="button" class="btn btn-danger btn-sm" (click)="confirmRevokeSession(row)">End</button>
+                  }
+                }
+                @default {
+                  {{ val | date: 'd MMM y, HH:mm' }}
+                }
               }
             </ng-template>
           </app-data-table>
-        </div>
+        }
       }
 
-      <!-- Modal: Update User Status -->
       <app-modal
         [isOpen]="isStatusModalOpen()"
-        title="Update Account Status"
+        title="Change status"
         maxWidth="440px"
         (close)="isStatusModalOpen.set(false)"
       >
         <div class="form-group">
-          <label for="statusCode" class="form-label">New Status</label>
+          <label for="statusCode" class="form-label">Status for {{ user()?.username }}</label>
           <select id="statusCode" class="form-control form-select" [(ngModel)]="newStatusCode">
-            <option value="ACTIVE">ACTIVE</option>
-            <option value="INACTIVE">INACTIVE</option>
-            <option value="LOCKED">LOCKED</option>
-            <option value="SUSPENDED">SUSPENDED</option>
+            <option value="ACTIVE">Active</option>
+            <option value="INACTIVE">Inactive</option>
+            <option value="LOCKED">Locked</option>
+            <option value="SUSPENDED">Suspended</option>
           </select>
+          <span class="form-hint">Only active users can sign in.</span>
         </div>
-
-        <div footer>
+        <ng-container footer>
           <button type="button" class="btn btn-secondary" (click)="isStatusModalOpen.set(false)">Cancel</button>
-          <button type="button" class="btn btn-primary" (click)="submitStatusUpdate()">Save</button>
-        </div>
+          <button type="button" class="btn btn-primary" [disabled]="saving()" (click)="submitStatusUpdate()">
+            @if (saving()) {
+              <span class="spinner"></span>
+            }
+            Change status
+          </button>
+        </ng-container>
       </app-modal>
 
-      <!-- Modal: Assign Role -->
       <app-modal
         [isOpen]="isAssignRoleModalOpen()"
-        title="Assign Role to User"
+        title="Assign role"
         maxWidth="480px"
         (close)="isAssignRoleModalOpen.set(false)"
       >
-        <div class="form-group">
-          <label for="assignRoleCode" class="form-label">Select Role</label>
-          <select id="assignRoleCode" class="form-control form-select" [(ngModel)]="selectedRoleToAssign">
-            @for (r of allRoles(); track r.roleCode) {
-              <option [value]="r.roleCode">{{ r.roleName }} ({{ r.roleCode }})</option>
-            }
-          </select>
-        </div>
-
-        <div footer>
+        @if (assignableRoles().length) {
+          <div class="form-group">
+            <label for="assignRoleCode" class="form-label">Role</label>
+            <select
+              id="assignRoleCode"
+              class="form-control form-select"
+              [ngModel]="selectedRoleToAssign()"
+              (ngModelChange)="selectedRoleToAssign.set($event)"
+            >
+              @for (r of assignableRoles(); track r.roleCode) {
+                <option [value]="r.roleCode">{{ r.roleName }}</option>
+              }
+            </select>
+            <span class="form-hint">{{ selectedRole()?.description }}</span>
+          </div>
+        } @else {
+          <p>{{ allRolesError() || 'This user already has every role.' }}</p>
+        }
+        <ng-container footer>
           <button type="button" class="btn btn-secondary" (click)="isAssignRoleModalOpen.set(false)">Cancel</button>
-          <button type="button" class="btn btn-primary" (click)="submitAssignRole()">Assign</button>
-        </div>
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="saving() || !assignableRoles().length"
+            (click)="submitAssignRole()"
+          >
+            @if (saving()) {
+              <span class="spinner"></span>
+            }
+            Assign role
+          </button>
+        </ng-container>
       </app-modal>
 
-      <!-- Confirm Dialog: Revoke Role / Session -->
       <app-confirm-dialog
-        [isOpen]="isConfirmDialogOpen()"
-        [title]="confirmTitle()"
-        [message]="confirmMessage()"
+        [isOpen]="!!pending()"
+        [title]="pending()?.title ?? ''"
+        [message]="pending()?.message ?? ''"
+        [confirmText]="pending()?.action ?? ''"
         [isDanger]="true"
         (confirm)="onConfirmedAction()"
-        (cancel)="isConfirmDialogOpen.set(false)"
-      ></app-confirm-dialog>
+        (cancel)="pending.set(null)"
+      />
     </div>
   `,
-  styles: [`
-    .user-detail-page {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-6);
-    }
-
-    .profile-banner {
-      display: flex;
-      align-items: center;
-      gap: var(--space-5);
-      padding: var(--space-6);
-    }
-
-    .profile-avatar {
-      width: 64px;
-      height: 64px;
-      border-radius: var(--radius-full);
-      background: var(--color-primary-gradient);
-      color: #ffffff;
-      font-size: var(--font-size-2xl);
-      font-weight: var(--font-weight-bold);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 4px 12px -2px rgba(79, 70, 229, 0.4);
-    }
-
-    .profile-meta {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .profile-title-row {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-    }
-
-    .profile-name {
-      font-size: var(--font-size-xl);
-      font-weight: var(--font-weight-bold);
-      color: var(--text-primary);
-      margin: 0;
-    }
-
-    .profile-email {
-      font-size: var(--font-size-sm);
-      color: var(--text-secondary);
-    }
-
-    .tab-pane {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
-    }
-
-    .tab-action-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .pane-title {
-      font-size: var(--font-size-base);
-      font-weight: var(--font-weight-semibold);
-      color: var(--text-primary);
-      margin: 0;
-    }
-
-    .text-danger {
-      color: var(--color-danger) !important;
-      &:hover {
-        background-color: var(--color-danger-bg) !important;
-      }
-    }
-
-    .permissions-card {
-      padding: var(--space-6);
-    }
-
-    .permissions-tags-grid {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-2);
-    }
-
-    .perm-tag {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: var(--radius-md);
-      background-color: var(--bg-inset);
-      border: 1px solid var(--border-default);
-      font-size: var(--font-size-xs);
-      font-family: var(--font-mono);
-      color: var(--text-primary);
-    }
-
-    .perm-icon {
-      width: 12px;
-      height: 12px;
-      color: var(--color-success);
-    }
-  `]
+  // Emails, references and session cells stay on one line; on a phone the table scrolls.
+  styles: [
+    `
+      app-info-card ::ng-deep .info-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+      app-data-table ::ng-deep td { white-space: nowrap; }
+    `,
+  ],
 })
 export class UserDetailComponent implements OnInit {
   private readonly userService = inject(UserService);
@@ -344,131 +281,144 @@ export class UserDetailComponent implements OnInit {
   private readonly notificationService = inject(NotificationService);
 
   readonly id = input.required<string>(); // Route param
+  readonly deviceName = deviceName;
 
   readonly user = signal<UserResponse | null>(null);
-  readonly userRoles = signal<RoleResponse[]>([]);
+  readonly loadError = signal<string>('');
+  readonly userRoles = signal<RoleResponse[] | null>(null);
+  readonly rolesError = signal<string>('');
   readonly allRoles = signal<RoleResponse[]>([]);
-  readonly userSessions = signal<SessionResponse[]>([]);
-  readonly effectivePermissions = signal<string[]>([]);
+  readonly allRolesError = signal<string>('');
+  readonly sessions = signal<SessionResponse[]>([]);
+  readonly loadingSessions = signal<boolean>(true);
+  readonly sessionsError = signal<string>('');
+  readonly activeOnly = signal<boolean>(true);
+  readonly sessionPage = signal<number>(0);
+  readonly sessionSize = signal<number>(10);
 
-  readonly loadingRoles = signal<boolean>(false);
-  readonly loadingSessions = signal<boolean>(false);
-
-  readonly activeTab = signal<string>('overview');
-
+  readonly activeTab = signal<string>('roles');
+  readonly saving = signal<boolean>(false);
   readonly isStatusModalOpen = signal<boolean>(false);
   newStatusCode = 'ACTIVE';
-
   readonly isAssignRoleModalOpen = signal<boolean>(false);
-  selectedRoleToAssign = '';
+  readonly selectedRoleToAssign = signal<string>('');
+  readonly pending = signal<PendingConfirm | null>(null);
 
-  readonly isConfirmDialogOpen = signal<boolean>(false);
-  readonly confirmTitle = signal<string>('');
-  readonly confirmMessage = signal<string>('');
-  private pendingAction: (() => void) | null = null;
-
-  readonly tabs: TabItem[] = [
-    { id: 'overview', label: 'Overview' },
-    { id: 'roles', label: 'Roles' },
-    { id: 'permissions', label: 'Effective Permissions' },
-    { id: 'sessions', label: 'Sessions' }
-  ];
-
-  readonly roleColumns: TableColumn[] = [
-    { key: 'roleCode', label: 'Role Code', width: '180px', type: 'code' },
-    { key: 'roleName', label: 'Role Name', width: '220px' },
-    { key: 'description', label: 'Description' },
-    { key: 'actions', label: 'Actions', width: '100px', align: 'right' }
-  ];
+  readonly tabs = computed<TabItem[]>(() => [
+    { id: 'roles', label: 'Roles and access', count: this.userRoles()?.length },
+    { id: 'sessions', label: 'Sessions' },
+  ]);
 
   readonly sessionColumns: TableColumn[] = [
-    { key: 'sessionReferenceId', label: 'Session ID', width: '180px', type: 'code' },
-    { key: 'ipAddress', label: 'IP Address', width: '140px' },
-    { key: 'userAgent', label: 'Client Device' },
-    { key: 'createdAt', label: 'Created At', width: '180px', type: 'date' },
-    { key: 'actions', label: 'Actions', width: '140px', align: 'right' }
+    { key: 'userAgent', label: 'Device' },
+    { key: 'ipAddress', label: 'IP address', width: '160px' },
+    { key: 'createdAt', label: 'Signed in', width: '180px' },
+    { key: 'lastAccessedAt', label: 'Last used', width: '180px' },
+    { key: 'active', label: 'Status', width: '120px' },
+    { key: 'actions', label: '', width: '80px', align: 'right' },
   ];
 
-  overviewItems = signal<InfoItem[]>([]);
+  readonly lockedUntil = computed(() => {
+    const until = this.user()?.lockedUntil;
+    return until && new Date(until) > new Date() ? until : null;
+  });
 
-  userInitials(): string {
-    return (this.user()?.username || 'U').substring(0, 2).toUpperCase();
-  }
+  readonly facts = computed<InfoItem[]>(() => {
+    const u = this.user();
+    if (!u) return [];
+    const date = (value: string) => formatDate(value, 'd MMM y, HH:mm', 'en-US');
+    return [
+      { label: 'Email', value: u.email, copyable: true },
+      { label: 'Email verified', value: u.emailVerified ? 'Yes' : 'No' },
+      { label: 'Last sign-in', value: u.lastLoginAt ? date(u.lastLoginAt) : 'Never' },
+      { label: 'Wrong passwords since last sign-in', value: String(u.failedLoginCount) },
+      { label: 'Created', value: date(u.createdAt) },
+      { label: 'Reference', value: u.referenceId, isCode: true, copyable: true },
+    ];
+  });
+
+  readonly permissionGroups = computed(() =>
+    groupCodes((this.userRoles() ?? []).flatMap((role) => role.permissions ?? [])),
+  );
+
+  readonly assignableRoles = computed(() => {
+    const held = new Set((this.userRoles() ?? []).map((r) => r.roleCode));
+    return this.allRoles().filter((r) => !held.has(r.roleCode));
+  });
+  readonly selectedRole = computed(() => this.allRoles().find((r) => r.roleCode === this.selectedRoleToAssign()));
+
+  readonly sessionPages = computed(() => Math.ceil(this.sessions().length / this.sessionSize()));
+  readonly visibleSessions = computed(() => {
+    const start = this.sessionPage() * this.sessionSize();
+    return this.sessions().slice(start, start + this.sessionSize());
+  });
 
   ngOnInit(): void {
     this.loadUser();
+    this.loadRoles();
+    this.loadAllRoles();
+    this.loadSessions();
   }
 
   loadUser(): void {
+    this.loadError.set('');
     this.userService.getUserDetail({ referenceId: this.id() }).subscribe({
-      next: (res) => {
-        if (res.data) {
-          const u = res.data;
-          this.user.set(u);
-          this.newStatusCode = u.statusCode;
-          this.overviewItems.set([
-            { label: 'User Reference ID', value: u.referenceId, isCode: true, copyable: true },
-            { label: 'Username', value: u.username },
-            { label: 'Email', value: u.email, copyable: true },
-            { label: 'Status', value: u.statusCode, isBadge: true },
-            { label: 'Email Verified', value: u.emailVerified ? 'YES' : 'NO' },
-            { label: 'Failed Login Count', value: String(u.failedLoginCount) },
-            { label: 'Locked Until', value: u.lockedUntil ? new Date(u.lockedUntil).toLocaleString() : 'Not locked' },
-            { label: 'Last Login', value: u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : 'Never' },
-            { label: 'Version', value: String(u.version) },
-            { label: 'Created At', value: new Date(u.createdAt).toLocaleString() }
-          ]);
-
-          this.loadRoles();
-          this.loadSessions();
-        }
-      },
-      error: (err) => {
-        this.notificationService.error(err?.error?.message || 'Failed to load user details');
-      }
+      next: (res) => this.user.set(res.data),
+      error: (err) => this.loadError.set(err?.error?.message || 'The server did not respond.'),
     });
   }
 
   loadRoles(): void {
-    this.loadingRoles.set(true);
+    this.rolesError.set('');
     this.userService.getUserRoles({ userReferenceId: this.id() }).subscribe({
-      next: (res) => {
-        const roles = res.data || [];
-        this.userRoles.set(roles);
-
-        // Compute effective permissions
-        const perms = new Set<string>();
-        roles.forEach(r => {
-          (r.permissions || []).forEach(p => perms.add(p));
-        });
-        this.effectivePermissions.set(Array.from(perms));
-        this.loadingRoles.set(false);
-      },
-      error: () => this.loadingRoles.set(false)
+      next: (res) => this.userRoles.set(res.data ?? []),
+      error: (err) => this.rolesError.set(err?.error?.message || 'The server did not respond.'),
     });
+  }
 
-    this.roleService.searchRoles({ size: 50 }).subscribe({
+  private loadAllRoles(): void {
+    this.allRolesError.set('');
+    this.roleService.searchRoles({ size: 100 }).subscribe({
       next: (res) => {
-        this.allRoles.set(res.data?.items || []);
-        if (this.allRoles().length > 0) {
-          this.selectedRoleToAssign = this.allRoles()[0].roleCode;
-        }
-      }
+        this.allRoles.set(res.data?.items ?? []);
+        this.selectedRoleToAssign.set(this.assignableRoles()[0]?.roleCode ?? '');
+      },
+      error: () => this.allRolesError.set('The list of roles could not be loaded. Close this and try again.'),
     });
   }
 
   loadSessions(): void {
     this.loadingSessions.set(true);
-    this.sessionService.searchSessions({ userReferenceId: this.id(), size: 50 }).subscribe({
-      next: (res) => {
-        this.userSessions.set(res.data?.items || []);
-        this.loadingSessions.set(false);
-      },
-      error: () => this.loadingSessions.set(false)
-    });
+    this.sessionsError.set('');
+    this.sessionService
+      .searchSessions({ userReferenceId: this.id(), statusCode: this.activeOnly() ? 'ACTIVE' : undefined, size: 100 })
+      .subscribe({
+        next: (res) => {
+          // The API returns sessions in no particular order.
+          const newestFirst = [...(res.data?.items ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+          this.sessions.set(newestFirst);
+          this.sessionPage.set(0);
+          this.loadingSessions.set(false);
+        },
+        error: (err) => {
+          this.sessions.set([]);
+          this.sessionsError.set(err?.error?.message || 'The server did not respond.');
+          this.loadingSessions.set(false);
+        },
+      });
+  }
+
+  showSessions(activeOnly: boolean): void {
+    this.activeOnly.set(activeOnly);
+    this.loadSessions();
+  }
+
+  isOpen(session: SessionResponse): boolean {
+    return session.active && new Date(session.expiresAt) > new Date();
   }
 
   openStatusModal(): void {
+    this.newStatusCode = this.user()?.statusCode ?? 'ACTIVE';
     this.isStatusModalOpen.set(true);
   }
 
@@ -476,75 +426,88 @@ export class UserDetailComponent implements OnInit {
     const u = this.user();
     if (!u) return;
 
-    this.userService.updateUserStatus({
-      referenceId: u.referenceId,
-      statusCode: this.newStatusCode,
-      expectedVersion: u.version
-    }).subscribe({
-      next: () => {
-        this.isStatusModalOpen.set(false);
-        this.notificationService.success('User status updated');
-        this.loadUser();
-      },
-      error: (err) => {
-        this.notificationService.error(err?.error?.message || 'Status update failed');
-      }
-    });
+    this.saving.set(true);
+    this.userService
+      .updateUserStatus({ referenceId: u.referenceId, statusCode: this.newStatusCode, expectedVersion: u.version })
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.isStatusModalOpen.set(false);
+          this.notificationService.success(
+            `${u.username} is now ${this.newStatusCode.toLowerCase()}`,
+            'Status changed',
+          );
+          this.loadUser();
+        },
+        error: (err) => {
+          this.saving.set(false);
+          this.notificationService.error(err?.error?.message || 'The status could not be changed');
+        },
+      });
+  }
+
+  openAssignRoleModal(): void {
+    if (this.allRolesError()) this.loadAllRoles();
+    this.selectedRoleToAssign.set(this.assignableRoles()[0]?.roleCode ?? '');
+    this.isAssignRoleModalOpen.set(true);
   }
 
   submitAssignRole(): void {
-    if (!this.selectedRoleToAssign) return;
+    const role = this.selectedRole();
+    if (!role) return;
 
-    this.userService.assignRole({
-      userReferenceId: this.id(),
-      roleCode: this.selectedRoleToAssign
-    }).subscribe({
+    this.saving.set(true);
+    this.userService.assignRole({ userReferenceId: this.id(), roleCode: role.roleCode }).subscribe({
       next: () => {
+        this.saving.set(false);
         this.isAssignRoleModalOpen.set(false);
-        this.notificationService.success(`Assigned role ${this.selectedRoleToAssign}`);
+        this.notificationService.success(role.roleName, 'Role assigned');
         this.loadRoles();
       },
       error: (err) => {
-        this.notificationService.error(err?.error?.message || 'Role assignment failed');
-      }
+        this.saving.set(false);
+        this.notificationService.error(err?.error?.message || 'The role could not be assigned');
+      },
     });
   }
 
-  confirmRevokeRole(roleCode: string): void {
-    this.confirmTitle.set('Revoke Role');
-    this.confirmMessage.set(`Are you sure you want to revoke the role ${roleCode} from this user?`);
-    this.pendingAction = () => {
-      this.userService.revokeRole({ userReferenceId: this.id(), roleCode }).subscribe({
-        next: () => {
-          this.notificationService.success(`Role ${roleCode} revoked`);
-          this.loadRoles();
-        },
-        error: (err) => this.notificationService.error(err?.error?.message || 'Failed to revoke role')
-      });
-    };
-    this.isConfirmDialogOpen.set(true);
+  confirmRevokeRole(role: RoleResponse): void {
+    this.pending.set({
+      title: 'Remove role',
+      message: `${this.user()?.username} will lose everything that only ${role.roleName} allows.`,
+      action: 'Remove role',
+      run: () =>
+        this.userService.revokeRole({ userReferenceId: this.id(), roleCode: role.roleCode }).subscribe({
+          next: () => {
+            this.notificationService.success(role.roleName, 'Role removed');
+            this.loadRoles();
+          },
+          error: (err) => this.notificationService.error(err?.error?.message || 'The role could not be removed'),
+        }),
+    });
   }
 
-  confirmRevokeSession(sessionRefId: string): void {
-    this.confirmTitle.set('Revoke Session');
-    this.confirmMessage.set(`Are you sure you want to terminate this active user session?`);
-    this.pendingAction = () => {
-      this.sessionService.revokeSession({ sessionReferenceId: sessionRefId, userReferenceId: this.id() }).subscribe({
-        next: () => {
-          this.notificationService.success('Session terminated');
-          this.loadSessions();
-        },
-        error: (err) => this.notificationService.error(err?.error?.message || 'Failed to revoke session')
-      });
-    };
-    this.isConfirmDialogOpen.set(true);
+  confirmRevokeSession(session: SessionResponse): void {
+    this.pending.set({
+      title: 'End session',
+      message: `${this.user()?.username} will have to sign in again on ${deviceName(session.userAgent)}.`,
+      action: 'End session',
+      run: () =>
+        this.sessionService
+          .revokeSession({ sessionReferenceId: session.sessionReferenceId, userReferenceId: this.id() })
+          .subscribe({
+            next: () => {
+              this.notificationService.success(deviceName(session.userAgent), 'Session ended');
+              this.loadSessions();
+            },
+            error: (err) => this.notificationService.error(err?.error?.message || 'The session could not be ended'),
+          }),
+    });
   }
 
   onConfirmedAction(): void {
-    this.isConfirmDialogOpen.set(false);
-    if (this.pendingAction) {
-      this.pendingAction();
-      this.pendingAction = null;
-    }
+    const pending = this.pending();
+    this.pending.set(null);
+    pending?.run();
   }
 }
