@@ -1,64 +1,55 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
+import { DatePipe } from '@angular/common';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { SessionService } from '../../../core/services/session.service';
+import { RouterModule } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { SessionResponse, UserResponse } from '../../../core/models/identity.models';
+import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
-import { SessionResponse, SessionSearchRequest } from '../../../core/models/identity.models';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import { FilterBarComponent } from '../../../shared/components/filter-bar/filter-bar.component';
-import { SearchBarComponent } from '../../../shared/components/search-bar/search-bar.component';
-import { DataTableComponent, TableColumn } from '../../../shared/components/data-table/data-table.component';
-import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { SessionService } from '../../../core/services/session.service';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { DataTableComponent, TableColumn } from '../../../shared/components/data-table/data-table.component';
+import { FilterBarComponent } from '../../../shared/components/filter-bar/filter-bar.component';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { deviceLabel } from '../device-label';
+import { UserFilterComponent } from '../user-filter/user-filter.component';
 
 @Component({
   selector: 'app-session-list',
   standalone: true,
   imports: [
-    CommonModule,
+    DatePipe,
     RouterModule,
     FormsModule,
     PageHeaderComponent,
     FilterBarComponent,
-    SearchBarComponent,
     DataTableComponent,
     StatusBadgeComponent,
-    ConfirmDialogComponent
+    ConfirmDialogComponent,
+    IconComponent,
+    UserFilterComponent,
   ],
   template: `
-    <div class="session-list-page animate-fade-in">
-      <app-page-header
-        title="Active User Sessions"
-        subtitle="Inspect and manage live authenticated client device sessions across the platform"
-        [breadcrumbs]="[{ label: 'Dashboard', url: '/dashboard' }, { label: 'Sessions' }]"
-      >
-        <button type="button" class="btn btn-secondary" (click)="loadSessions()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon-svg">
-            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
-            <path d="M3 3v5h5"/>
-            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
-            <path d="M16 21h5v-5"/>
-          </svg>
-          Refresh Sessions
+    <div class="page">
+      <app-page-header title="Sessions" subtitle="Where a user is signed in. End a session to sign that device out.">
+          @if (user(); as selected) {
+            <a class="btn btn-ghost" [routerLink]="['/admin/users', selected.referenceId]">View {{ selected.username }}</a>
+          }
+        <button type="button" class="btn btn-secondary" [disabled]="loading()" (click)="loadSessions()">
+          <app-icon name="refresh" />
+          Refresh
         </button>
       </app-page-header>
 
-      <!-- Filter Bar -->
-      <app-filter-bar
-        [hasActiveFilters]="!!userRefFilter()"
-        (reset)="onResetFilters()"
-      >
-        <div filters class="filters-group">
-          <app-search-bar
-            placeholder="Filter by user reference ID..."
-            [value]="userRefFilter()"
-            (searchChange)="onSearchChange($event)"
-          ></app-search-bar>
+      @if (error()) {
+        <div class="notice notice-danger items-center justify-between" role="alert">
+          {{ error() }}
+          <button type="button" class="btn btn-secondary btn-sm" (click)="loadSessions()">Try again</button>
         </div>
-      </app-filter-bar>
+      }
 
-      <!-- Data Table -->
       <app-data-table
         [columns]="columns"
         [data]="sessions()"
@@ -67,123 +58,134 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
         [size]="size()"
         [totalElements]="totalElements()"
         [totalPages]="totalPages()"
-        emptyTitle="No active sessions found"
-        emptyDescription="There are currently no active sessions matching your query."
+        [emptyTitle]="emptyTitle()"
+        [emptyDescription]="emptyDescription()"
         (pageChange)="onPageChange($event)"
         (sizeChange)="onSizeChange($event)"
       >
+        <app-filter-bar toolbar [hasActiveFilters]="hasActiveFilters()" (reset)="onResetFilters()">
+          <ng-container filters>
+            <app-user-filter [user]="user()" (userChange)="onUserChange($event)" />
+            <select
+              class="form-control form-select"
+              [ngModel]="status()"
+              (ngModelChange)="onStatusChange($event)"
+              aria-label="Status"
+            >
+              <option value="">Any status</option>
+              <option value="ACTIVE">Active</option>
+            </select>
+          </ng-container>
+        </app-filter-bar>
+
         <ng-template #cellTemplate let-val let-row="row" let-col="column">
           @switch (col.key) {
-            @case ('sessionReferenceId') {
-              <code class="font-mono session-code">{{ val }}</code>
+            @case ('userAgent') {
+              <span class="cell-main nowrap" [title]="val || ''">{{ deviceLabel(val) }}</span>
+              <span class="cell-sub ref nowrap">{{ row.sessionReferenceId }}</span>
             }
-            @case ('userReferenceId') {
-              <a [routerLink]="['/users', val]" class="font-mono user-link">
-                {{ val }}
-              </a>
+            @case ('ipAddress') {
+              @if (val) {
+                <span class="num">{{ val }}</span>
+              } @else {
+                <span class="text-muted">Not recorded</span>
+              }
             }
             @case ('active') {
-              <app-status-badge [status]="val ? 'ACTIVE' : 'EXPIRED'"></app-status-badge>
-            }
-            @case ('lastAccessedAt') {
-              <span class="text-secondary">{{ val ? (val | date:'medium') : '—' }}</span>
+              @if (!val) {
+                <app-status-badge status="INACTIVE" customLabel="Ended" />
+              } @else if (isExpired(row)) {
+                <app-status-badge status="EXPIRED" />
+              } @else {
+                <app-status-badge status="ACTIVE" />
+              }
             }
             @case ('actions') {
-              <div class="actions-cell">
+              @if (row.active && !isExpired(row)) {
                 <button
                   type="button"
-                  class="btn btn-ghost btn-sm text-danger"
-                  [disabled]="!row.active"
+                  class="btn-icon"
                   (click)="confirmRevoke(row)"
+                  [attr.aria-label]="'End session on ' + deviceLabel(row.userAgent)"
+                  title="End session"
                 >
-                  Revoke
+                  <app-icon name="logout" />
                 </button>
-              </div>
+              }
+            }
+            @default {
+              <span class="nowrap">{{ val | date: 'd MMM y, HH:mm' }}</span>
             }
           }
         </ng-template>
       </app-data-table>
 
-      <!-- Confirm Revoke Dialog -->
       <app-confirm-dialog
         [isOpen]="isRevokeDialogOpen()"
-        title="Revoke Session"
+        title="End session"
         [message]="revokeMessage()"
         [isDanger]="true"
-        confirmText="Revoke Session"
+        [loading]="revoking()"
+        confirmText="End session"
         (confirm)="submitRevoke()"
         (cancel)="isRevokeDialogOpen.set(false)"
-      ></app-confirm-dialog>
+      />
     </div>
   `,
-  styles: [`
-    .session-list-page {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .btn-icon-svg {
-      width: 16px;
-      height: 16px;
-    }
-
-    .filters-group {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-    }
-
-    .session-code {
-      font-size: 11px;
-      color: var(--text-primary);
-    }
-
-    .user-link {
-      font-size: var(--font-size-xs);
-      color: var(--color-primary);
-      text-decoration: underline;
-    }
-
-    .text-danger {
-      color: var(--color-danger) !important;
-    }
-
-    .actions-cell {
-      display: flex;
-      justify-content: flex-end;
-    }
-  `]
+  styles: [`.nowrap { white-space: nowrap; }`],
 })
 export class SessionListComponent implements OnInit {
   private readonly sessionService = inject(SessionService);
   private readonly notificationService = inject(NotificationService);
+  private readonly me = inject(AuthService).currentUser;
 
   readonly sessions = signal<SessionResponse[]>([]);
   readonly loading = signal<boolean>(true);
+  readonly error = signal<string>('');
   readonly page = signal<number>(0);
   readonly size = signal<number>(20);
   readonly totalElements = signal<number>(0);
   readonly totalPages = signal<number>(0);
-  readonly userRefFilter = signal<string>('');
+  /** The API lists sessions one user at a time, so start with the signed-in user. */
+  readonly user = signal<UserResponse | null>(this.me());
+  readonly status = signal<string>('');
 
   readonly isRevokeDialogOpen = signal<boolean>(false);
+  readonly revoking = signal<boolean>(false);
   readonly selectedSession = signal<SessionResponse | null>(null);
+  private request?: Subscription;
 
+  readonly deviceLabel = deviceLabel;
   readonly columns: TableColumn[] = [
-    { key: 'sessionReferenceId', label: 'Session Reference ID', width: '200px' },
-    { key: 'userReferenceId', label: 'User ID', width: '170px' },
-    { key: 'ipAddress', label: 'IP Address', width: '130px' },
-    { key: 'userAgent', label: 'Client Device' },
-    { key: 'active', label: 'State', width: '110px', type: 'badge' },
-    { key: 'lastAccessedAt', label: 'Last Active', width: '180px' },
-    { key: 'actions', label: 'Actions', width: '110px', align: 'right' }
+    { key: 'userAgent', label: 'Device' },
+    { key: 'ipAddress', label: 'IP address', width: '180px' },
+    { key: 'active', label: 'Status', width: '140px' },
+    { key: 'createdAt', label: 'Signed in', width: '180px' },
+    { key: 'lastAccessedAt', label: 'Last active', width: '180px' },
+    { key: 'actions', label: '', width: '64px', align: 'right' },
   ];
 
-  revokeMessage(): string {
-    const s = this.selectedSession();
-    return s
-      ? `Are you sure you want to forcibly terminate session ${s.sessionReferenceId} from IP ${s.ipAddress}?`
-      : 'Are you sure you want to revoke this session?';
+  readonly hasActiveFilters = computed(
+    () => !!this.status() || this.user()?.referenceId !== this.me()?.referenceId,
+  );
+  readonly emptyTitle = computed(() =>
+    this.error() ? 'Nothing to show' : this.user() ? 'No sessions' : 'Choose a user',
+  );
+  readonly emptyDescription = computed(() => {
+    const user = this.user();
+    if (this.error()) return 'Sessions could not be loaded.';
+    if (!user) return 'Enter a username, email or reference to see where they are signed in.';
+    return `${user.username} has no ${this.status() ? 'active ' : ''}sessions.`;
+  });
+  readonly revokeMessage = computed(() => {
+    const session = this.selectedSession();
+    if (!session) return '';
+    const place = session.ipAddress ? ` at ${session.ipAddress}` : '';
+    return `${this.user()?.username ?? 'The user'} will have to sign in again on ${deviceLabel(session.userAgent)}${place}.`;
+  });
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.request?.unsubscribe());
   }
 
   ngOnInit(): void {
@@ -191,40 +193,51 @@ export class SessionListComponent implements OnInit {
   }
 
   loadSessions(): void {
+    this.request?.unsubscribe();
+    this.error.set('');
+    const user = this.user();
+    if (!user) {
+      this.showSessions([], 0, 0);
+      return;
+    }
+
     this.loading.set(true);
-
-    const req: SessionSearchRequest = {
-      page: this.page(),
-      size: this.size(),
-      userReferenceId: this.userRefFilter() || undefined
-    };
-
-    this.sessionService.searchSessions(req).subscribe({
-      next: (res) => {
-        if (res.data) {
-          this.sessions.set(res.data.items || []);
-          this.totalElements.set(res.data.totalElements);
-          this.totalPages.set(res.data.totalPages);
-        }
-        this.loading.set(false);
-      },
-      error: (err) => {
-        this.loading.set(false);
-        this.notificationService.error(err?.error?.message || 'Failed to fetch sessions');
-      }
-    });
+    this.request = this.sessionService
+      .searchSessions({
+        page: this.page(),
+        size: this.size(),
+        userReferenceId: user.referenceId,
+        statusCode: this.status() || undefined,
+      })
+      .subscribe({
+        next: (res) =>
+          this.showSessions(res.data?.items ?? [], res.data?.totalElements ?? 0, res.data?.totalPages ?? 0),
+        error: (err) => {
+          this.showSessions([], 0, 0);
+          this.error.set(err?.error?.message || 'Sessions could not be loaded.');
+        },
+      });
   }
 
-  onSearchChange(term: string): void {
-    this.userRefFilter.set(term);
+  isExpired(session: SessionResponse): boolean {
+    return new Date(session.expiresAt).getTime() < Date.now();
+  }
+
+  onUserChange(user: UserResponse | null): void {
+    this.user.set(user);
+    this.page.set(0);
+    this.loadSessions();
+  }
+
+  onStatusChange(status: string): void {
+    this.status.set(status);
     this.page.set(0);
     this.loadSessions();
   }
 
   onResetFilters(): void {
-    this.userRefFilter.set('');
-    this.page.set(0);
-    this.loadSessions();
+    this.status.set('');
+    this.onUserChange(this.me());
   }
 
   onPageChange(p: number): void {
@@ -247,19 +260,28 @@ export class SessionListComponent implements OnInit {
     const s = this.selectedSession();
     if (!s) return;
 
-    this.sessionService.revokeSession({
-      sessionReferenceId: s.sessionReferenceId,
-      userReferenceId: s.userReferenceId
-    }).subscribe({
-      next: () => {
-        this.isRevokeDialogOpen.set(false);
-        this.notificationService.success(`Session ${s.sessionReferenceId} has been revoked`);
-        this.loadSessions();
-      },
-      error: (err) => {
-        this.isRevokeDialogOpen.set(false);
-        this.notificationService.error(err?.error?.message || 'Failed to revoke session');
-      }
-    });
+    this.revoking.set(true);
+    this.sessionService
+      .revokeSession({ sessionReferenceId: s.sessionReferenceId, userReferenceId: s.userReferenceId })
+      .subscribe({
+        next: () => {
+          this.revoking.set(false);
+          this.isRevokeDialogOpen.set(false);
+          this.notificationService.success(`Session ended on ${deviceLabel(s.userAgent)}`);
+          this.loadSessions();
+        },
+        error: (err) => {
+          this.revoking.set(false);
+          this.isRevokeDialogOpen.set(false);
+          this.notificationService.error(err?.error?.message || 'The session could not be ended');
+        },
+      });
+  }
+
+  private showSessions(items: SessionResponse[], totalElements: number, totalPages: number): void {
+    this.sessions.set(items);
+    this.totalElements.set(totalElements);
+    this.totalPages.set(totalPages);
+    this.loading.set(false);
   }
 }

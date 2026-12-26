@@ -1,10 +1,19 @@
 package com.ecommerce.platform.identity.repository;
 
+import com.ecommerce.platform.data.exception.DataAccessOptimisticLockException;
+import com.ecommerce.platform.data.filter.FieldWhitelist;
+import com.ecommerce.platform.data.filter.FilterCriteria;
+import com.ecommerce.platform.data.filter.FilterEngine;
+import com.ecommerce.platform.data.filter.FilterGroup;
+import com.ecommerce.platform.data.filter.FilterResult;
+import com.ecommerce.platform.data.jdbc.crud.CrudExecutor;
+import com.ecommerce.platform.data.jdbc.crud.TableMetadata;
 import com.ecommerce.platform.data.jdbc.query.JdbcQueryExecutor;
 import com.ecommerce.platform.data.jdbc.update.JdbcUpdateExecutor;
 import com.ecommerce.platform.data.pagination.PageRequest;
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.data.pagination.PaginationExecutor;
+import com.ecommerce.platform.data.support.Timestamps;
 import com.ecommerce.platform.identity.domain.IamUser;
 import com.ecommerce.platform.identity.exception.OptimisticLockException;
 import lombok.NoArgsConstructor;
@@ -13,14 +22,20 @@ import org.springframework.jdbc.core.RowMapper;
 
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Setter
 @NoArgsConstructor
 public class UserRepositoryImpl implements UserRepository {
 
+    private static final FilterEngine FILTER_ENGINE = new FilterEngine();
+    private static final FieldWhitelist SEARCH_FIELDS = FieldWhitelist.of(
+            "active_code", "email", "status_code", "username");
+
+    private CrudExecutor<IamUser, Long> crudExecutor;
     private JdbcQueryExecutor jdbcQueryExecutor;
     private JdbcUpdateExecutor jdbcUpdateExecutor;
     private PaginationExecutor paginationExecutor;
@@ -48,12 +63,56 @@ public class UserRepositoryImpl implements UserRepository {
         return u;
     };
 
+    private static final TableMetadata<IamUser, Long> INSERT_METADATA = TableMetadata.<IamUser, Long>builder()
+            .tableName("identity.iam_user")
+            .idExtractor(IamUser::getId)
+            .versionColumnName("version")
+            .versionExtractor(IamUser::getVersion)
+            .columnExtractor(UserRepositoryImpl::insertColumns)
+            .rowMapper(ROW_MAPPER)
+            .build();
+
+    // Only caller-editable columns: anything else on a possibly stale entity must not be written back.
+    private static final TableMetadata<IamUser, Long> UPDATE_METADATA = TableMetadata.<IamUser, Long>builder()
+            .tableName("identity.iam_user")
+            .idExtractor(IamUser::getId)
+            .versionColumnName("version")
+            .versionExtractor(IamUser::getVersion)
+            .columnExtractor(UserRepositoryImpl::updateColumns)
+            .rowMapper(ROW_MAPPER)
+            .build();
+
+    private static Map<String, Object> insertColumns(IamUser user) {
+        Map<String, Object> columns = new HashMap<>();
+        columns.put("reference_id", user.getReferenceId());
+        columns.put("username", user.getUsername());
+        columns.put("email", user.getEmail());
+        columns.put("password_hash", user.getPasswordHash());
+        columns.put("status_code", user.getStatusCode() != null ? user.getStatusCode() : "ACTIVE");
+        columns.put("active_code", user.getActiveCode() != null ? user.getActiveCode() : "ACTV");
+        columns.put("email_verified", user.isEmailVerified());
+        columns.put("last_login_at", Timestamps.toTimestamp(user.getLastLoginAt()));
+        columns.put("failed_login_count", user.getFailedLoginCount());
+        columns.put("locked_until", Timestamps.toTimestamp(user.getLockedUntil()));
+        columns.put("version", user.getVersion());
+        columns.put("created_at", Timestamps.toTimestamp(user.getCreatedAt()));
+        columns.put("updated_at", Timestamps.toTimestamp(user.getUpdatedAt()));
+        return columns;
+    }
+
+    private static Map<String, Object> updateColumns(IamUser user) {
+        Map<String, Object> columns = new HashMap<>();
+        columns.put("username", user.getUsername());
+        columns.put("email", user.getEmail());
+        columns.put("status_code", user.getStatusCode() != null ? user.getStatusCode() : "ACTIVE");
+        columns.put("active_code", user.getActiveCode() != null ? user.getActiveCode() : "ACTV");
+        columns.put("email_verified", user.isEmailVerified());
+        columns.put("updated_at", Timestamps.toTimestamp(user.getUpdatedAt()));
+        return columns;
+    }
+
     @Override
     public IamUser save(IamUser user) {
-        String sql = "INSERT INTO identity.iam_user (reference_id, username, email, password_hash, status_code, active_code, " +
-                "email_verified, last_login_at, failed_login_count, locked_until, version, created_at, updated_at) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id";
-
         Instant now = Instant.now();
         if (user.getCreatedAt() == null) {
             user.setCreatedAt(now);
@@ -65,57 +124,27 @@ public class UserRepositoryImpl implements UserRepository {
             user.setVersion(0L);
         }
 
-        Long id = jdbcQueryExecutor.queryForObject(sql, (rs, rowNum) -> rs.getLong(1),
-                user.getReferenceId(),
-                user.getUsername(),
-                user.getEmail(),
-                user.getPasswordHash(),
-                user.getStatusCode() != null ? user.getStatusCode() : "ACTIVE",
-                user.getActiveCode() != null ? user.getActiveCode() : "ACTV",
-                user.isEmailVerified(),
-                user.getLastLoginAt() != null ? Timestamp.from(user.getLastLoginAt()) : null,
-                user.getFailedLoginCount(),
-                user.getLockedUntil() != null ? Timestamp.from(user.getLockedUntil()) : null,
-                user.getVersion(),
-                Timestamp.from(user.getCreatedAt()),
-                Timestamp.from(user.getUpdatedAt())
-        );
-
-        user.setId(id);
+        user.setId(crudExecutor.create(user, INSERT_METADATA));
         return user;
     }
 
     @Override
     public int update(IamUser user) {
-        String sql = "UPDATE identity.iam_user SET username = ?, email = ?, status_code = ?, active_code = ?, " +
-                "email_verified = ?, version = version + 1, updated_at = ? " +
-                "WHERE id = ? AND version = ?";
-
         Instant now = Instant.now();
-        int updated = jdbcUpdateExecutor.update(sql,
-                user.getUsername(),
-                user.getEmail(),
-                user.getStatusCode(),
-                user.getActiveCode(),
-                user.isEmailVerified(),
-                Timestamp.from(now),
-                user.getId(),
-                user.getVersion()
-        );
-
-        if (updated == 0) {
+        user.setUpdatedAt(now);
+        int updated;
+        try {
+            updated = crudExecutor.update(user, UPDATE_METADATA, true);
+        } catch (DataAccessOptimisticLockException ex) {
             throw new OptimisticLockException("Concurrent modification detected for user ID: " + user.getId());
         }
-
         user.setVersion(user.getVersion() + 1);
-        user.setUpdatedAt(now);
         return updated;
     }
 
     @Override
     public Optional<IamUser> findById(Long id) {
-        String sql = "SELECT * FROM identity.iam_user WHERE id = ?";
-        return jdbcQueryExecutor.queryForOptional(sql, ROW_MAPPER, id);
+        return crudExecutor.findById(id, INSERT_METADATA);
     }
 
     @Override
@@ -158,27 +187,23 @@ public class UserRepositoryImpl implements UserRepository {
 
     @Override
     public PageResult<IamUser> findAll(PageRequest pageRequest, String search, String status, String active) {
-        StringBuilder sql = new StringBuilder("SELECT id, reference_id, username, email, password_hash, status_code, " +
-                "active_code, email_verified, last_login_at, failed_login_count, locked_until, version, created_at, updated_at " +
-                "FROM identity.iam_user WHERE 1=1");
-        List<Object> params = new ArrayList<>();
-
+        FilterGroup.Builder filters = FilterGroup.all();
         if (search != null && !search.isBlank()) {
-            sql.append(" AND (LOWER(username) LIKE ? OR LOWER(email) LIKE ?)");
-            String pattern = "%" + search.toLowerCase().trim() + "%";
-            params.add(pattern);
-            params.add(pattern);
+            String pattern = "%" + search.trim() + "%";
+            filters.addGroup(FilterGroup.any(
+                    FilterCriteria.likeIgnoreCase("username", pattern),
+                    FilterCriteria.likeIgnoreCase("email", pattern)));
         }
         if (status != null && !status.isBlank()) {
-            sql.append(" AND status_code = ?");
-            params.add(status.trim());
+            filters.add(FilterCriteria.eq("status_code", status.trim()));
         }
         if (active != null && !active.isBlank()) {
-            sql.append(" AND active_code = ?");
-            params.add(active.trim());
+            filters.add(FilterCriteria.eq("active_code", active.trim()));
         }
+        FilterResult filter = FILTER_ENGINE.build(filters.build(), SEARCH_FIELDS);
 
-        return paginationExecutor.paginate(sql.toString(), pageRequest, ROW_MAPPER, params.toArray());
+        String sql = "SELECT * FROM identity.iam_user " + filter.whereClause() + " ORDER BY id";
+        return paginationExecutor.paginate(sql, pageRequest, filter.parameters(), ROW_MAPPER);
     }
 
     @Override

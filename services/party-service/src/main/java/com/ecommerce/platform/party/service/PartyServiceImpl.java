@@ -132,11 +132,8 @@ public class PartyServiceImpl implements PartyService {
 
         // If autoActivate is requested, activate directly
         if (Boolean.TRUE.equals(request.getAutoActivate())) {
-            saved.setStatusCode("ACTIVE");
-            saved.setActiveCode("ACTV");
-            saved.setKycStatus("SKIPPED");
-            saved.setWorkflowStep("COMPLETED");
-            partyRepository.update(saved);
+            partyRepository.updateStatus(saved.getId(), "ACTIVE", "ACTV", saved.getVersion());
+            partyRepository.updateWorkflowStep(saved.getId(), "COMPLETED", "SKIPPED", saved.getVersion() + 1);
         }
 
         return getPartyDetail(PartyDetailRequest.builder().referenceId(saved.getReferenceId()).build());
@@ -278,6 +275,7 @@ public class PartyServiceImpl implements PartyService {
                 .draftParties(draft)
                 .roleDistribution(roleDist)
                 .statusDistribution(statusDist)
+                .dailyGrowth(partyRepository.getDailyGrowth())
                 .build();
     }
 }

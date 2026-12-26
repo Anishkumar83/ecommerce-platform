@@ -1,1092 +1,439 @@
-import { Component, inject, OnInit, signal, computed } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { Router, RouterModule, ActivatedRoute } from '@angular/router';
-import { PartyService } from '../../../core/services/party.service';
+import { Component, computed, inject, OnInit, signal, viewChild } from '@angular/core';
+import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { catchError, map, Observable, of, switchMap, tap, throwError } from 'rxjs';
+import { CreatePartyRequest, Party } from '../../../core/models/party.models';
 import { NotificationService } from '../../../core/services/notification.service';
-import { CreatePartyRequest, PartyType } from '../../../core/models/party.models';
-import { WorkflowService } from '../../workflow/services/workflow.service';
-import { WorkflowInstanceDetail } from '../../workflow/models/workflow.models';
-import { WorkflowRuntimeFormComponent } from '../../workflow/workflow-runtime-form/workflow-runtime-form.component';
+import { PartyService } from '../../../core/services/party.service';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { SkeletonComponent } from '../../../shared/components/skeleton/skeleton.component';
+import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { LabelPipe } from '../../../shared/pipes/label.pipe';
+import { StateConfig, WorkflowInstanceDetail } from '../../workflow/models/workflow.models';
+import { WorkflowService } from '../../workflow/services/workflow.service';
+import { WorkflowFieldsComponent } from '../../workflow/workflow-runtime-form/workflow-fields.component';
+import { WorkflowRuntimeFormComponent } from '../../workflow/workflow-runtime-form/workflow-runtime-form.component';
+import { PARTY_ROLES, statusLabel } from '../party-list/party-labels';
 
 export interface WorkflowStepItem {
   code: string;
   label: string;
-  category: string;
   number: number;
 }
+
+const WORKFLOW_CODE = 'PARTNER_ONBOARDING';
+
+/** States the engine can sit in that belong to one of the visible steps. */
+const STATE_TO_STEP: Record<string, string> = {
+  START: 'BASIC_DETAILS',
+  CORRECTION_REQUIRED: 'VALIDATE_PARTNER',
+  REFRESH_PARTY: 'COMPLIANCE_REVIEW',
+  ACTIVATE_PARTY: 'COMPLIANCE_REVIEW',
+};
 
 @Component({
   selector: 'app-party-create',
   standalone: true,
   imports: [
-    CommonModule,
-    FormsModule,
     ReactiveFormsModule,
     RouterModule,
     PageHeaderComponent,
-    WorkflowRuntimeFormComponent
+    IconComponent,
+    SkeletonComponent,
+    LabelPipe,
+    StatusBadgeComponent,
+    WorkflowFieldsComponent,
+    WorkflowRuntimeFormComponent,
   ],
   template: `
-    <div class="party-create-page animate-fade-in">
+    <div class="page">
       <app-page-header
-        title="Register a New Partner"
-        subtitle="Complete the partner information and required verification steps to register a new partner on the platform"
+        [title]="activeMode() === 'WORKFLOW' ? 'Register a new partner' : 'Add a person or organization'"
+        [subtitle]="
+          activeMode() === 'WORKFLOW'
+            ? 'Complete the partner information and required verification steps'
+            : 'Creates the record straight away as a draft, without the verification steps.'
+        "
         [breadcrumbs]="[
-          { label: 'Dashboard', url: '/party/dashboard' },
-          { label: 'Parties', url: '/party/people' },
-          { label: 'Register Partner' }
+          { label: 'People and organizations', url: '/party/people' },
+          { label: activeMode() === 'WORKFLOW' ? 'Register partner' : 'Add party' },
         ]"
       >
-        <div class="header-actions">
-          <button
-            type="button"
-            class="btn btn-secondary btn-sm"
-            (click)="saveAndExit()"
-            [disabled]="savingDraft() || startingWorkflow()"
-            title="Save current draft and return to pipeline"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-svg">
-              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
-              <polyline points="17 21 17 13 7 13 7 21"/>
-              <polyline points="7 3 7 8 15 8"/>
-            </svg>
-            <span>{{ savingDraft() ? 'Saving...' : 'Save & Exit' }}</span>
+        @if (activeMode() === 'WORKFLOW' && currentInstance() && !completedInstance()) {
+          <button type="button" class="btn btn-secondary" [disabled]="savingDraft()" (click)="saveAndExit()">
+            @if (savingDraft()) {
+              <span class="spinner"></span>
+            }
+            Save and exit
           </button>
-
-          <a routerLink="/party/onboarding" class="btn btn-secondary btn-sm" title="View Incomplete Drop-offs">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-svg">
-              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-            </svg>
-            Drop-Off Pipeline
-          </a>
-
-          <a routerLink="/party/people" class="btn btn-secondary btn-sm">Cancel</a>
-        </div>
+        }
+        <a routerLink="/party/people" class="btn btn-secondary">Cancel</a>
       </app-page-header>
 
-      <!-- ======================================================== -->
-      <!-- PRIMARY FLOW: WORKFLOW-DRIVEN PARTNER ONBOARDING -->
-      <!-- ======================================================== -->
+      <div class="segmented" role="group" aria-label="How to add the party">
+        <button
+          type="button"
+          [attr.aria-pressed]="activeMode() === 'WORKFLOW'"
+          (click)="activeMode.set('WORKFLOW')"
+        >
+          Partner registration
+        </button>
+        <button type="button" [attr.aria-pressed]="activeMode() === 'DIRECT'" (click)="activeMode.set('DIRECT')">
+          Direct entry
+        </button>
+      </div>
+
       @if (activeMode() === 'WORKFLOW') {
-        <!-- Onboarding Progress Stepper -->
-        <section class="onboarding-stepper-card surface-card" aria-label="Onboarding Progress Stepper">
-          <nav class="steps-container" role="list">
-            @for (step of workflowSteps; track step.code) {
-              <div
-                class="step-item"
-                role="listitem"
-                [class.active]="isCurrentStep(step.code)"
-                [class.completed]="isStepCompleted(step.code)"
-                [attr.aria-current]="isCurrentStep(step.code) ? 'step' : null"
-              >
-                <div class="step-indicator">
-                  @if (isStepCompleted(step.code)) {
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="check-icon">
-                      <polyline points="20 6 9 17 4 12"/>
-                    </svg>
-                  } @else {
-                    <span class="step-num">{{ step.number }}</span>
-                  }
+        <ol class="steps panel" aria-label="Registration progress">
+          @for (step of workflowSteps; track step.code) {
+            <li
+              [class.current]="isCurrentStep(step.code)"
+              [class.done]="isStepCompleted(step.code)"
+              [attr.aria-current]="isCurrentStep(step.code) ? 'step' : null"
+            >
+              <span class="mark">
+                @if (isStepCompleted(step.code)) {
+                  <app-icon name="check" />
+                  <span class="sr-only">Done:</span>
+                } @else {
+                  {{ step.number }}
+                }
+              </span>
+              <span class="step-name">{{ step.label | label }}</span>
+            </li>
+          }
+        </ol>
+
+        @if (loadingRegistration()) {
+          <div class="panel panel-body" aria-busy="true"><app-skeleton [lines]="6" height="32px" gap="16px" /></div>
+        } @else if (completedInstance()) {
+          <section class="panel">
+            <div class="panel-head"><h2>Partner registration complete</h2></div>
+            <div class="panel-body flex flex-col gap-5">
+              <p>{{ partnerDisplayName() }} has been through every registration step.</p>
+              <dl class="facts">
+                <div>
+                  <dt>Legal name</dt>
+                  <dd>{{ partnerDisplayName() }}</dd>
                 </div>
-                <div class="step-content">
-                  <span class="step-stage-name">{{ step.label }}</span>
-                  <span class="step-stage-category">{{ step.category }}</span>
+                @if (party(); as p) {
+                  <div>
+                    <dt>Status</dt>
+                    <dd><app-status-badge [status]="p.statusCode" [customLabel]="statusLabel(p.statusCode)" /></dd>
+                  </div>
+                }
+                @if (liveBusinessType()) {
+                  <div>
+                    <dt>Business type</dt>
+                    <dd>{{ liveBusinessType() }}</dd>
+                  </div>
+                }
+                <div>
+                  <dt>Party reference</dt>
+                  <dd class="font-mono">{{ businessRefId() || 'Given after this step' }}</dd>
                 </div>
-              </div>
-              @if (step.number < workflowSteps.length) {
-                <div
-                  class="step-progress-divider"
-                  [class.filled]="isStepCompleted(step.code)"
-                  aria-hidden="true"
-                ></div>
+              </dl>
+            </div>
+            <div class="form-actions">
+              <button type="button" class="btn btn-secondary" (click)="restartSession()">Register another partner</button>
+              @if (party(); as p) {
+                <a [routerLink]="['/party/people', p.referenceId]" class="btn btn-primary">View partner</a>
+              } @else {
+                <a routerLink="/party/people" class="btn btn-primary">View all parties</a>
               }
-            }
-          </nav>
-        </section>
-
-        <!-- Main Workspace Layout: Form Workspace + Context Desk -->
-        <div class="onboarding-workspace-grid">
-          <!-- Left Main Area: Runtime Task Form or Completion Screen -->
-          <main class="workspace-main-panel">
-            @if (startingWorkflow()) {
-              <div class="surface-card state-loading-card">
-                <div class="spinner"></div>
-                <h3>Initializing Partner Registration...</h3>
-                <p>Loading application session and verification schemas...</p>
-              </div>
-            } @else if (completedInstance()) {
-              <!-- Completion Screen -->
-              <div class="surface-card completion-card animate-scale-in">
-                <div class="completion-icon-wrapper">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="completion-icon">
-                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
-                    <polyline points="22 4 12 14.01 9 11.01"/>
-                  </svg>
-                </div>
-                <div class="completion-copy">
-                  <h2 class="completion-heading">Partner Registration Complete!</h2>
-                  <p class="completion-subtext">
-                    Partner <strong>{{ partnerDisplayName() }}</strong> has passed all automated verification and compliance checks. The partner account is now active and provisioned.
-                  </p>
-                </div>
-
-                <div class="completion-dossier-summary">
-                  <div class="dossier-item">
-                    <span class="d-label">Partner Legal Name</span>
-                    <span class="d-val font-weight-bold">{{ partnerDisplayName() }}</span>
-                  </div>
-                  <div class="dossier-item">
-                    <span class="d-label">Business Classification</span>
-                    <span class="d-val">{{ liveBusinessType() || 'Corporate Entity' }}</span>
-                  </div>
-                  <div class="dossier-item">
-                    <span class="d-label">Partner Reference</span>
-                    <span class="d-val font-mono">{{ businessRefId() }}</span>
-                  </div>
-                  <div class="dossier-item">
-                    <span class="d-label">Status</span>
-                    <span class="d-val"><span class="badge-active">Active Partner</span></span>
-                  </div>
-                </div>
-
-                <div class="completion-actions-row">
-                  <a [routerLink]="['/party/people', businessRefId()]" class="btn btn-primary">
-                    View Partner Dossier
-                  </a>
-                  <a routerLink="/party/people" class="btn btn-secondary">
-                    Partner Directory
-                  </a>
-                  <button type="button" class="btn btn-secondary" (click)="restartSession()">
-                    Register Another Partner
-                  </button>
-                </div>
-              </div>
-            } @else if (currentInstance()) {
-              <!-- Authoritative Generic State Workflow Runtime Form -->
+            </div>
+          </section>
+        } @else if (currentInstance() || firstStep()) {
+          @if (currentInstance() && partyMissing()) {
+            <div class="notice notice-warning flex-wrap items-center justify-between" role="alert">
+              <span>This registration has no party record, so it cannot be approved. Start a new one instead.</span>
+              <button type="button" class="btn btn-secondary btn-sm" (click)="restartSession()">
+                Start a new registration
+              </button>
+            </div>
+          }
+          <div class="split">
+            @if (currentInstance(); as instance) {
               <app-workflow-runtime-form
-                #runtimeForm
-                [instanceReferenceId]="currentInstance()!.referenceId"
+                [instanceReferenceId]="instance.referenceId"
                 [hideTechnicalBadges]="true"
                 [stepPrefix]="currentStepPrefix()"
                 (actionCompleted)="onWorkflowActionCompleted($event)"
                 (formDataChange)="onFormDataChange($event)"
                 (draftSaved)="onDraftSaved($event)"
-              ></app-workflow-runtime-form>
-            } @else {
-              <!-- Fallback Session Initializer Card -->
-              <div class="surface-card session-init-card">
-                <div class="init-icon-box">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-                    <circle cx="8.5" cy="7" r="4"/>
-                    <line x1="20" y1="8" x2="20" y2="14"/>
-                    <line x1="23" y1="11" x2="17" y2="11"/>
-                  </svg>
+              />
+            } @else if (firstStep(); as step) {
+              <form class="panel first-step" (submit)="$event.preventDefault(); submitFirstStep()" novalidate>
+                <div class="panel-head">
+                  <div>
+                    <h2 class="h3">{{ step.stateName }}</h2>
+                    <span class="cell-sub">{{ currentStepPrefix() }}</span>
+                  </div>
                 </div>
-                <h3 class="init-title">Start Partner Registration</h3>
-                <p class="init-desc">
-                  Initiate a verified registration session. Your progress is saved automatically across all stages.
-                </p>
-
-                <div class="init-form-row">
-                  <button
-                    type="button"
-                    class="btn btn-primary"
-                    (click)="startWorkflowSession()"
-                    [disabled]="startingWorkflow()"
-                  >
-                    Start Registration &rarr;
+                <div class="panel-body flex flex-col gap-5">
+                  @if (submitError()) {
+                    <div class="notice notice-danger" role="alert">{{ submitError() }}</div>
+                  }
+                  <app-workflow-fields
+                    [fields]="step.fields ?? []"
+                    [data]="liveFormData()"
+                    (dataChange)="onFormDataChange($event)"
+                  />
+                </div>
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary" [disabled]="submittingFirstStep()">
+                    @if (submittingFirstStep()) {
+                      <span class="spinner"></span>
+                    }
+                    {{ step.actions?.[0]?.actionName || 'Continue' }}
                   </button>
                 </div>
-              </div>
+              </form>
             }
-          </main>
-
-          <!-- Right Sidebar: Context Desk & Help Desk -->
-          <aside class="workspace-sidebar" aria-label="Partner Onboarding Context">
-            <!-- Card 1: Partner Profile Preview -->
-            <div class="surface-card sidebar-card">
-              <div class="sidebar-card-header">
-                <h4 class="sidebar-card-title">Partner Profile</h4>
-                <span class="status-pill-subtle">In Progress</span>
-              </div>
-
-              <div class="profile-preview-rows">
-                <div class="preview-row">
-                  <span class="p-key">Legal Name</span>
-                  <span class="p-val font-weight-bold">{{ livePartnerName() || 'New Partner Entity' }}</span>
+            <aside class="panel">
+              <div class="panel-head"><h2>This registration</h2></div>
+              <dl class="facts panel-body">
+                <div>
+                  <dt>Legal name</dt>
+                  <dd>{{ livePartnerName() || party()?.displayName || 'Not entered yet' }}</dd>
                 </div>
-                <div class="preview-row">
-                  <span class="p-key">Classification</span>
-                  <span class="p-val">{{ liveBusinessType() || 'Not specified' }}</span>
+                <div>
+                  <dt>Business type</dt>
+                  <dd>{{ liveBusinessType() || 'Not entered yet' }}</dd>
                 </div>
-                <div class="preview-row">
-                  <span class="p-key">Country</span>
-                  <span class="p-val">{{ liveCountry() || 'Not specified' }}</span>
+                @if (liveCountry() || !currentInstance()) {
+                  <div>
+                    <dt>Country</dt>
+                    <dd>{{ liveCountry() || 'Not entered yet' }}</dd>
+                  </div>
+                }
+                <div>
+                  <dt>Party reference</dt>
+                  <dd class="font-mono">{{ businessRefId() || 'Given after this step' }}</dd>
                 </div>
-                <div class="preview-row">
-                  <span class="p-key">Current Stage</span>
-                  <span class="p-val text-primary font-weight-bold">{{ currentStepName() }}</span>
-                </div>
-                <div class="preview-row">
-                  <span class="p-key">Session ID</span>
-                  <span class="p-val font-mono text-muted">{{ businessRefId() }}</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Card 2: Required Information Checklist -->
-            <div class="surface-card sidebar-card">
-              <div class="sidebar-card-header">
-                <h4 class="sidebar-card-title">Required Documents</h4>
-              </div>
-
-              <ul class="checklist-list">
-                <li class="checklist-item" [class.done]="hasField('partnerName')">
-                  <span class="checklist-bullet"></span>
-                  <span>Legal entity name & contact info</span>
-                </li>
-                <li class="checklist-item" [class.done]="hasField('regNumber')">
-                  <span class="checklist-bullet"></span>
-                  <span>Company registration & Tax ID</span>
-                </li>
-                <li class="checklist-item" [class.done]="hasField('accountNumber')">
-                  <span class="checklist-bullet"></span>
-                  <span>Beneficiary banking & routing details</span>
-                </li>
-                <li class="checklist-item" [class.done]="isComplianceDone()">
-                  <span class="checklist-bullet"></span>
-                  <span>Compliance & sanctions check</span>
-                </li>
-              </ul>
-            </div>
-
-            <!-- Card 3: Assistance & Encryption -->
-            <div class="surface-card sidebar-card help-card">
-              <div class="help-content">
-                <div class="help-icon-wrap">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="help-svg">
-                    <circle cx="12" cy="12" r="10"/>
-                    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
-                    <line x1="12" y1="17" x2="12.01" y2="17"/>
-                  </svg>
-                </div>
-                <div class="help-texts">
-                  <h5 class="help-heading">Need Assistance?</h5>
-                  <p class="help-subtext">
-                    For onboarding assistance or verification queries, contact <a href="mailto:partner-support@platform.com" class="support-link">partner-support&#64;platform.com</a>.
-                  </p>
-                </div>
-              </div>
-
-              <div class="security-badge-row">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="shield-svg">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                </svg>
-                <span>Enterprise 256-bit encrypted data storage</span>
-              </div>
-            </div>
-          </aside>
-        </div>
-
-        <!-- Optional subtle toggle for administrative direct provisioning -->
-        <div class="admin-override-link-row">
-          <span>Need direct administrative entry without workflow stages?</span>
-          <button type="button" class="btn-text-link" (click)="activeMode.set('DIRECT')">
-            Switch to Direct Admin Form
-          </button>
-        </div>
-      }
-
-      <!-- ======================================================== -->
-      <!-- MODE 2: DIRECT ADMINISTRATIVE ENTRY (OVERRIDE) -->
-      <!-- ======================================================== -->
-      @if (activeMode() === 'DIRECT') {
-        <div class="direct-form-wrapper">
-          <div class="surface-card direct-form-card">
-            <div class="direct-head">
-              <div class="direct-head-top">
-                <span class="direct-badge">Administrative Override</span>
-                <button type="button" class="btn btn-secondary btn-sm" (click)="activeMode.set('WORKFLOW')">
-                  &larr; Return to Guided Onboarding
-                </button>
-              </div>
-              <h3 class="direct-title">Direct Party Creation</h3>
-              <p class="direct-desc">
-                Bypasses multi-step workflow verification. Recommended only for system administrators and pre-verified institutional partners.
-              </p>
-            </div>
-
-            <form [formGroup]="directForm" (ngSubmit)="onDirectSubmit()" class="direct-form-body">
-              <div class="form-grid">
-                <div class="form-group">
-                  <label for="directType" class="form-label">Party Type <span class="required">*</span></label>
-                  <select id="directType" formControlName="typeCode" class="form-control">
-                    <option value="ENTITY">Organization / Entity</option>
-                    <option value="PERSON">Individual / Person</option>
-                  </select>
-                </div>
-
-                <div class="form-group">
-                  <label for="directDisplayName" class="form-label">Display Name <span class="required">*</span></label>
-                  <input
-                    id="directDisplayName"
-                    type="text"
-                    formControlName="displayName"
-                    placeholder="e.g. Acme Corporation"
-                    class="form-control"
-                  />
-                </div>
-
-                <div class="form-group">
-                  <label for="directLegalName" class="form-label">Legal Name</label>
-                  <input
-                    id="directLegalName"
-                    type="text"
-                    formControlName="legalName"
-                    placeholder="e.g. Acme Corporation Pvt. Ltd."
-                    class="form-control"
-                  />
-                </div>
-
-                <div class="form-group">
-                  <label for="directEmail" class="form-label">Primary Email</label>
-                  <input
-                    id="directEmail"
-                    type="email"
-                    formControlName="primaryEmail"
-                    placeholder="contact@example.com"
-                    class="form-control"
-                  />
-                </div>
-
-                <div class="form-group">
-                  <label for="directPhone" class="form-label">Primary Phone</label>
-                  <input
-                    id="directPhone"
-                    type="tel"
-                    formControlName="primaryPhone"
-                    placeholder="+1 (555) 000-0000"
-                    class="form-control"
-                  />
-                </div>
-
-                <div class="form-group">
-                  <label for="directRole" class="form-label">Initial Role <span class="required">*</span></label>
-                  <select id="directRole" formControlName="initialRole" class="form-control">
-                    <option value="PARTNER">Partner</option>
-                    <option value="SELLER">Seller</option>
-                    <option value="VENDOR">Vendor</option>
-                    <option value="CUSTOMER">Customer</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="form-footer">
-                <button type="button" class="btn btn-secondary" (click)="activeMode.set('WORKFLOW')">
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  class="btn btn-primary"
-                  [disabled]="directForm.invalid || directSubmitting()"
-                >
-                  @if (directSubmitting()) {
-                    <span class="spinner-sm"></span> Creating...
-                  } @else {
-                    Create Party Record
-                  }
-                </button>
-              </div>
-            </form>
+              </dl>
+            </aside>
           </div>
-        </div>
+        } @else {
+          <div class="notice notice-danger flex-wrap items-center justify-between" role="alert">
+            <span>{{ workflowError() || 'The registration form could not be loaded.' }}</span>
+            <span class="flex flex-wrap gap-2">
+              <button type="button" class="btn btn-secondary btn-sm" (click)="beginSession()">Try again</button>
+              @if (route.snapshot.queryParams['instanceRef']) {
+                <button type="button" class="btn btn-secondary btn-sm" (click)="restartSession()">
+                  Start a new registration
+                </button>
+              }
+            </span>
+          </div>
+        }
+      } @else {
+        <form class="panel" [formGroup]="directForm" (ngSubmit)="onDirectSubmit()" novalidate>
+          <section class="form-section">
+            <div class="form-section-intro">
+              <h2>Type</h2>
+              <p>This cannot be changed later.</p>
+            </div>
+            <div class="form-fields" role="radiogroup" aria-label="Type">
+              <label class="choice">
+                <input type="radio" formControlName="typeCode" value="ENTITY" />
+                <span>
+                  <span class="cell-main">Organization</span>
+                  <span class="cell-sub">A company, agency or other legal entity</span>
+                </span>
+              </label>
+              <label class="choice">
+                <input type="radio" formControlName="typeCode" value="PERSON" />
+                <span>
+                  <span class="cell-main">Person</span>
+                  <span class="cell-sub">An individual, such as a customer or creator</span>
+                </span>
+              </label>
+            </div>
+          </section>
+
+          <section class="form-section">
+            <div class="form-section-intro">
+              <h2>Name</h2>
+              <p>The first is shown across the app. The legal name is for contracts and checks.</p>
+            </div>
+            <div class="form-fields">
+              <div class="form-group">
+                <label for="directDisplayName" class="form-label"
+                  >{{ isPerson ? 'Full name' : 'Organization name' }}<span class="required">*</span></label
+                >
+                <input
+                  id="directDisplayName"
+                  type="text"
+                  class="form-control"
+                  formControlName="displayName"
+                  maxlength="255"
+                  [class.is-invalid]="showError('displayName')"
+                  [attr.aria-describedby]="showError('displayName') ? 'directDisplayNameError' : null"
+                />
+                @if (showError('displayName')) {
+                  <span class="form-error" id="directDisplayNameError">Enter a name of at least 2 characters.</span>
+                }
+              </div>
+              <div class="form-group">
+                <label for="directLegalName" class="form-label">Legal name</label>
+                <input id="directLegalName" type="text" class="form-control" formControlName="legalName" maxlength="255" />
+                <span class="form-hint">
+                  Leave empty if it is the same as the {{ isPerson ? 'full name' : 'organization name' }}.
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <section class="form-section">
+            <div class="form-section-intro">
+              <h2>Contact</h2>
+              <p>Saved as the main email and phone. You can add more later.</p>
+            </div>
+            <div class="form-fields">
+              <div class="form-group">
+                <label for="directEmail" class="form-label">Email</label>
+                <input
+                  id="directEmail"
+                  type="email"
+                  class="form-control"
+                  formControlName="primaryEmail"
+                  [class.is-invalid]="showError('primaryEmail')"
+                  [attr.aria-describedby]="showError('primaryEmail') ? 'directEmailError' : null"
+                />
+                @if (showError('primaryEmail')) {
+                  <span class="form-error" id="directEmailError">Enter an email like name&#64;example.com.</span>
+                }
+              </div>
+              <div class="form-group">
+                <label for="directPhone" class="form-label">Phone</label>
+                <input id="directPhone" type="tel" class="form-control" formControlName="primaryPhone" />
+              </div>
+            </div>
+          </section>
+
+          <section class="form-section">
+            <div class="form-section-intro">
+              <h2>Role</h2>
+              <p>What they do on the platform. You can assign more roles later.</p>
+            </div>
+            <div class="form-fields">
+              <div class="form-group">
+                <label for="directRole" class="form-label">First role<span class="required">*</span></label>
+                <select id="directRole" class="form-control form-select" formControlName="initialRole">
+                  @for (role of roles; track role.value) {
+                    <option [value]="role.value">{{ role.label }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+          </section>
+
+          <div class="form-actions">
+            <a routerLink="/party/people" class="btn btn-secondary">Cancel</a>
+            <button type="submit" class="btn btn-primary" [disabled]="directSubmitting()">
+              @if (directSubmitting()) {
+                <span class="spinner"></span>
+              }
+              Add {{ isPerson ? 'person' : 'organization' }}
+            </button>
+          </div>
+        </form>
       }
     </div>
   `,
-  styles: [`
-    .party-create-page {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-6);
-      max-width: 1320px;
-      margin: 0 auto;
-      padding: var(--space-6) var(--space-4) var(--space-12);
-    }
-
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-      flex-wrap: wrap;
-    }
-
-    .btn-svg {
-      width: 15px;
-      height: 15px;
-    }
-
-    /* ======================================================== */
-    /* Onboarding Progress Stepper Ribbon */
-    /* ======================================================== */
-    .onboarding-stepper-card {
-      background: var(--bg-surface);
-      border: 1px solid var(--border-default);
-      border-radius: var(--radius-xl);
-      padding: var(--space-5) var(--space-6);
-      box-shadow: var(--shadow-sm);
-    }
-
-    .steps-container {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-2);
-      width: 100%;
-      overflow-x: auto;
-      padding-bottom: 2px;
-    }
-
-    .step-item {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-      flex-shrink: 0;
-      position: relative;
-    }
-
-    .step-indicator {
-      width: 32px;
-      height: 32px;
-      border-radius: var(--radius-full);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 13px;
-      font-weight: 700;
-      background: var(--bg-inset);
-      color: var(--text-muted);
-      border: 1.5px solid var(--border-default);
-      transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
-    }
-
-    .step-item.active .step-indicator {
-      background: var(--color-primary);
-      color: #ffffff;
-      border-color: var(--color-primary);
-      box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.18);
-    }
-
-    .step-item.completed .step-indicator {
-      background: var(--color-success);
-      color: #ffffff;
-      border-color: var(--color-success);
-    }
-
-    .check-icon {
-      width: 16px;
-      height: 16px;
-      stroke-width: 3;
-    }
-
-    .step-content {
-      display: flex;
-      flex-direction: column;
-      gap: 1px;
-    }
-
-    .step-stage-name {
-      font-size: var(--font-size-xs);
-      font-weight: 600;
-      color: var(--text-secondary);
-      white-space: nowrap;
-    }
-
-    .step-item.active .step-stage-name {
-      color: var(--text-primary);
-      font-weight: 700;
-    }
-
-    .step-item.completed .step-stage-name {
-      color: var(--text-primary);
-    }
-
-    .step-stage-category {
-      font-size: 10px;
-      font-weight: 500;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-
-    .step-progress-divider {
-      flex: 1;
-      min-width: 24px;
-      height: 2px;
-      background: var(--border-subtle);
-      border-radius: 1px;
-      transition: background 250ms ease;
-
-      &.filled {
-        background: var(--color-success);
+  styles: [
+    `
+      .first-step {
+        container-type: inline-size;
       }
-    }
-
-    /* ======================================================== */
-    /* Main Workspace Grid */
-    /* ======================================================== */
-    .onboarding-workspace-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 360px;
-      gap: var(--space-6);
-      align-items: start;
-
-      @media (max-width: 1024px) {
-        grid-template-columns: 1fr;
+      .segmented {
+        align-self: flex-start;
       }
-    }
-
-    .workspace-main-panel {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-6);
-    }
-
-    /* State Loading Card */
-    .state-loading-card {
-      padding: var(--space-12);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: var(--space-4);
-      background: var(--bg-surface);
-      border: 1px solid var(--border-default);
-      border-radius: var(--radius-xl);
-      text-align: center;
-
-      h3 {
-        font-size: var(--font-size-base);
-        font-weight: 700;
-        color: var(--text-primary);
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: var(--space-3);
         margin: 0;
+        padding: var(--space-4) var(--space-5);
+        list-style: none;
       }
-
-      p {
-        font-size: var(--font-size-xs);
-        color: var(--text-secondary);
-        margin: 0;
-      }
-    }
-
-    /* Completion Screen */
-    .completion-card {
-      padding: var(--space-10);
-      background: var(--bg-surface);
-      border: 1px solid var(--color-success-border, var(--border-default));
-      border-radius: var(--radius-xl);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      text-align: center;
-      gap: var(--space-6);
-      box-shadow: var(--shadow-md);
-    }
-
-    .completion-icon-wrapper {
-      width: 64px;
-      height: 64px;
-      border-radius: var(--radius-full);
-      background: var(--color-success-bg, rgba(16, 185, 129, 0.12));
-      color: var(--color-success);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-
-      .completion-icon {
-        width: 34px;
-        height: 34px;
-      }
-    }
-
-    .completion-copy {
-      max-width: 580px;
-
-      .completion-heading {
-        font-size: var(--font-size-xl);
-        font-weight: 800;
-        color: var(--text-primary);
-        margin: 0 0 var(--space-2);
-      }
-
-      .completion-subtext {
-        font-size: var(--font-size-sm);
-        color: var(--text-secondary);
-        line-height: 1.5;
-        margin: 0;
-      }
-    }
-
-    .completion-dossier-summary {
-      width: 100%;
-      max-width: 560px;
-      background: var(--bg-inset);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-lg);
-      padding: var(--space-4) var(--space-6);
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: var(--space-3) var(--space-6);
-      text-align: left;
-    }
-
-    .dossier-item {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .d-label {
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-
-    .d-val {
-      font-size: var(--font-size-sm);
-      color: var(--text-primary);
-    }
-
-    .badge-active {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: var(--radius-full);
-      font-size: 11px;
-      font-weight: 700;
-      background: var(--color-success-bg, rgba(16, 185, 129, 0.15));
-      color: var(--color-success);
-      border: 1px solid var(--color-success-border, rgba(16, 185, 129, 0.3));
-    }
-
-    .completion-actions-row {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-      flex-wrap: wrap;
-    }
-
-    /* Fallback Init Card */
-    .session-init-card {
-      padding: var(--space-10);
-      background: var(--bg-surface);
-      border: 1px solid var(--border-default);
-      border-radius: var(--radius-xl);
-      text-align: center;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: var(--space-4);
-
-      .init-icon-box {
-        width: 52px;
-        height: 52px;
-        border-radius: var(--radius-full);
-        background: var(--color-primary-bg, rgba(14, 165, 233, 0.1));
-        color: var(--color-primary);
+      .steps li {
         display: flex;
         align-items: center;
-        justify-content: center;
-
-        svg {
-          width: 26px;
-          height: 26px;
-        }
+        gap: var(--space-2);
+        color: var(--text-muted);
+        font-size: var(--font-size-sm);
       }
-
-      .init-title {
-        font-size: var(--font-size-lg);
-        font-weight: 700;
-        color: var(--text-primary);
-        margin: 0;
-      }
-
-      .init-desc {
-        font-size: var(--font-size-xs);
-        color: var(--text-secondary);
-        max-width: 440px;
-        margin: 0;
-      }
-    }
-
-    /* ======================================================== */
-    /* Sidebar Cards */
-    /* ======================================================== */
-    .workspace-sidebar {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-5);
-    }
-
-    .sidebar-card {
-      background: var(--bg-surface);
-      border: 1px solid var(--border-default);
-      border-radius: var(--radius-xl);
-      padding: var(--space-5);
-      box-shadow: var(--shadow-sm);
-    }
-
-    .sidebar-card-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-bottom: 1px solid var(--border-subtle);
-      padding-bottom: var(--space-3);
-      margin-bottom: var(--space-4);
-    }
-
-    .sidebar-card-title {
-      font-size: var(--font-size-sm);
-      font-weight: 700;
-      color: var(--text-primary);
-      margin: 0;
-    }
-
-    .status-pill-subtle {
-      font-size: 10px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      padding: 2px 7px;
-      border-radius: var(--radius-full);
-      background: var(--color-info-bg, rgba(14, 165, 233, 0.1));
-      color: var(--color-info);
-      border: 1px solid var(--color-info-border, rgba(14, 165, 233, 0.25));
-    }
-
-    .profile-preview-rows {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-3);
-    }
-
-    .preview-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: var(--space-2);
-      font-size: var(--font-size-xs);
-
-      .p-key {
-        color: var(--text-secondary);
-        font-weight: 500;
-      }
-
-      .p-val {
-        color: var(--text-primary);
-        text-align: right;
-        max-width: 200px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-    }
-
-    /* Checklist */
-    .checklist-list {
-      list-style: none;
-      padding: 0;
-      margin: 0;
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-3);
-    }
-
-    .checklist-item {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      font-size: var(--font-size-xs);
-      color: var(--text-secondary);
-      transition: color 180ms ease;
-
-      .checklist-bullet {
-        width: 8px;
-        height: 8px;
-        border-radius: var(--radius-full);
-        background: var(--border-default);
-        flex-shrink: 0;
-        transition: background 180ms ease;
-      }
-
-      &.done {
+      .steps .current {
         color: var(--text-primary);
         font-weight: 600;
-
-        .checklist-bullet {
-          background: var(--color-success);
-          box-shadow: 0 0 6px rgba(16, 185, 129, 0.4);
+      }
+      .steps .done {
+        color: var(--text-primary);
+      }
+      .mark {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 24px;
+        height: 24px;
+        border: 1px solid var(--border-strong);
+        border-radius: 50%;
+        font-size: var(--font-size-xs);
+        font-variant-numeric: tabular-nums;
+      }
+      .current .mark {
+        border-color: var(--color-primary);
+        background: var(--color-primary);
+        color: var(--on-primary);
+      }
+      .done .mark {
+        border-color: var(--color-primary);
+        color: var(--color-primary);
+      }
+      @media (max-width: 1100px) {
+        .steps {
+          display: flex;
+        }
+        .steps li:not(.current) .step-name {
+          display: none;
         }
       }
-    }
-
-    /* Help & Guarantee */
-    .help-card {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
-    }
-
-    .help-content {
-      display: flex;
-      gap: var(--space-3);
-      align-items: flex-start;
-    }
-
-    .help-icon-wrap {
-      color: var(--color-primary);
-      flex-shrink: 0;
-      margin-top: 2px;
-
-      .help-svg {
-        width: 20px;
-        height: 20px;
-      }
-    }
-
-    .help-texts {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .help-heading {
-      font-size: var(--font-size-xs);
-      font-weight: 700;
-      color: var(--text-primary);
-      margin: 0;
-    }
-
-    .help-subtext {
-      font-size: 11px;
-      color: var(--text-secondary);
-      margin: 0;
-      line-height: 1.45;
-    }
-
-    .support-link {
-      color: var(--color-primary);
-      text-decoration: none;
-      font-weight: 600;
-
-      &:hover {
-        text-decoration: underline;
-      }
-    }
-
-    .security-badge-row {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      font-size: 11px;
-      color: var(--text-muted);
-      border-top: 1px solid var(--border-subtle);
-      padding-top: var(--space-3);
-
-      .shield-svg {
-        width: 14px;
-        height: 14px;
-        color: var(--color-success);
-        flex-shrink: 0;
-      }
-    }
-
-    .admin-override-link-row {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: var(--space-2);
-      font-size: var(--font-size-xs);
-      color: var(--text-muted);
-      padding: var(--space-4) 0;
-    }
-
-    .btn-text-link {
-      background: none;
-      border: none;
-      color: var(--color-primary);
-      font-weight: 600;
-      font-size: var(--font-size-xs);
-      cursor: pointer;
-      padding: 0;
-
-      &:hover {
-        text-decoration: underline;
-      }
-    }
-
-    /* ======================================================== */
-    /* Direct Admin Form Mode */
-    /* ======================================================== */
-    .direct-form-wrapper {
-      max-width: 900px;
-      margin: 0 auto;
-      width: 100%;
-    }
-
-    .direct-form-card {
-      padding: var(--space-6);
-      background: var(--bg-surface);
-      border: 1px solid var(--border-default);
-      border-radius: var(--radius-xl);
-      box-shadow: var(--shadow-sm);
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-5);
-    }
-
-    .direct-head {
-      border-bottom: 1px solid var(--border-subtle);
-      padding-bottom: var(--space-4);
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
-    }
-
-    .direct-head-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .direct-badge {
-      font-size: 10px;
-      font-weight: 700;
-      color: var(--color-warning);
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-    }
-
-    .direct-title {
-      font-size: var(--font-size-lg);
-      font-weight: 700;
-      color: var(--text-primary);
-      margin: 0;
-    }
-
-    .direct-desc {
-      font-size: var(--font-size-xs);
-      color: var(--text-secondary);
-      margin: 0;
-    }
-
-    .direct-form-body {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-5);
-    }
-
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: var(--space-4);
-    }
-
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .form-label {
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--text-secondary);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-
-      .required {
-        color: var(--color-danger);
-      }
-    }
-
-    .form-control {
-      background: var(--bg-surface);
-      border: 1px solid var(--border-default);
-      border-radius: var(--radius-md);
-      padding: 10px 12px;
-      color: var(--text-primary);
-      font-size: var(--font-size-sm);
-      outline: none;
-      transition: border-color 180ms ease, box-shadow 180ms ease;
-
-      &:focus {
-        border-color: var(--border-focus);
-        box-shadow: var(--focus-ring);
-      }
-    }
-
-    /* Modern Web Guidance: validate-input-after-interaction */
-    .form-control:user-invalid {
-      border-color: var(--color-danger);
-      background-color: var(--color-danger-bg);
-    }
-
-    .form-control:user-valid:not([readonly]) {
-      border-color: var(--color-success);
-    }
-
-    .form-footer {
-      display: flex;
-      justify-content: flex-end;
-      align-items: center;
-      gap: var(--space-3);
-      padding-top: var(--space-4);
-      border-top: 1px solid var(--border-subtle);
-    }
-
-    .spinner {
-      width: 32px;
-      height: 32px;
-      border: 3px solid var(--border-subtle);
-      border-top-color: var(--color-primary);
-      border-radius: 50%;
-      animation: spin 1s linear infinite;
-    }
-
-    .spinner-sm {
-      width: 14px;
-      height: 14px;
-      border: 2px solid currentColor;
-      border-right-color: transparent;
-      border-radius: 50%;
-      display: inline-block;
-      animation: spin 0.8s linear infinite;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-  `]
+    `,
+  ],
 })
 export class PartyCreateComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
+  protected readonly route = inject(ActivatedRoute);
   private readonly partyService = inject(PartyService);
   private readonly workflowService = inject(WorkflowService);
   private readonly notification = inject(NotificationService);
 
   readonly activeMode = signal<'WORKFLOW' | 'DIRECT'>('WORKFLOW');
   readonly businessRefId = signal<string>('');
-  readonly startingWorkflow = signal<boolean>(false);
+  readonly loadingRegistration = signal<boolean>(false);
   readonly savingDraft = signal<boolean>(false);
   readonly currentInstance = signal<WorkflowInstanceDetail | null>(null);
   readonly completedInstance = signal<WorkflowInstanceDetail | null>(null);
   readonly directSubmitting = signal<boolean>(false);
+  readonly workflowError = signal<string>('');
+  /** The party being registered. Created once, by the first step. */
+  readonly party = signal<Party | null>(null);
+  /** True for old registrations whose reference never belonged to a party. */
+  readonly partyMissing = signal<boolean>(false);
+  /** First input step of the published workflow, shown before any run exists. */
+  readonly firstStep = signal<StateConfig | null>(null);
+  readonly submittingFirstStep = signal<boolean>(false);
+  readonly submitError = signal<string>('');
+  /** A run that started but has not accepted the first step yet; a retry reuses it. */
+  private workflowVersion?: number;
+  private startedInstance: WorkflowInstanceDetail | null = null;
+  private readonly firstStepFields = viewChild(WorkflowFieldsComponent);
+  readonly statusLabel = statusLabel;
+  readonly roles = PARTY_ROLES;
 
   // Live form state accumulated from runtime form
   readonly liveFormData = signal<Record<string, any>>({});
@@ -1094,12 +441,12 @@ export class PartyCreateComponent implements OnInit {
   directForm!: FormGroup;
 
   readonly workflowSteps: WorkflowStepItem[] = [
-    { code: 'BASIC_DETAILS', label: 'Basic Information', category: 'IDENTIFICATION', number: 1 },
-    { code: 'BUSINESS_DETAILS', label: 'Business Details', category: 'LEGAL ENTITY', number: 2 },
-    { code: 'VALIDATE_PARTNER', label: 'Verification', category: 'AUTOMATED REVIEW', number: 3 },
-    { code: 'BANK_DETAILS', label: 'Banking Details', category: 'SETTLEMENT', number: 4 },
-    { code: 'COMPLIANCE_REVIEW', label: 'Compliance Review', category: 'DUE DILIGENCE', number: 5 },
-    { code: 'END_SUCCESS', label: 'Confirmation', category: 'COMPLETED', number: 6 }
+    { code: 'BASIC_DETAILS', label: 'Basic Information', number: 1 },
+    { code: 'BUSINESS_DETAILS', label: 'Business Details', number: 2 },
+    { code: 'VALIDATE_PARTNER', label: 'Verification', number: 3 },
+    { code: 'BANK_DETAILS', label: 'Banking Details', number: 4 },
+    { code: 'COMPLIANCE_REVIEW', label: 'Compliance Review', number: 5 },
+    { code: 'END_SUCCESS', label: 'Confirmation', number: 6 }
   ];
 
   readonly livePartnerName = computed(() => {
@@ -1135,46 +482,42 @@ export class PartyCreateComponent implements OnInit {
     }
   });
 
-  readonly currentStepName = computed(() => {
-    const cur = this.currentInstance()?.currentState;
-    if (!cur) return 'Basic Information';
-    const match = this.workflowSteps.find(s => s.code.toUpperCase() === cur.toUpperCase());
-    return match ? match.label : cur.replace(/_/g, ' ');
+  /** The visible step the instance is in; null before it has started. */
+  private readonly currentStepCode = computed(() => {
+    const cur = this.currentInstance()?.currentState?.toUpperCase();
+    return cur ? (STATE_TO_STEP[cur] ?? cur) : null;
   });
 
   readonly currentStepPrefix = computed(() => {
-    const cur = this.currentInstance()?.currentState;
-    if (!cur) return 'Step 1 of 5';
-    const match = this.workflowSteps.find(s => s.code.toUpperCase() === cur.toUpperCase());
-    if (match && match.number <= 5) {
-      return `Step ${match.number} of 5`;
-    }
-    return '';
+    const cur = this.currentStepCode() ?? 'BASIC_DETAILS';
+    const step = this.workflowSteps.find((s) => s.code === cur);
+    return step && step.number <= 5 ? `Step ${step.number} of 5` : '';
   });
 
   readonly partnerDisplayName = computed(() => {
-    return this.livePartnerName() || this.businessRefId();
+    return this.livePartnerName() || this.party()?.displayName || this.businessRefId();
   });
 
   ngOnInit(): void {
     this.initDirectForm();
-
-    // Check if resuming an existing instance via query params
-    const qParams = this.route.snapshot.queryParams;
-    if (qParams['instanceRef']) {
-      this.resumeExistingInstance(qParams['instanceRef']);
-    } else if (qParams['sessionRef']) {
-      this.businessRefId.set(qParams['sessionRef']);
-      this.findAndResumeSession(qParams['sessionRef']);
-    } else {
-      this.generateProvisionalRef();
-      this.startWorkflowSession();
-    }
+    this.beginSession();
   }
 
-  generateProvisionalRef(): void {
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-    this.businessRefId.set(`PTY-ONB-${randomSuffix}`);
+  /** Opens an unfinished registration, or shows an empty first step. Never starts a run. */
+  beginSession(): void {
+    const { instanceRef, sessionRef } = this.route.snapshot.queryParams;
+    if (instanceRef) {
+      this.openRegistration(this.workflowService.getInstance({ referenceId: instanceRef }));
+    } else if (sessionRef) {
+      this.businessRefId.set(sessionRef);
+      this.openRegistration(
+        this.workflowService
+          .findActiveInstance({ workflowCode: WORKFLOW_CODE, businessReferenceId: sessionRef })
+          .pipe(catchError((err) => (err.status === 404 ? of(null) : throwError(() => err)))),
+      );
+    } else {
+      this.loadFirstStep();
+    }
   }
 
   initDirectForm(): void {
@@ -1188,80 +531,197 @@ export class PartyCreateComponent implements OnInit {
     });
   }
 
-  startWorkflowSession(): void {
-    const ref = this.businessRefId();
-    if (!ref) return;
-
-    this.startingWorkflow.set(true);
-    this.workflowService.startInstance({
-      workflowCode: 'PARTNER_ONBOARDING',
-      businessReferenceId: ref,
-      businessType: 'PARTY',
-      initialData: {
-        sessionRef: ref,
-        startedAt: new Date().toISOString()
-      }
-    }).subscribe({
+  private openRegistration(request: Observable<WorkflowInstanceDetail | null>): void {
+    this.loadingRegistration.set(true);
+    this.workflowError.set('');
+    request.subscribe({
       next: (instance) => {
-        this.startingWorkflow.set(false);
+        if (!instance) {
+          // The party was created but its run never started.
+          this.loadParty(() => this.loadFirstStep());
+          return;
+        }
+        this.loadingRegistration.set(false);
         this.currentInstance.set(instance);
-        if (instance.currentStateData) {
-          this.liveFormData.set({ ...instance.currentStateData });
+        this.businessRefId.set(instance.businessReferenceId);
+        this.liveFormData.set({ ...instance.currentStateData });
+        if (instance.statusCode === 'COMPLETED' || instance.currentState === 'END_SUCCESS') {
+          this.completedInstance.set(instance);
+        }
+        this.loadParty();
+      },
+      error: (err) => {
+        this.loadingRegistration.set(false);
+        this.workflowError.set(err.error?.message || 'The registration could not be opened.');
+      },
+    });
+  }
+
+  private loadFirstStep(): void {
+    this.loadingRegistration.set(true);
+    this.workflowError.set('');
+    // Asking by code alone can return an unpublished draft, so the published version is pinned, here and when the run starts.
+    this.workflowService
+      .getVersions({ workflowCode: WORKFLOW_CODE })
+      .pipe(
+        map((versions) => versions.find((v) => v.statusCode === 'PUBLISHED')),
+        switchMap((published) =>
+          published
+            ? this.workflowService.getDefinition({ referenceId: published.referenceId })
+            : throwError(() => ({ error: { message: 'Partner registration has no published workflow.' } })),
+        ),
+      )
+      .subscribe({
+      next: ({ configuration, version }) => {
+        this.workflowVersion = version;
+        this.loadingRegistration.set(false);
+        const step = configuration.states.find((s) => s.stateCode === 'BASIC_DETAILS');
+        if (step) this.firstStep.set(step);
+        else this.workflowError.set('The registration form is not set up.');
+      },
+      error: (err) => {
+        this.loadingRegistration.set(false);
+        this.workflowError.set(err.error?.message || 'The registration form could not be loaded.');
+      },
+    });
+  }
+
+  private loadParty(then?: () => void): void {
+    this.partyService.getPartyDetail(this.businessRefId()).subscribe({
+      next: (res) => {
+        this.party.set(res.data);
+        if (then) {
+          this.liveFormData.set({
+            partnerName: res.data.legalName || res.data.displayName,
+            contactEmail: this.mainContact(res.data, 'EMAIL')?.contactValue,
+            phoneNumber: this.mainContact(res.data, 'PHONE')?.contactValue,
+          });
+          then();
         }
       },
       error: (err) => {
-        this.startingWorkflow.set(false);
-        this.notification.warning(
-          err.error?.message || 'Connecting to Partner Onboarding workflow...',
-          'Notice'
-        );
-      }
+        if (err.status === 404) this.partyMissing.set(true);
+        if (then) {
+          this.loadingRegistration.set(false);
+          this.workflowError.set(err.error?.message || 'The party could not be loaded.');
+        }
+      },
     });
   }
 
-  resumeExistingInstance(refId: string): void {
-    this.startingWorkflow.set(true);
-    this.workflowService.getInstance({ referenceId: refId }).subscribe({
-      next: (instance) => {
-        this.startingWorkflow.set(false);
-        this.currentInstance.set(instance);
-        this.businessRefId.set(instance.businessReferenceId);
-        if (instance.currentStateData) {
-          this.liveFormData.set({ ...instance.currentStateData });
-        }
-        if (instance.statusCode === 'COMPLETED' || instance.currentState === 'END_SUCCESS') {
-          this.completedInstance.set(instance);
-        }
-      },
-      error: () => {
-        this.startingWorkflow.set(false);
-        this.generateProvisionalRef();
-        this.startWorkflowSession();
-      }
-    });
+  /** Party, then run, then the step itself. A retry continues from whatever already exists. */
+  submitFirstStep(): void {
+    const step = this.firstStep();
+    if (!step || this.submittingFirstStep() || this.firstStepFields()?.validate() === false) return;
+
+    this.submittingFirstStep.set(true);
+    this.submitError.set('');
+    const data = { ...this.liveFormData() };
+
+    this.ensureParty()
+      .pipe(
+        switchMap((party) => this.ensureRun(party.referenceId)),
+        switchMap((run) =>
+          run.currentState === step.stateCode
+            ? this.workflowService.executeAction({
+                instanceReferenceId: run.referenceId,
+                actionCode: step.actions?.[0]?.actionCode ?? 'SUBMIT_BASIC',
+                data,
+                actor: 'USER',
+              })
+            : of(run),
+        ),
+      )
+      .subscribe({
+        next: (instance) => {
+          this.submittingFirstStep.set(false);
+          this.currentInstance.set(instance);
+        },
+        error: (err) => {
+          this.submittingFirstStep.set(false);
+          this.submitError.set(err.error?.message || 'This step did not go through. Try again.');
+        },
+      });
   }
 
-  findAndResumeSession(businessRefId: string): void {
-    this.startingWorkflow.set(true);
-    this.workflowService.findActiveInstance({
-      workflowCode: 'PARTNER_ONBOARDING',
-      businessReferenceId: businessRefId
-    }).subscribe({
-      next: (instance) => {
-        this.startingWorkflow.set(false);
-        this.currentInstance.set(instance);
-        if (instance.currentStateData) {
-          this.liveFormData.set({ ...instance.currentStateData });
-        }
-        if (instance.statusCode === 'COMPLETED' || instance.currentState === 'END_SUCCESS') {
-          this.completedInstance.set(instance);
-        }
-      },
-      error: () => {
-        this.startingWorkflow.set(false);
-        this.startWorkflowSession();
-      }
-    });
+  private ensureParty(): Observable<Party> {
+    if (this.party()) return this.syncParty();
+    const data = this.liveFormData();
+    return this.partyService
+      .createParty({
+        displayName: data['partnerName'],
+        legalName: data['partnerName'],
+        typeCode: 'ENTITY',
+        initialRoles: ['PARTNER'],
+        primaryEmail: data['contactEmail'] || undefined,
+        primaryPhone: data['phoneNumber'] || undefined,
+      })
+      .pipe(
+        map((res) => res.data),
+        tap((party) => {
+          this.party.set(party);
+          this.businessRefId.set(party.referenceId);
+          // A reload finds this party again instead of creating a second one.
+          this.router.navigate([], {
+            relativeTo: this.route,
+            queryParams: { sessionRef: party.referenceId },
+            replaceUrl: true,
+          });
+        }),
+      );
+  }
+
+  private ensureRun(partyRef: string): Observable<WorkflowInstanceDetail> {
+    if (this.startedInstance) return of(this.startedInstance);
+    return this.workflowService
+      .startInstance({
+        workflowCode: WORKFLOW_CODE,
+        workflowVersion: this.workflowVersion,
+        businessReferenceId: partyRef,
+        businessType: 'PARTY',
+        initialData: { sessionRef: partyRef, startedAt: new Date().toISOString() },
+      })
+      .pipe(tap((run) => (this.startedInstance = run)));
+  }
+
+  private mainContact(party: Party, type: string) {
+    const all = (party.contacts ?? []).filter((c) => c.contactType === type && c.activeCode === 'ACTV');
+    return all.find((c) => c.isPrimary) ?? all[0];
+  }
+
+  /** Copies a changed name, email or phone onto the party, against its current version. */
+  private syncParty(): Observable<Party> {
+    const { partnerName, contactEmail, phoneNumber } = this.liveFormData();
+    const referenceId = this.businessRefId();
+    const reload = () => this.partyService.getPartyDetail(referenceId).pipe(map((res) => res.data));
+
+    return reload().pipe(
+      switchMap((party) =>
+        partnerName && partnerName !== party.legalName
+          ? this.partyService
+              .updateParty({ referenceId, displayName: partnerName, legalName: partnerName, version: party.version })
+              .pipe(map((res) => res.data))
+          : of(party),
+      ),
+      switchMap((party) => this.syncContact(party, 'EMAIL', contactEmail)),
+      switchMap((party) => this.syncContact(party, 'PHONE', phoneNumber)),
+      tap((party) => this.party.set(party)),
+    );
+  }
+
+  private syncContact(party: Party, contactType: 'EMAIL' | 'PHONE', value?: string): Observable<Party> {
+    const existing = this.mainContact(party, contactType);
+    if (!value || value === existing?.contactValue) return of(party);
+    return this.partyService
+      .saveContact({
+        referenceId: existing?.referenceId,
+        partyReferenceId: party.referenceId,
+        contactType,
+        contactValue: value,
+        isPrimary: true,
+        isVerified: false,
+      })
+      .pipe(map(() => party));
   }
 
   onFormDataChange(data: Record<string, any>): void {
@@ -1270,7 +730,7 @@ export class PartyCreateComponent implements OnInit {
 
   onDraftSaved(updatedInstance: WorkflowInstanceDetail): void {
     this.currentInstance.set(updatedInstance);
-    this.notification.success('Draft saved successfully', 'Progress Checkpointed');
+    this.notification.success('You can come back to this registration later.', 'Progress saved');
   }
 
   saveAndExit(): void {
@@ -1289,93 +749,81 @@ export class PartyCreateComponent implements OnInit {
       next: () => {
         this.savingDraft.set(false);
         this.notification.success(
-          'Your progress has been checkpointed. You can resume registration from the pipeline anytime.',
-          'Draft Saved'
+          'You can continue this registration from the onboarding page.',
+          'Progress saved'
         );
         this.router.navigate(['/party/onboarding']);
       },
-      error: () => {
+      error: (err) => {
         this.savingDraft.set(false);
-        // Navigate anyway to avoid trapping user
-        this.router.navigate(['/party/onboarding']);
+        this.notification.error(err.error?.message || 'Your progress could not be saved');
       }
     });
   }
 
   onWorkflowActionCompleted(updatedInstance: WorkflowInstanceDetail): void {
+    const leftFirstStep = this.currentInstance()?.currentState === 'BASIC_DETAILS';
     this.currentInstance.set(updatedInstance);
-    if (updatedInstance.currentStateData) {
-      this.liveFormData.update(prev => ({ ...prev, ...updatedInstance.currentStateData }));
-    }
+    this.onFormDataChange(updatedInstance.currentStateData ?? {});
 
-    // Check for terminal completion
     if (
       updatedInstance.currentState === 'APPROVED' ||
       updatedInstance.currentState === 'END_SUCCESS' ||
       updatedInstance.statusCode === 'COMPLETED'
     ) {
       this.completedInstance.set(updatedInstance);
-      this.notification.success(
-        `Partner registration completed successfully!`,
-        'Registration Approved'
-      );
-    }
-
-    // Sync party record in PartyService
-    const stateData = this.liveFormData();
-    const partnerName = stateData['partnerName'] || stateData['displayName'];
-    if (partnerName) {
-      this.partyService.createParty({
-        displayName: partnerName,
-        legalName: stateData['partnerName'] || undefined,
-        typeCode: (stateData['businessType'] ? 'ENTITY' : 'PERSON') as PartyType,
-        initialRoles: ['PARTNER'],
-        primaryEmail: stateData['contactEmail'] || undefined,
-        primaryPhone: stateData['phoneNumber'] || undefined
-      }).subscribe({
-        next: () => {},
-        error: () => {} // Idempotent
+      this.notification.success(`${this.partnerDisplayName()} is registered`, 'Registration complete');
+      this.loadParty();
+    } else if (leftFirstStep && this.party()) {
+      // Only a resumed first step can change what the party holds.
+      this.syncParty().subscribe({
+        error: (err) =>
+          this.notification.error(err.error?.message || 'The new name or contact was not saved on the party'),
       });
     }
   }
 
   isCurrentStep(stepCode: string): boolean {
-    const cur = this.currentInstance()?.currentState;
-    if (!cur) return stepCode === 'BASIC_DETAILS';
-    return cur.toUpperCase() === stepCode.toUpperCase();
+    return !this.completedInstance() && (this.currentStepCode() ?? 'BASIC_DETAILS') === stepCode;
   }
 
   isStepCompleted(stepCode: string): boolean {
-    const cur = this.currentInstance()?.currentState;
+    const cur = this.currentStepCode();
     if (!cur) return false;
     if (this.completedInstance() || cur === 'END_SUCCESS') return true;
-
-    const curIndex = this.workflowSteps.findIndex(s => s.code.toUpperCase() === cur.toUpperCase());
-    const stepIndex = this.workflowSteps.findIndex(s => s.code.toUpperCase() === stepCode.toUpperCase());
-    if (curIndex === -1) return false;
-    return stepIndex < curIndex;
-  }
-
-  hasField(fieldCode: string): boolean {
-    const data = this.liveFormData();
-    return !!(data[fieldCode] && String(data[fieldCode]).trim().length > 0);
-  }
-
-  isComplianceDone(): boolean {
-    const cur = this.currentInstance()?.currentState;
-    return cur === 'END_SUCCESS' || !!this.completedInstance();
+    return (
+      this.workflowSteps.findIndex((s) => s.code === stepCode) <
+      this.workflowSteps.findIndex((s) => s.code === cur)
+    );
   }
 
   restartSession(): void {
     this.currentInstance.set(null);
     this.completedInstance.set(null);
     this.liveFormData.set({});
-    this.generateProvisionalRef();
-    this.startWorkflowSession();
+    this.party.set(null);
+    this.partyMissing.set(false);
+    this.businessRefId.set('');
+    this.submitError.set('');
+    this.startedInstance = null;
+    this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+    this.loadFirstStep();
+  }
+
+  get isPerson(): boolean {
+    return this.directForm.value.typeCode === 'PERSON';
+  }
+
+  showError(field: string): boolean {
+    const control = this.directForm.get(field);
+    return !!control && control.touched && control.invalid;
   }
 
   onDirectSubmit(): void {
-    if (this.directForm.invalid) return;
+    if (this.directForm.invalid) {
+      this.directForm.markAllAsTouched();
+      return;
+    }
 
     this.directSubmitting.set(true);
     const val = this.directForm.value;
@@ -1392,12 +840,12 @@ export class PartyCreateComponent implements OnInit {
     this.partyService.createParty(req).subscribe({
       next: (res) => {
         this.directSubmitting.set(false);
-        this.notification.success(`Party ${res.data.displayName} provisioned successfully!`, 'Party Created');
+        this.notification.success(`${res.data.displayName} added`, val.typeCode === 'PERSON' ? 'Person added' : 'Organization added');
         this.router.navigate(['/party/people', res.data.referenceId]);
       },
       error: (err) => {
         this.directSubmitting.set(false);
-        this.notification.error(err.error?.message || 'Failed to create party', 'Error');
+        this.notification.error(err.error?.message || 'The party could not be added');
       }
     });
   }

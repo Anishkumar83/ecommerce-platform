@@ -50,6 +50,8 @@ Every state in the workflow graph represents a distinct phase of processing:
 | `DECISION` | Routing | Evaluates conditional rules and branches without human interaction. | Branching target states. |
 | `HUMAN_REVIEW` | Approval | Tasks routed to backoffice agents, compliance officers, or admins with approve/reject actions. | Terminal or change request states. |
 | `WAIT` | Lifecycle | Pauses instance execution until a duration expires or external event arrives. | Resumption state. |
+| `FORK` | Parallel | Initiates parallel execution branches. Synchronizes at corresponding JOIN. | JOIN (synchronization point). |
+| `JOIN` | Parallel | Synchronizes parallel branches (ALL, ANY, N_OF_M strategies). Auto-advances on merge. | Next state or terminal. |
 | `TERMINAL_SUCCESS`| Final | Happy-path terminal state. Marks instance status as `COMPLETED`. | None (Terminal). |
 | `TERMINAL_REJECT` | Final | Decline or cancellation terminal state. Marks instance status as `FAILED`. | None (Terminal). |
 
@@ -126,7 +128,79 @@ Automated states execute microservice calls configured in `execution`:
 
 ---
 
-## 6. Complete Valid Sample Document: Party Onboarding & KYC
+## 6. Failure Policy Specification (`FailurePolicyConfig`)
+
+Automated states (`SYSTEM_TASK`) can declare a `failurePolicy` to route execution on error, distinguishing business-level rejections from technical/infrastructure failures:
+
+```json
+{
+  "failurePolicy": {
+    "businessFailure": "COMPLIANCE_AUDIT",
+    "technicalFailure": "SYSTEM_TASK_RETRY_QUEUE",
+    "retryExhausted": "MANUAL_ESCALATION"
+  }
+}
+```
+
+| Property | Type | Mandatory | Description |
+| :--- | :--- | :--- | :--- |
+| `businessFailure` | `String` | No | State code (or policy string) to route to when the downstream service returns a business-rule rejection (e.g. validation failure, declined KYC). |
+| `technicalFailure` | `String` | No | State code (or policy string) to route to when the call fails for infrastructure reasons (timeout, 5xx, connection error) before retries are exhausted. |
+| `retryExhausted` | `String` | No | State code (or policy string) to route to once `retryPolicy.maxAttempts` has been exhausted without success. |
+
+---
+
+## 7. Retry Policy Specification (`RetryPolicyConfig`)
+
+Extends the basic `retryPolicy` shown in Section 5 with an explicit backoff `strategy` and jitter control to avoid thundering-herd retries against downstream services:
+
+```json
+{
+  "retryPolicy": {
+    "maxAttempts": 3,
+    "strategy": "EXPONENTIAL_BACKOFF",
+    "initialIntervalMs": 1000,
+    "multiplier": 2.0,
+    "maxIntervalMs": 5000,
+    "jitterFraction": 0.2
+  }
+}
+```
+
+| Property | Type | Values | Description |
+| :--- | :--- | :--- | :--- |
+| `strategy` | `String` | `FIXED`, `EXPONENTIAL_BACKOFF`, `LINEAR_BACKOFF`, `IMMEDIATE` | Backoff algorithm applied between retry attempts. |
+| `maxAttempts` | `Integer` | e.g. `3` | Maximum number of execution attempts before routing to `failurePolicy.retryExhausted`. |
+| `initialIntervalMs` | `Long` | e.g. `1000` | Delay before the first retry attempt. |
+| `multiplier` | `Double` | e.g. `2.0` | Growth factor applied per attempt under `EXPONENTIAL_BACKOFF`. |
+| `maxIntervalMs` | `Long` | e.g. `5000` | Upper bound on computed retry delay. |
+| `jitterFraction` | `Double` | `0.0`–`1.0` | Fraction of randomized jitter applied to the computed delay to desynchronize concurrent retries. |
+
+---
+
+## 8. Timer Specification (`TimerConfig`)
+
+`WAIT` states use `timerConfig` to declare when the instance should automatically resume, either after a fixed delay or on a cron schedule, with an explicit action to take if the timeout elapses before an external event arrives:
+
+```json
+{
+  "timerConfig": {
+    "delayMs": 86400000,
+    "cronExpression": null,
+    "timeoutAction": "ESCALATE_TO_REVIEW"
+  }
+}
+```
+
+| Property | Type | Mandatory | Description |
+| :--- | :--- | :--- | :--- |
+| `delayMs` | `Long` | No (one of `delayMs`/`cronExpression` required) | Fixed duration in milliseconds to wait before auto-resuming the instance. |
+| `cronExpression` | `String` | No (one of `delayMs`/`cronExpression` required) | Cron expression for scheduled resumption instead of a fixed delay. |
+| `timeoutAction` | `String` | No | State code or action code to invoke automatically if the wait period elapses without an external event. |
+
+---
+
+## 9. Complete Valid Sample Document: Party Onboarding & KYC
 
 ```json
 {

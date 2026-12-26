@@ -1,93 +1,49 @@
-/* ==========================================================================
-   DESIGN SYSTEM - TYPOGRAPHY
-   ========================================================================== */
+h1, .h1, h2, .h2, h3, .h3, h4, .h4 {
+  margin: 0;
+  color: var(--text-primary);
+  font-family: var(--font-family);
+  text-wrap: balance;
+}
 
 h1, .h1 {
-  font-size: var(--font-size-3xl);
-  font-weight: var(--font-weight-bold);
-  line-height: var(--line-height-tight);
-  color: var(--text-primary);
-  margin: 0;
-  letter-spacing: -0.025em;
-  text-wrap: balance;
-}
-
-h2, .h2 {
   font-size: var(--font-size-2xl);
-  font-weight: var(--font-weight-semibold);
+  font-weight: 650;
+  font-stretch: 94%;
   line-height: var(--line-height-tight);
-  color: var(--text-primary);
-  margin: 0;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
+  letter-spacing: -0.012em;
 }
 
-h3, .h3 {
-  font-size: var(--font-size-xl);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--line-height-normal);
-  color: var(--text-primary);
-  margin: 0;
-  letter-spacing: -0.015em;
-  text-wrap: balance;
-}
-
-h4, .h4 {
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--line-height-normal);
-  color: var(--text-primary);
-  margin: 0;
-  text-wrap: balance;
-}
+h2, .h2 { font-size: var(--font-size-xl); font-weight: 620; line-height: 1.3; letter-spacing: -0.006em; }
+h3, .h3 { font-size: var(--font-size-md); font-weight: 620; line-height: 1.4; }
+h4, .h4 { font-size: var(--font-size-base); font-weight: 600; line-height: 1.4; }
 
 p, .body {
+  margin: 0;
+  max-width: 68ch;
   font-size: var(--font-size-base);
-  font-weight: var(--font-weight-normal);
   line-height: var(--line-height-relaxed);
   color: var(--text-secondary);
-  margin: 0;
-  text-wrap: pretty;
-  max-width: 80ch;
   overflow-wrap: break-word;
-}
-
-.body-sm {
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-normal);
-  line-height: var(--line-height-normal);
-  color: var(--text-secondary);
   text-wrap: pretty;
-  overflow-wrap: break-word;
 }
 
-.caption {
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-medium);
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
+.body-sm { font-size: var(--font-size-sm); line-height: var(--line-height-normal); color: var(--text-secondary); }
+.caption { font-size: var(--font-size-xs); color: var(--text-muted); }
 
-.font-mono {
+/* Reference IDs and codes. Shown as quiet secondary text, not as links. */
+.font-mono, .ref, code {
   font-family: var(--font-mono);
-  font-size: 0.85em;
+  font-size: 0.92em;
+  letter-spacing: -0.01em;
 }
+.ref { color: var(--text-muted); font-size: var(--font-size-xs); overflow-wrap: anywhere; }
 
-.text-primary {
-  color: var(--text-primary) !important;
-}
-
-.text-secondary {
-  color: var(--text-secondary) !important;
-}
-
-.text-muted {
-  color: var(--text-muted) !important;
-}
-
-.text-truncate {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+.num { font-variant-numeric: tabular-nums; }
+.text-primary { color: var(--text-primary) !important; }
+.text-secondary { color: var(--text-secondary) !important; }
+.text-muted { color: var(--text-muted) !important; }
+.text-success { color: var(--color-success) !important; }
+.text-warning { color: var(--color-warning) !important; }
+.text-danger { color: var(--color-danger) !important; }
+.text-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

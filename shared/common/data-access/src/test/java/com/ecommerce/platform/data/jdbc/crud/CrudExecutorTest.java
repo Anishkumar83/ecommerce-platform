@@ -1,7 +1,7 @@
 package com.ecommerce.platform.data.jdbc.crud;
 
 import com.ecommerce.platform.data.dialect.PostgresDialect;
-import com.ecommerce.platform.data.exception.DataAccessConstraintException;
+import com.ecommerce.platform.data.exception.DataAccessOptimisticLockException;
 import com.ecommerce.platform.data.jdbc.query.JdbcQueryExecutor;
 import com.ecommerce.platform.data.jdbc.query.JdbcQueryExecutorImpl;
 import com.ecommerce.platform.data.jdbc.update.JdbcUpdateExecutor;
@@ -101,7 +101,7 @@ class CrudExecutorTest {
         // Outdated entity with old version 0
         TestEntity staleEntity = new TestEntity(id, "Stale Update", 0L);
 
-        assertThrows(DataAccessConstraintException.class, () ->
+        assertThrows(DataAccessOptimisticLockException.class, () ->
                 crudExecutor.update(staleEntity, metadata, true));
     }
 

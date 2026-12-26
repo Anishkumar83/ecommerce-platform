@@ -4,7 +4,7 @@ import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.workflow.domain.WorkflowInstanceAudit;
 import com.ecommerce.platform.workflow.dto.request.WorkflowAuditDetailRequest;
 import com.ecommerce.platform.workflow.dto.request.WorkflowAuditSearchRequest;
-import com.ecommerce.platform.workflow.dto.response.PageDto;
+import com.ecommerce.platform.web.dto.response.PageDto;
 import com.ecommerce.platform.workflow.dto.response.WorkflowInstanceAuditResponse;
 import com.ecommerce.platform.workflow.exception.WorkflowException;
 import com.ecommerce.platform.workflow.repository.WorkflowInstanceAuditRepository;

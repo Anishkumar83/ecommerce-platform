@@ -1,5 +1,7 @@
 package com.ecommerce.platform.party.repository;
 
+import com.ecommerce.platform.party.dto.response.DailyPartyCount;
+import java.util.List;
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.party.domain.Party;
 import com.ecommerce.platform.party.dto.request.PartySearchRequest;
@@ -25,6 +27,9 @@ public interface PartyRepository {
     PageResult<Party> search(PartySearchRequest searchRequest);
 
     long countTotalParties();
+
+    /** One entry per day for the last 30 days, oldest first. */
+    List<DailyPartyCount> getDailyGrowth();
 
     long countByTypeCode(String typeCode);
 

@@ -1,8 +1,12 @@
 package com.ecommerce.platform.party.repository;
 
+import com.ecommerce.platform.data.jdbc.crud.CrudExecutor;
+import com.ecommerce.platform.data.jdbc.crud.TableMetadata;
 import com.ecommerce.platform.data.jdbc.query.JdbcQueryExecutor;
 import com.ecommerce.platform.data.jdbc.update.JdbcUpdateExecutor;
+import com.ecommerce.platform.data.support.Timestamps;
 import com.ecommerce.platform.party.domain.PartyRole;
+import com.ecommerce.platform.party.exception.OptimisticLockException;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.springframework.jdbc.core.RowMapper;
@@ -18,6 +22,7 @@ import java.util.Optional;
 @NoArgsConstructor
 public class PartyRoleRepositoryImpl implements PartyRoleRepository {
 
+    private CrudExecutor<PartyRole, Long> crudExecutor;
     private JdbcQueryExecutor jdbcQueryExecutor;
     private JdbcUpdateExecutor jdbcUpdateExecutor;
 
@@ -39,12 +44,32 @@ public class PartyRoleRepositoryImpl implements PartyRoleRepository {
         return r;
     };
 
+    private static final TableMetadata<PartyRole, Long> METADATA = TableMetadata.<PartyRole, Long>builder()
+            .tableName("party_mgmt.party_role")
+            .idExtractor(PartyRole::getId)
+            .versionColumnName("version")
+            .versionExtractor(PartyRole::getVersion)
+            .columnExtractor(PartyRoleRepositoryImpl::insertColumns)
+            .rowMapper(ROW_MAPPER)
+            .build();
+
+    private static Map<String, Object> insertColumns(PartyRole partyRole) {
+        Map<String, Object> columns = new HashMap<>();
+        columns.put("reference_id", partyRole.getReferenceId());
+        columns.put("party_id", partyRole.getPartyId());
+        columns.put("role_code", partyRole.getRoleCode());
+        columns.put("status_code", partyRole.getStatusCode());
+        columns.put("active_code", partyRole.getActiveCode());
+        columns.put("version", partyRole.getVersion());
+        columns.put("created_at", Timestamps.toTimestamp(partyRole.getCreatedAt()));
+        columns.put("updated_at", Timestamps.toTimestamp(partyRole.getUpdatedAt()));
+        columns.put("created_by", partyRole.getCreatedBy());
+        columns.put("updated_by", partyRole.getUpdatedBy());
+        return columns;
+    }
+
     @Override
     public PartyRole save(PartyRole partyRole) {
-        String sql = "INSERT INTO party_mgmt.party_role (reference_id, party_id, role_code, status_code, active_code, " +
-                "version, created_at, updated_at, created_by, updated_by) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id";
-
         Instant now = Instant.now();
         if (partyRole.getCreatedAt() == null) partyRole.setCreatedAt(now);
         if (partyRole.getUpdatedAt() == null) partyRole.setUpdatedAt(now);
@@ -54,21 +79,7 @@ public class PartyRoleRepositoryImpl implements PartyRoleRepository {
         if (partyRole.getCreatedBy() == null) partyRole.setCreatedBy("SYSTEM");
         if (partyRole.getUpdatedBy() == null) partyRole.setUpdatedBy("SYSTEM");
 
-        Long id = jdbcQueryExecutor.queryForObject(
-                sql,
-                (rs, rowNum) -> rs.getLong(1),
-                partyRole.getReferenceId(),
-                partyRole.getPartyId(),
-                partyRole.getRoleCode(),
-                partyRole.getStatusCode(),
-                partyRole.getActiveCode(),
-                partyRole.getVersion(),
-                Timestamp.from(partyRole.getCreatedAt()),
-                Timestamp.from(partyRole.getUpdatedAt()),
-                partyRole.getCreatedBy(),
-                partyRole.getUpdatedBy()
-        );
-        partyRole.setId(id);
+        partyRole.setId(crudExecutor.create(partyRole, METADATA));
         return partyRole;
     }
 
@@ -76,13 +87,12 @@ public class PartyRoleRepositoryImpl implements PartyRoleRepository {
     public int updateStatus(Long id, String statusCode, String activeCode, Long expectedVersion) {
         String sql = "UPDATE party_mgmt.party_role SET status_code = ?, active_code = ?, version = version + 1, " +
                 "updated_at = CURRENT_TIMESTAMP WHERE id = ? AND version = ?";
-        return jdbcUpdateExecutor.update(sql, statusCode, activeCode, id, expectedVersion);
+        return OptimisticLockException.requireUpdated(jdbcUpdateExecutor.update(sql, statusCode, activeCode, id, expectedVersion), "party role", id);
     }
 
     @Override
     public Optional<PartyRole> findById(Long id) {
-        String sql = "SELECT * FROM party_mgmt.party_role WHERE id = ?";
-        return jdbcQueryExecutor.queryForOptional(sql, ROW_MAPPER, id);
+        return crudExecutor.findById(id, METADATA);
     }
 
     @Override

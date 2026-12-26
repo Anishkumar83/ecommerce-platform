@@ -15,8 +15,8 @@
     </bean>
 
     <bean id="workflowInstanceRepository" class="com.ecommerce.platform.workflow.repository.WorkflowInstanceRepositoryImpl" depends-on="flyway">
+        <property name="crudExecutor" ref="crudExecutor"/>
         <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
-        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
         <property name="paginationExecutor" ref="paginationExecutor"/>
     </bean>
 
@@ -43,7 +43,7 @@
     <!-- ======================================================== -->
 
     <!-- Mints short-lived service tokens so outbound SYSTEM_TASK calls to other
-         services are authenticated -- see docs/adr/README.md ADR-0004 and
+         services are authenticated - see docs/adr/README.md ADR-0004 and
          docs/GAPS_AND_IMPROVEMENTS.md item A1. -->
     <bean id="serviceTokenIssuer" class="com.ecommerce.platform.workflow.security.ServiceTokenIssuer">
         <property name="serviceName" value="workflow-service"/>

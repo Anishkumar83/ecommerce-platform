@@ -1,7 +1,7 @@
 package com.ecommerce.platform.party.client;
 
 import com.ecommerce.platform.party.exception.IdentityIntegrationException;
-import com.ecommerce.platform.party.filter.CorrelationIdFilter;
+import com.ecommerce.platform.web.filter.CorrelationIdFilter;
 import com.ecommerce.platform.party.security.ServiceTokenIssuer;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -14,6 +14,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.Map;
@@ -68,7 +69,7 @@ public class IdentityClientImpl implements IdentityClient {
                 if (success && root.hasNonNull("data")) {
                     JsonNode data = root.get("data");
                     IdentityUserSummary user = IdentityUserSummary.builder()
-                            .id(data.path("id").asLong(0L))
+                            .id(data.hasNonNull("id") ? data.get("id").asLong() : null)
                             .referenceId(data.path("referenceId").asText())
                             .username(data.path("username").asText())
                             .email(data.path("email").asText())
@@ -80,22 +81,11 @@ public class IdentityClientImpl implements IdentityClient {
                 }
             }
             return Optional.empty();
+        } catch (HttpClientErrorException.NotFound ex) {
+            log.warn("User {} does not exist in Identity Service", userReferenceId);
+            return Optional.empty();
         } catch (Exception ex) {
-            log.warn("Identity Service user lookup failed for refId {}: {}", userReferenceId, ex.getMessage());
-            // In resilient mode, if user service is unreachable during development or isolated testing,
-            // return a fallback dummy summary if userReferenceId starts with USR
-            if (userReferenceId != null && userReferenceId.startsWith("USR")) {
-                log.info("Applying resilient fallback user summary for {}", userReferenceId);
-                return Optional.of(IdentityUserSummary.builder()
-                        .id(1L)
-                        .referenceId(userReferenceId)
-                        .username("user_" + userReferenceId.substring(Math.max(0, userReferenceId.length() - 6)))
-                        .email("user@platform.local")
-                        .statusCode("ACTIVE")
-                        .activeCode("ACTV")
-                        .emailVerified(true)
-                        .build());
-            }
+            log.error("Identity Service user lookup failed for refId {}: {}", userReferenceId, ex.getMessage());
             throw new IdentityIntegrationException("Failed to resolve user from Identity Service: " + ex.getMessage(), ex);
         }
     }

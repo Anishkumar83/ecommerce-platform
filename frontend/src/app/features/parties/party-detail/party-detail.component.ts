@@ -1,1859 +1,1312 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
+import { DatePipe } from '@angular/common';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { AbstractControl, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterModule } from '@angular/router';
-import { FormsModule } from '@angular/forms';
-import { forkJoin, of, catchError } from 'rxjs';
-import { PartyService } from '../../../core/services/party.service';
-import { NotificationService } from '../../../core/services/notification.service';
+import { map, Observable } from 'rxjs';
 import {
-  Party,
-  PartyRole,
-  PartyUser,
-  PartyContact,
-  PartyAddress,
-  PartyRelation,
-  PartyWorkflow,
-  PartyAudit,
-  PartyStatusRequest,
-  AssignPartyRoleRequest,
-  RevokePartyRoleRequest,
-  AssociatePartyUserRequest,
-  UnassociatePartyUserRequest,
-  SavePartyContactRequest,
-  SavePartyAddressRequest,
-  CreatePartyRelationRequest,
-  PartyWorkflowActionRequest,
+  AddressType,
   ContactType,
-  AddressType
+  Party,
+  PartyAddress,
+  PartyAudit,
+  PartyContact,
+  PartyRelation,
 } from '../../../core/models/party.models';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
-import { TabsComponent, TabItem } from '../../../shared/components/tabs/tabs.component';
+import { NotificationService } from '../../../core/services/notification.service';
+import { PartyService } from '../../../core/services/party.service';
+import { UserService } from '../../../core/services/user.service';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { DataTableComponent, TableColumn } from '../../../shared/components/data-table/data-table.component';
+import { DrawerComponent } from '../../../shared/components/drawer/drawer.component';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { ModalComponent } from '../../../shared/components/modal/modal.component';
+import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { SkeletonComponent } from '../../../shared/components/skeleton/skeleton.component';
+import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { TabItem, TabsComponent } from '../../../shared/components/tabs/tabs.component';
+import { LabelPipe } from '../../../shared/pipes/label.pipe';
+import { kycLabel, PARTY_ROLES, PARTY_STATUSES, statusLabel, typeLabel } from '../party-list/party-labels';
+import { PickerRecord, RecordPickerComponent } from './record-picker.component';
+
+type Dialog = 'details' | 'status' | 'role' | 'user' | 'contact' | 'address' | 'relation';
+
+interface Confirmation {
+  title: string;
+  message: string;
+  action: string;
+  done: string;
+  request: Observable<unknown>;
+}
+
+const required = (value = '') => [value, [Validators.required, Validators.pattern(/\S/)]] as [string, any[]];
 
 @Component({
   selector: 'app-party-detail',
   standalone: true,
   imports: [
-    CommonModule,
+    AvatarComponent,
+    DatePipe,
     RouterModule,
     FormsModule,
+    ReactiveFormsModule,
     PageHeaderComponent,
     StatusBadgeComponent,
     TabsComponent,
-    ModalComponent
+    DataTableComponent,
+    ModalComponent,
+    DrawerComponent,
+    ConfirmDialogComponent,
+    SkeletonComponent,
+    IconComponent,
+    LabelPipe,
+    RecordPickerComponent,
   ],
   template: `
-    <div class="party-detail-page animate-fade-in">
-      @if (loading()) {
-        <div class="loading-state surface-card">
-          <div class="spinner"></div>
-          <p>Loading party record from PostgreSQL store...</p>
-        </div>
-      } @else if (!party()) {
-        <div class="empty-state-card surface-card">
-          <h3>Party Not Found</h3>
-          <p>The party with reference ID "{{ refId }}" could not be located.</p>
-          <a routerLink="/party/people" class="btn btn-primary btn-sm">Return to Parties</a>
-        </div>
-      } @else {
-        <!-- Page Header -->
+    <div class="page">
+      @if (party(); as p) {
         <app-page-header
-          [title]="party()!.displayName"
-          [subtitle]="'Reference ID: ' + party()!.referenceId"
-          [breadcrumbs]="[
-            { label: 'Dashboard', url: '/party/dashboard' },
-            { label: 'Parties', url: '/party/people' },
-            { label: party()!.displayName }
-          ]"
+          [title]="p.displayName"
+          [breadcrumbs]="[{ label: 'People and organizations', url: '/party/people' }, { label: p.displayName }]"
         >
-          <div class="header-action-btns">
-            <button type="button" class="btn btn-secondary btn-sm" (click)="openStatusModal()">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon-svg">
-                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-              </svg>
-              Update Status
-            </button>
-            <button type="button" class="btn btn-primary btn-sm" (click)="activeTab.set('workflow')">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon-svg">
-                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
-              </svg>
-              Workflow Engine
-            </button>
-          </div>
+          <app-avatar lead [name]="p.displayName" [squared]="p.typeCode === 'ENTITY'" [size]="52" />
+          <span meta class="flex flex-wrap items-center gap-3">
+            <app-status-badge [status]="p.statusCode" [customLabel]="statusLabel(p.statusCode)" />
+            <span class="ref">{{ p.referenceId }}</span>
+          </span>
+          <button type="button" class="btn btn-secondary" (click)="openDetails(p)">Edit names</button>
+          <button type="button" class="btn btn-primary" (click)="openStatus(p)">Change status</button>
         </app-page-header>
 
-        <!-- Executive Banner -->
-        <div class="surface-card profile-banner">
-          <div class="profile-avatar" [ngClass]="party()!.typeCode === 'PERSON' ? 'avatar-person' : 'avatar-entity'">
-            @if (party()!.typeCode === 'PERSON') {
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                <circle cx="12" cy="7" r="4"/>
-              </svg>
-            } @else {
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="2" y="7" width="20" height="14" rx="2" ry="2"/>
-                <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
-              </svg>
-            }
-          </div>
-
-          <div class="profile-info">
-            <div class="profile-title-row">
-              <h2 class="profile-display-name">{{ party()!.displayName }}</h2>
-              <app-status-badge [status]="party()!.typeCode"></app-status-badge>
-              <app-status-badge [status]="party()!.statusCode"></app-status-badge>
-              <app-status-badge [status]="party()!.kycStatus"></app-status-badge>
+        <section class="panel panel-body" aria-label="Summary">
+          <dl class="facts">
+            <div>
+              <dt>Type</dt>
+              <dd>{{ typeLabel(p.typeCode) }}</dd>
             </div>
-            @if (party()!.legalName) {
-              <div class="legal-name-sub">Legal: {{ party()!.legalName }}</div>
-            }
-            <div class="meta-pills-row">
-              <span class="meta-pill font-mono">ID: {{ party()!.referenceId }}</span>
-              <span class="meta-pill">STEP: {{ party()!.workflowStep }}</span>
-              <span class="meta-pill">VERSION: v{{ party()!.version }}</span>
-              <span class="meta-pill text-secondary">Created: {{ party()!.createdAt | date:'mediumDate' }}</span>
+            <div>
+              <dt>Legal name</dt>
+              <dd>{{ p.legalName || 'Not recorded' }}</dd>
             </div>
-          </div>
-        </div>
+            <div>
+              <dt>Verification</dt>
+              <dd>{{ kycLabel(p.kycStatus) }}</dd>
+            </div>
+            <div>
+              <dt>Onboarding step</dt>
+              <dd>{{ p.workflowStep | label }}</dd>
+            </div>
+            <div>
+              <dt>Added</dt>
+              <dd>{{ p.createdAt | date: 'd MMM y, HH:mm' }}</dd>
+            </div>
+            <div>
+              <dt>Last changed</dt>
+              <dd>{{ p.updatedAt | date: 'd MMM y, HH:mm' }}</dd>
+            </div>
+          </dl>
+        </section>
 
-        <!-- 8 Tabs Navigation -->
-        <app-tabs
-          [tabs]="tabs"
-          [activeTab]="activeTab()"
-          (tabChange)="onTabChange($event)"
-        ></app-tabs>
+        <app-tabs [tabs]="tabs()" [activeTab]="activeTab()" (tabChange)="onTabChange($event)" />
 
-        <!-- TAB 1: OVERVIEW -->
-        @if (activeTab() === 'overview') {
-          <div class="tab-pane animate-fade-in">
-            <div class="overview-grid">
-              <div class="surface-card info-section">
-                <h3 class="section-title">Identity & Governance Details</h3>
-                <div class="info-rows">
-                  <div class="info-row">
-                    <span class="info-label">Internal Reference:</span>
-                    <span class="info-value font-mono">{{ party()!.referenceId }}</span>
-                  </div>
-                  <div class="info-row">
-                    <span class="info-label">Classification:</span>
-                    <span class="info-value">{{ party()!.typeCode }}</span>
-                  </div>
-                  <div class="info-row">
-                    <span class="info-label">Display Name:</span>
-                    <span class="info-value font-weight-semibold">{{ party()!.displayName }}</span>
-                  </div>
-                  <div class="info-row">
-                    <span class="info-label">Legal Name:</span>
-                    <span class="info-value">{{ party()!.legalName || '&mdash;' }}</span>
-                  </div>
-                  <div class="info-row">
-                    <span class="info-label">Lifecycle Status:</span>
-                    <span class="info-value">
-                      <app-status-badge [status]="party()!.statusCode"></app-status-badge>
-                    </span>
-                  </div>
-                  <div class="info-row">
-                    <span class="info-label">Active State:</span>
-                    <span class="info-value">
-                      <app-status-badge [status]="party()!.activeCode"></app-status-badge>
-                    </span>
-                  </div>
-                  <div class="info-row">
-                    <span class="info-label">KYC Verification:</span>
-                    <span class="info-value">
-                      <app-status-badge [status]="party()!.kycStatus"></app-status-badge>
-                    </span>
-                  </div>
-                  <div class="info-row">
-                    <span class="info-label">Workflow Step:</span>
-                    <span class="info-value font-mono">{{ party()!.workflowStep }}</span>
-                  </div>
-                  <div class="info-row">
-                    <span class="info-label">Record Version:</span>
-                    <span class="info-value font-mono">v{{ party()!.version }}</span>
-                  </div>
-                </div>
+        @switch (activeTab()) {
+          @case ('roles') {
+            <app-data-table
+              [columns]="roleColumns"
+              [data]="p.roles ?? []"
+              [showPagination]="false"
+              emptyTitle="No roles yet"
+              emptyDescription="Assign a role to say what this party does on the platform."
+            >
+              <div toolbar class="panel-head">
+                <h2>Roles</h2>
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  [disabled]="!assignableRoles().length"
+                  (click)="openRole()"
+                >
+                  Assign role
+                </button>
               </div>
-
-              <div class="surface-card info-section">
-                <h3 class="section-title">Ecosystem Summary</h3>
-                <div class="summary-stats-box">
-                  <div class="stat-mini">
-                    <span class="stat-mini-val">{{ party()!.roles?.length ?? 0 }}</span>
-                    <span class="stat-mini-lbl">Assigned Roles</span>
-                  </div>
-                  <div class="stat-mini">
-                    <span class="stat-mini-val">{{ party()!.users?.length ?? 0 }}</span>
-                    <span class="stat-mini-lbl">IAM Delegates</span>
-                  </div>
-                  <div class="stat-mini">
-                    <span class="stat-mini-val">{{ party()!.contacts?.length ?? 0 }}</span>
-                    <span class="stat-mini-lbl">Contacts</span>
-                  </div>
-                  <div class="stat-mini">
-                    <span class="stat-mini-val">{{ party()!.addresses?.length ?? 0 }}</span>
-                    <span class="stat-mini-lbl">Addresses</span>
-                  </div>
-                  <div class="stat-mini">
-                    <span class="stat-mini-val">{{ relations().length }}</span>
-                    <span class="stat-mini-lbl">Relationships</span>
-                  </div>
-                </div>
-
-                <div class="timestamps-box">
-                  <div class="ts-row">
-                    <span class="ts-lbl">Created At:</span>
-                    <span class="ts-val">{{ party()!.createdAt | date:'medium' }}</span>
-                  </div>
-                  <div class="ts-row">
-                    <span class="ts-lbl">Last Updated:</span>
-                    <span class="ts-val">{{ party()!.updatedAt | date:'medium' }}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        }
-
-        <!-- TAB 2: ROLES -->
-        @if (activeTab() === 'roles') {
-          <div class="tab-pane animate-fade-in">
-            <div class="tab-action-bar">
-              <div>
-                <h3 class="tab-heading">Assigned Business Roles</h3>
-                <p class="tab-subheading">Commercial capabilities enabled for this party across e-commerce domains</p>
-              </div>
-              <button type="button" class="btn btn-primary btn-sm" (click)="roleModalOpen.set(true)">
-                Assign Role
-              </button>
-            </div>
-
-            <div class="surface-card table-wrapper">
-              <table class="detail-data-table">
-                <thead>
-                  <tr>
-                    <th>ROLE CODE</th>
-                    <th>STATUS</th>
-                    <th>ACTIVE</th>
-                    <th>ASSIGNED DATE</th>
-                    <th>ACTIONS</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (r of party()!.roles; track r.referenceId) {
-                    <tr>
-                      <td>
-                        <app-status-badge [status]="r.roleCode"></app-status-badge>
-                      </td>
-                      <td>
-                        <app-status-badge [status]="r.statusCode"></app-status-badge>
-                      </td>
-                      <td>
-                        <app-status-badge [status]="r.activeCode"></app-status-badge>
-                      </td>
-                      <td class="text-xs text-secondary">{{ r.createdAt | date:'medium' }}</td>
-                      <td>
-                        <button
-                          type="button"
-                          class="btn-revoke"
-                          (click)="revokeRole(r.roleCode)"
-                          title="Revoke Role"
-                        >
-                          Revoke
-                        </button>
-                      </td>
-                    </tr>
+              <ng-template #cellTemplate let-val let-row="row" let-col="column">
+                @switch (col.key) {
+                  @case ('roleCode') {
+                    <span class="cell-main">{{ val | label }}</span>
                   }
-                  @if (!party()!.roles || party()!.roles!.length === 0) {
-                    <tr>
-                      <td colspan="5" class="empty-table-msg">No commercial roles assigned to this party yet.</td>
-                    </tr>
+                  @case ('statusCode') {
+                    <app-status-badge [status]="val" />
                   }
-                </tbody>
-              </table>
-            </div>
-          </div>
-        }
-
-        <!-- TAB 3: USERS (IAM Associations) -->
-        @if (activeTab() === 'users') {
-          <div class="tab-pane animate-fade-in">
-            <div class="tab-action-bar">
-              <div>
-                <h3 class="tab-heading">Associated IAM Users</h3>
-                <p class="tab-subheading">Authentication users bound to this party with delegation authority</p>
-              </div>
-              <button type="button" class="btn btn-primary btn-sm" (click)="userModalOpen.set(true)">
-                Associate User
-              </button>
-            </div>
-
-            <div class="surface-card table-wrapper">
-              <table class="detail-data-table">
-                <thead>
-                  <tr>
-                    <th>USER REF ID</th>
-                    <th>USERNAME / EMAIL</th>
-                    <th>RELATION CODE</th>
-                    <th>STATUS</th>
-                    <th>ACTIVE</th>
-                    <th>ACTIONS</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (u of party()!.users; track u.referenceId) {
-                    <tr>
-                      <td class="font-mono text-primary">{{ u.userReferenceId }}</td>
-                      <td>
-                        <div class="user-cell-meta">
-                          <span class="user-uname">{{ u.username || 'IAM User' }}</span>
-                          @if (u.userEmail) {
-                            <span class="user-eml">{{ u.userEmail }}</span>
-                          }
-                        </div>
-                      </td>
-                      <td>
-                        <app-status-badge [status]="u.relationCode"></app-status-badge>
-                      </td>
-                      <td>
-                        <app-status-badge [status]="u.statusCode"></app-status-badge>
-                      </td>
-                      <td>
-                        <app-status-badge [status]="u.activeCode"></app-status-badge>
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          class="btn-revoke"
-                          (click)="unassociateUser(u.userReferenceId, u.relationCode)"
-                          title="Remove User Binding"
-                        >
-                          Remove
-                        </button>
-                      </td>
-                    </tr>
+                  @case ('createdAt') {
+                    <span class="nowrap">{{ val | date: 'd MMM y, HH:mm' }}</span>
                   }
-                  @if (!party()!.users || party()!.users!.length === 0) {
-                    <tr>
-                      <td colspan="6" class="empty-table-msg">No IAM users associated with this party.</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </div>
-        }
-
-        <!-- TAB 4: CONTACTS -->
-        @if (activeTab() === 'contacts') {
-          <div class="tab-pane animate-fade-in">
-            <div class="tab-action-bar">
-              <div>
-                <h3 class="tab-heading">Communication Contacts</h3>
-                <p class="tab-subheading">Email, mobile, and phone communication channels</p>
-              </div>
-              <button type="button" class="btn btn-primary btn-sm" (click)="contactModalOpen.set(true)">
-                Add Contact
-              </button>
-            </div>
-
-            <div class="surface-card table-wrapper">
-              <table class="detail-data-table">
-                <thead>
-                  <tr>
-                    <th>TYPE</th>
-                    <th>CONTACT VALUE</th>
-                    <th>PRIMARY</th>
-                    <th>VERIFIED</th>
-                    <th>STATUS</th>
-                    <th>ACTIONS</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (c of party()!.contacts; track c.referenceId) {
-                    <tr>
-                      <td>
-                        <span class="font-weight-semibold">{{ c.contactType }}</span>
-                      </td>
-                      <td class="font-mono">{{ c.contactValue }}</td>
-                      <td>
-                        @if (c.isPrimary) {
-                          <span class="badge-primary-flag">PRIMARY</span>
-                        } @else {
-                          <span class="text-secondary text-xs">&mdash;</span>
-                        }
-                      </td>
-                      <td>
-                        <app-status-badge [status]="c.isVerified ? 'VERIFIED' : 'PENDING'"></app-status-badge>
-                      </td>
-                      <td>
-                        <app-status-badge [status]="c.statusCode"></app-status-badge>
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          class="btn-revoke"
-                          (click)="deleteContact(c.referenceId)"
-                          title="Delete Contact"
-                        >
-                          Delete
-                        </button>
-                      </td>
-                    </tr>
-                  }
-                  @if (!party()!.contacts || party()!.contacts!.length === 0) {
-                    <tr>
-                      <td colspan="6" class="empty-table-msg">No contact channels configured.</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </div>
-        }
-
-        <!-- TAB 5: ADDRESSES -->
-        @if (activeTab() === 'addresses') {
-          <div class="tab-pane animate-fade-in">
-            <div class="tab-action-bar">
-              <div>
-                <h3 class="tab-heading">Addresses & Locations</h3>
-                <p class="tab-subheading">Physical locations, billing, shipping, and legal entity registrations</p>
-              </div>
-              <button type="button" class="btn btn-primary btn-sm" (click)="addressModalOpen.set(true)">
-                Add Address
-              </button>
-            </div>
-
-            <div class="addresses-grid">
-              @for (a of party()!.addresses; track a.referenceId) {
-                <div class="surface-card address-card" [class.is-primary-addr]="a.isPrimary">
-                  <div class="addr-header">
-                    <span class="addr-type">{{ a.addressType }}</span>
-                    @if (a.isPrimary) {
-                      <span class="badge-primary-flag">PRIMARY</span>
-                    }
-                    <button
-                      type="button"
-                      class="btn-delete-addr"
-                      (click)="deleteAddress(a.referenceId)"
-                      title="Delete Address"
-                    >
-                      &times;
-                    </button>
-                  </div>
-                  <div class="addr-body">
-                    <div class="addr-line">{{ a.addressLine1 }}</div>
-                    @if (a.addressLine2) {
-                      <div class="addr-line text-secondary">{{ a.addressLine2 }}</div>
-                    }
-                    <div class="addr-line">
-                      {{ a.city }}@if (a.state) {, {{ a.state }}} {{ a.postalCode }}
-                    </div>
-                    <div class="addr-line country-code font-mono">{{ a.countryCode }}</div>
-                  </div>
-                  <div class="addr-footer">
-                    <app-status-badge [status]="a.statusCode"></app-status-badge>
-                    <span class="text-xs text-secondary">{{ a.createdAt | date:'shortDate' }}</span>
-                  </div>
-                </div>
-              }
-              @if (!party()!.addresses || party()!.addresses!.length === 0) {
-                <div class="surface-card empty-card full-span">
-                  <p>No physical or registered addresses found for this party.</p>
-                </div>
-              }
-            </div>
-          </div>
-        }
-
-        <!-- TAB 6: RELATIONSHIPS -->
-        @if (activeTab() === 'relationships') {
-          <div class="tab-pane animate-fade-in">
-            <div class="tab-action-bar">
-              <div>
-                <h3 class="tab-heading">Role-Aware Party Relationships</h3>
-                <p class="tab-subheading">Parent-subsidiary, agency, merchant, or supplier linkages</p>
-              </div>
-              <button type="button" class="btn btn-primary btn-sm" (click)="relationModalOpen.set(true)">
-                Create Relationship
-              </button>
-            </div>
-
-            <div class="surface-card table-wrapper">
-              <table class="detail-data-table">
-                <thead>
-                  <tr>
-                    <th>FROM PARTY</th>
-                    <th>FROM ROLE</th>
-                    <th>RELATIONSHIP</th>
-                    <th>TO ROLE</th>
-                    <th>TO PARTY</th>
-                    <th>STATUS</th>
-                    <th>EFFECTIVE</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (rel of relations(); track rel.referenceId) {
-                    <tr>
-                      <td>
-                        <span class="party-link" [class.text-primary]="rel.fromPartyReferenceId === party()!.referenceId">
-                          {{ rel.fromPartyName || rel.fromPartyReferenceId }}
-                        </span>
-                      </td>
-                      <td>
-                        <app-status-badge [status]="rel.fromRoleCode"></app-status-badge>
-                      </td>
-                      <td>
-                        <span class="rel-tag">{{ rel.relationCode }}</span>
-                      </td>
-                      <td>
-                        <app-status-badge [status]="rel.toRoleCode"></app-status-badge>
-                      </td>
-                      <td>
-                        <span class="party-link" [class.text-primary]="rel.toPartyReferenceId === party()!.referenceId">
-                          {{ rel.toPartyName || rel.toPartyReferenceId }}
-                        </span>
-                      </td>
-                      <td>
-                        <app-status-badge [status]="rel.statusCode"></app-status-badge>
-                      </td>
-                      <td class="text-xs text-secondary">
-                        {{ rel.effectiveFrom | date:'shortDate' }} &rarr; {{ rel.effectiveTo ? (rel.effectiveTo | date:'shortDate') : 'Permanent' }}
-                      </td>
-                    </tr>
-                  }
-                  @if (relations().length === 0) {
-                    <tr>
-                      <td colspan="7" class="empty-table-msg">No relationships configured for this party.</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </div>
-        }
-
-        <!-- TAB 7: WORKFLOW ENGINE -->
-        @if (activeTab() === 'workflow') {
-          <div class="tab-pane animate-fade-in">
-            <div class="tab-action-bar">
-              <div>
-                <h3 class="tab-heading">KYC & Onboarding Workflow Engine</h3>
-                <p class="tab-subheading">Finite state machine transitions and compliance governance</p>
-              </div>
-              <button type="button" class="btn btn-secondary btn-sm" (click)="loadWorkflow()">
-                Refresh Workflow State
-              </button>
-            </div>
-
-            @if (workflow()) {
-              <div class="workflow-card surface-card">
-                <div class="wf-status-header">
-                  <div class="wf-status-item">
-                    <span class="wf-label">Current Status</span>
-                    <app-status-badge [status]="workflow()!.currentStatus"></app-status-badge>
-                  </div>
-                  <div class="wf-status-item">
-                    <span class="wf-label">Workflow Step</span>
-                    <span class="wf-step-pill font-mono">{{ workflow()!.currentStep }}</span>
-                  </div>
-                  <div class="wf-status-item">
-                    <span class="wf-label">KYC Status</span>
-                    <app-status-badge [status]="workflow()!.kycStatus"></app-status-badge>
-                  </div>
-                  <div class="wf-status-item">
-                    <span class="wf-label">KYC Mandated</span>
-                    <span class="font-weight-semibold">{{ workflow()!.kycRequired ? 'REQUIRED' : 'EXEMPT' }}</span>
-                  </div>
-                </div>
-
-                <div class="wf-actions-section">
-                  <h4 class="wf-action-title">Available Governance Transitions:</h4>
-                  <div class="wf-action-buttons">
-                    @for (act of workflow()!.availableActions; track act) {
+                  @case ('actions') {
+                    @if (row.activeCode === 'ACTV') {
                       <button
                         type="button"
-                        class="btn-wf-action"
-                        [ngClass]="getWfBtnClass(act)"
-                        [disabled]="submitting()"
-                        (click)="executeWorkflowAction(act)"
+                        class="btn-icon"
+                        title="Revoke role"
+                        [attr.aria-label]="'Revoke the ' + (row.roleCode | label) + ' role'"
+                        (click)="revokeRole(row.roleCode)"
                       >
-                        {{ act }}
+                        <app-icon name="ban" />
                       </button>
                     }
-                    @if (!workflow()!.availableActions || workflow()!.availableActions.length === 0) {
-                      <p class="text-secondary text-sm">No actions currently permitted in state {{ workflow()!.currentStatus }}.</p>
-                    }
-                  </div>
-                </div>
+                  }
+                }
+              </ng-template>
+            </app-data-table>
+          }
+
+          @case ('addresses') {
+            <app-data-table
+              [columns]="addressColumns"
+              [data]="p.addresses ?? []"
+              [showPagination]="false"
+              emptyTitle="No addresses yet"
+              emptyDescription="Add where this party lives, trades or receives goods."
+            >
+              <div toolbar class="panel-head">
+                <h2>Addresses</h2>
+                <button type="button" class="btn btn-secondary btn-sm" (click)="openAddress()">Add address</button>
               </div>
+              <ng-template #cellTemplate let-val let-row="row" let-col="column">
+                @switch (col.key) {
+                  @case ('addressLine1') {
+                    <span class="cell-main">{{ row.addressLine1 }}</span>
+                    <span class="cell-sub">{{ addressRest(row) }}</span>
+                  }
+                  @case ('addressType') {
+                    <span class="flex flex-wrap gap-1">
+                      <span class="tag">{{ val | label }}</span>
+                      @if (row.isPrimary) {
+                        <span class="tag">Main</span>
+                      }
+                    </span>
+                  }
+                  @case ('statusCode') {
+                    <app-status-badge [status]="val" />
+                  }
+                  @case ('actions') {
+                    @if (row.activeCode === 'ACTV') {
+                      <span class="flex justify-end">
+                        <button
+                          type="button"
+                          class="btn-icon"
+                          title="Edit"
+                          [attr.aria-label]="'Edit ' + row.addressLine1"
+                          (click)="openAddress(row)"
+                        >
+                          <app-icon name="edit" />
+                        </button>
+                        <button
+                          type="button"
+                          class="btn-icon"
+                          title="Delete"
+                          [attr.aria-label]="'Delete ' + row.addressLine1"
+                          (click)="deleteAddress(row)"
+                        >
+                          <app-icon name="trash" />
+                        </button>
+                      </span>
+                    }
+                  }
+                }
+              </ng-template>
+            </app-data-table>
+          }
+
+          @case ('contacts') {
+            <app-data-table
+              [columns]="contactColumns"
+              [data]="p.contacts ?? []"
+              [showPagination]="false"
+              emptyTitle="No contacts yet"
+              emptyDescription="Add an email address or phone number."
+            >
+              <div toolbar class="panel-head">
+                <h2>Contacts</h2>
+                <button type="button" class="btn btn-secondary btn-sm" (click)="openContact()">Add contact</button>
+              </div>
+              <ng-template #cellTemplate let-val let-row="row" let-col="column">
+                @switch (col.key) {
+                  @case ('contactValue') {
+                    <span class="cell-main">{{ val }}</span>
+                  }
+                  @case ('contactType') {
+                    <span class="flex flex-wrap gap-1">
+                      <span class="tag">{{ val | label }}</span>
+                      @if (row.isPrimary) {
+                        <span class="tag">Main</span>
+                      }
+                    </span>
+                  }
+                  @case ('isVerified') {
+                    @if (val) {
+                      Yes
+                    } @else {
+                      <span class="text-muted">Not yet</span>
+                    }
+                  }
+                  @case ('statusCode') {
+                    <app-status-badge [status]="val" />
+                  }
+                  @case ('actions') {
+                    @if (row.activeCode === 'ACTV') {
+                      <span class="flex justify-end">
+                        <button
+                          type="button"
+                          class="btn-icon"
+                          title="Edit"
+                          [attr.aria-label]="'Edit ' + row.contactValue"
+                          (click)="openContact(row)"
+                        >
+                          <app-icon name="edit" />
+                        </button>
+                        <button
+                          type="button"
+                          class="btn-icon"
+                          title="Delete"
+                          [attr.aria-label]="'Delete ' + row.contactValue"
+                          (click)="deleteContact(row)"
+                        >
+                          <app-icon name="trash" />
+                        </button>
+                      </span>
+                    }
+                  }
+                }
+              </ng-template>
+            </app-data-table>
+          }
+
+          @case ('relationships') {
+            @if (relationsError()) {
+              <div class="notice notice-danger flex-wrap items-center justify-between" role="alert">
+                <span>{{ relationsError() }}</span>
+                <button type="button" class="btn btn-secondary btn-sm" (click)="loadRelations()">Try again</button>
+              </div>
+            } @else {
+              <app-data-table
+                [columns]="relationColumns"
+                [data]="relations()"
+                [loading]="relationsLoading()"
+                [showPagination]="false"
+                emptyTitle="No relationships yet"
+                emptyDescription="Link this party to one it owns, supplies, manages or works with."
+              >
+                <div toolbar class="panel-head">
+                  <h2>Relationships</h2>
+                  <button type="button" class="btn btn-secondary btn-sm" (click)="openRelation()">
+                    Add relationship
+                  </button>
+                </div>
+                <ng-template #cellTemplate let-val let-row="row" let-col="column">
+                  @switch (col.key) {
+                    @case ('from') {
+                      @if (row.fromPartyReferenceId === p.referenceId) {
+                        <span class="cell-main">{{ row.fromPartyName }}</span>
+                      } @else {
+                        <a class="cell-main" [routerLink]="['/party/people', row.fromPartyReferenceId]">{{
+                          row.fromPartyName || row.fromPartyReferenceId
+                        }}</a>
+                      }
+                      <span class="cell-sub">{{ row.fromRoleCode | label }}</span>
+                    }
+                    @case ('relationCode') {
+                      {{ val | label }}
+                    }
+                    @case ('to') {
+                      @if (row.toPartyReferenceId === p.referenceId) {
+                        <span class="cell-main">{{ row.toPartyName }}</span>
+                      } @else {
+                        <a class="cell-main" [routerLink]="['/party/people', row.toPartyReferenceId]">{{
+                          row.toPartyName || row.toPartyReferenceId
+                        }}</a>
+                      }
+                      <span class="cell-sub">{{ row.toRoleCode | label }}</span>
+                    }
+                    @case ('effectiveFrom') {
+                      <span class="nowrap">{{ val | date: 'd MMM y' }}</span>
+                      @if (row.effectiveTo) {
+                        to {{ row.effectiveTo | date: 'd MMM y' }}
+                      }
+                    }
+                    @case ('statusCode') {
+                      <app-status-badge [status]="val" />
+                    }
+                  }
+                </ng-template>
+              </app-data-table>
+            }
+          }
+
+          @case ('users') {
+            <app-data-table
+              [columns]="userColumns"
+              [data]="p.users ?? []"
+              [showPagination]="false"
+              emptyTitle="No users yet"
+              emptyDescription="Link a user so they can act for this party."
+            >
+              <div toolbar class="panel-head">
+                <h2>Users</h2>
+                <button type="button" class="btn btn-secondary btn-sm" (click)="openUser()">Link user</button>
+              </div>
+              <ng-template #cellTemplate let-val let-row="row" let-col="column">
+                @switch (col.key) {
+                  @case ('username') {
+                    <a class="cell-main" [routerLink]="['/admin/users', row.userReferenceId]">{{ userName(row) }}</a>
+                    @if (row.userEmail) {
+                      <span class="cell-sub">{{ row.userEmail }}</span>
+                    } @else if (userName(row) !== row.userReferenceId) {
+                      <span class="cell-sub ref">{{ row.userReferenceId }}</span>
+                    }
+                  }
+                  @case ('relationCode') {
+                    <span class="tag">{{ val | label }}</span>
+                  }
+                  @case ('statusCode') {
+                    <app-status-badge [status]="val" />
+                  }
+                  @case ('actions') {
+                    @if (row.activeCode === 'ACTV') {
+                      <button
+                        type="button"
+                        class="btn-icon"
+                        title="Unlink user"
+                        [attr.aria-label]="'Unlink ' + userName(row)"
+                        (click)="unassociateUser(row)"
+                      >
+                        <app-icon name="unlink" />
+                      </button>
+                    }
+                  }
+                }
+              </ng-template>
+            </app-data-table>
+          }
+
+          @case ('history') {
+            @if (historyError()) {
+              <div class="notice notice-danger flex-wrap items-center justify-between" role="alert">
+                <span>{{ historyError() }}</span>
+                <button type="button" class="btn btn-secondary btn-sm" (click)="loadHistory()">Try again</button>
+              </div>
+            } @else {
+              <app-data-table
+                [columns]="historyColumns"
+                [data]="history()"
+                [loading]="historyLoading()"
+                [page]="historyPage()"
+                [size]="historySize()"
+                [totalElements]="historyTotal()"
+                [totalPages]="historyPages()"
+                emptyTitle="No history yet"
+                emptyDescription="Changes to this party are listed here."
+                (pageChange)="historyPage.set($event); loadHistory()"
+                (sizeChange)="historySize.set($event); historyPage.set(0); loadHistory()"
+              >
+                <ng-template #cellTemplate let-val let-row="row" let-col="column">
+                  @switch (col.key) {
+                    @case ('eventName') {
+                      <span class="cell-main">{{ val }}</span>
+                      <span class="cell-sub">{{ row.eventType | label }}</span>
+                    }
+                    @case ('changedFields') {
+                      {{ changedFields(val) }}
+                    }
+                    @case ('actor') {
+                      {{ val === 'SYSTEM' ? 'System' : val }}
+                    }
+                    @case ('source') {
+                      {{ sourceLabel(val) }}
+                    }
+                    @case ('createdAt') {
+                      <span class="nowrap">{{ val | date: 'd MMM y, HH:mm' }}</span>
+                    }
+                  }
+                </ng-template>
+              </app-data-table>
+            }
+          }
+        }
+      } @else if (loading()) {
+        <app-skeleton width="280px" height="36px" />
+        <div class="panel panel-body" aria-busy="true"><app-skeleton [lines]="4" height="24px" gap="16px" /></div>
+      } @else {
+        <app-page-header
+          title="Party not available"
+          [breadcrumbs]="[{ label: 'People and organizations', url: '/party/people' }, { label: refId }]"
+        />
+        <div class="notice notice-danger flex-wrap items-center justify-between" role="alert">
+          <span>{{ loadError() }}</span>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="loadParty()">Try again</button>
+        </div>
+      }
+    </div>
+
+    <app-modal [isOpen]="dialog() === 'details'" title="Edit names" maxWidth="480px" (close)="closeDialog()">
+      <form id="detailsForm" class="flex flex-col gap-5" [formGroup]="detailsForm" (ngSubmit)="saveDetails()" novalidate>
+        <div class="form-group">
+          <label for="displayName" class="form-label">Name<span class="required">*</span></label>
+          <input
+            id="displayName"
+            class="form-control"
+            maxlength="255"
+            formControlName="displayName"
+            [class.is-invalid]="invalid(detailsForm.controls.displayName)"
+          />
+          @if (invalid(detailsForm.controls.displayName)) {
+            <span class="form-error">Enter a name of at least 2 characters.</span>
+          }
+        </div>
+        <div class="form-group">
+          <label for="legalName" class="form-label">Legal name</label>
+          <input id="legalName" class="form-control" maxlength="255" formControlName="legalName" />
+        </div>
+      </form>
+      <ng-container footer>
+        <button type="button" class="btn btn-secondary" (click)="closeDialog()">Cancel</button>
+        <button type="submit" form="detailsForm" class="btn btn-primary" [disabled]="submitting()">Save names</button>
+      </ng-container>
+    </app-modal>
+
+    <app-modal [isOpen]="dialog() === 'status'" title="Change status" maxWidth="440px" (close)="closeDialog()">
+      <div class="flex flex-col gap-5">
+        <div class="form-group">
+          <label for="statusSelect" class="form-label">Status</label>
+          <select id="statusSelect" class="form-control form-select" [(ngModel)]="newStatus">
+            @for (status of statuses; track status.value) {
+              <option [value]="status.value">{{ status.label }}</option>
+            }
+          </select>
+          @if (newStatus === 'TERMINATED') {
+            <span class="form-hint">Terminating also marks the record as inactive.</span>
+          }
+        </div>
+        <div class="form-group">
+          <label for="statusReason" class="form-label">Reason</label>
+          <textarea id="statusReason" class="form-control" rows="3" [(ngModel)]="statusReason"></textarea>
+          <span class="form-hint">Kept in the party's history.</span>
+        </div>
+      </div>
+      <ng-container footer>
+        <button type="button" class="btn btn-secondary" (click)="closeDialog()">Cancel</button>
+        <button type="button" class="btn btn-primary" [disabled]="submitting()" (click)="saveStatus()">
+          Change status
+        </button>
+      </ng-container>
+    </app-modal>
+
+    <app-modal [isOpen]="dialog() === 'role'" title="Assign role" maxWidth="440px" (close)="closeDialog()">
+      <div class="form-group">
+        <label for="roleSelect" class="form-label">Role</label>
+        <select id="roleSelect" class="form-control form-select" [(ngModel)]="newRole">
+          @for (role of assignableRoles(); track role.value) {
+            <option [value]="role.value">{{ role.label }}</option>
+          }
+        </select>
+      </div>
+      <ng-container footer>
+        <button type="button" class="btn btn-secondary" (click)="closeDialog()">Cancel</button>
+        <button type="button" class="btn btn-primary" [disabled]="submitting()" (click)="saveRole()">
+          Assign role
+        </button>
+      </ng-container>
+    </app-modal>
+
+    <app-modal [isOpen]="dialog() === 'user'" title="Link user" maxWidth="480px" (close)="closeDialog()">
+      <div class="flex flex-col gap-5">
+        <div class="form-group">
+          <app-record-picker
+            label="User"
+            placeholder="Username, email or reference"
+            [search]="findUsers"
+            (picked)="pickedUser.set($event); pickError.set(false)"
+          />
+          @if (pickError()) {
+            <span class="form-error">Search for a user and choose one.</span>
+          }
+        </div>
+        <div class="form-group">
+          <label for="relationSelect" class="form-label">Connection to this party</label>
+          <select id="relationSelect" class="form-control form-select" [(ngModel)]="newUserRelation">
+            <option value="OWNER">Owner</option>
+            <option value="ADMIN">Admin</option>
+            <option value="MEMBER">Member</option>
+            <option value="CONTACT">Contact</option>
+          </select>
+        </div>
+      </div>
+      <ng-container footer>
+        <button type="button" class="btn btn-secondary" (click)="closeDialog()">Cancel</button>
+        <button type="button" class="btn btn-primary" [disabled]="submitting()" (click)="saveUser()">Link user</button>
+      </ng-container>
+    </app-modal>
+
+    <app-modal
+      [isOpen]="dialog() === 'contact'"
+      [title]="editingRef() ? 'Edit contact' : 'Add contact'"
+      maxWidth="440px"
+      (close)="closeDialog()"
+    >
+      <form id="contactForm" class="flex flex-col gap-5" [formGroup]="contactForm" (ngSubmit)="saveContact()" novalidate>
+        <div class="form-group">
+          <label for="contactType" class="form-label">Type</label>
+          <select id="contactType" class="form-control form-select" formControlName="contactType">
+            <option value="EMAIL">Email</option>
+            <option value="MOBILE">Mobile</option>
+            <option value="PHONE">Phone</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="contactValue" class="form-label"
+            >{{ contactForm.value.contactType === 'EMAIL' ? 'Email address' : 'Number' }}<span class="required">*</span></label
+          >
+          <input
+            id="contactValue"
+            class="form-control"
+            maxlength="255"
+            formControlName="contactValue"
+            [type]="contactForm.value.contactType === 'EMAIL' ? 'email' : 'tel'"
+            [class.is-invalid]="contactForm.controls.contactValue.touched && !contactValid()"
+          />
+          @if (contactForm.controls.contactValue.touched && !contactValid()) {
+            <span class="form-error">{{
+              contactForm.value.contactType === 'EMAIL'
+                ? 'Enter an email like name@example.com.'
+                : 'Enter a number, with country code if it is abroad.'
+            }}</span>
+          }
+        </div>
+        <label class="choice">
+          <input type="checkbox" formControlName="isPrimary" />
+          <span>
+            <span class="cell-main">Main contact</span>
+            <span class="cell-sub">Replaces the current main contact of this type</span>
+          </span>
+        </label>
+      </form>
+      <ng-container footer>
+        <button type="button" class="btn btn-secondary" (click)="closeDialog()">Cancel</button>
+        <button type="submit" form="contactForm" class="btn btn-primary" [disabled]="submitting()">Save contact</button>
+      </ng-container>
+    </app-modal>
+
+    <app-drawer
+      [isOpen]="dialog() === 'address'"
+      [title]="editingRef() ? 'Edit address' : 'Add address'"
+      width="480px"
+      (close)="closeDialog()"
+    >
+      <form id="addressForm" class="form-fields" [formGroup]="addressForm" (ngSubmit)="saveAddress()" novalidate>
+        <div class="form-group field-wide">
+          <label for="addressType" class="form-label">Type</label>
+          <select id="addressType" class="form-control form-select" formControlName="addressType">
+            <option value="BUSINESS">Business</option>
+            <option value="REGISTERED">Registered</option>
+            <option value="RESIDENTIAL">Residential</option>
+            <option value="BILLING">Billing</option>
+            <option value="SHIPPING">Shipping</option>
+          </select>
+        </div>
+        <div class="form-group field-wide">
+          <label for="addressLine1" class="form-label">Address line 1<span class="required">*</span></label>
+          <input
+            id="addressLine1"
+            class="form-control"
+            maxlength="255"
+            formControlName="addressLine1"
+            [class.is-invalid]="invalid(addressForm.controls.addressLine1)"
+          />
+          @if (invalid(addressForm.controls.addressLine1)) {
+            <span class="form-error">Enter the street and number.</span>
+          }
+        </div>
+        <div class="form-group field-wide">
+          <label for="addressLine2" class="form-label">Address line 2</label>
+          <input id="addressLine2" class="form-control" maxlength="255" formControlName="addressLine2" />
+        </div>
+        <div class="form-group">
+          <label for="city" class="form-label">City<span class="required">*</span></label>
+          <input
+            id="city"
+            class="form-control"
+            maxlength="100"
+            formControlName="city"
+            [class.is-invalid]="invalid(addressForm.controls.city)"
+          />
+          @if (invalid(addressForm.controls.city)) {
+            <span class="form-error">Enter the city.</span>
+          }
+        </div>
+        <div class="form-group">
+          <label for="state" class="form-label">State or province</label>
+          <input id="state" class="form-control" maxlength="100" formControlName="state" />
+        </div>
+        <div class="form-group">
+          <label for="postalCode" class="form-label">Postal code<span class="required">*</span></label>
+          <input
+            id="postalCode"
+            class="form-control"
+            maxlength="20"
+            formControlName="postalCode"
+            [class.is-invalid]="invalid(addressForm.controls.postalCode)"
+          />
+          @if (invalid(addressForm.controls.postalCode)) {
+            <span class="form-error">Enter the postal code.</span>
+          }
+        </div>
+        <div class="form-group">
+          <label for="countryCode" class="form-label">Country code<span class="required">*</span></label>
+          <input
+            id="countryCode"
+            class="form-control"
+            maxlength="3"
+            formControlName="countryCode"
+            [class.is-invalid]="invalid(addressForm.controls.countryCode)"
+          />
+          @if (invalid(addressForm.controls.countryCode)) {
+            <span class="form-error">Enter 2 or 3 letters, such as US.</span>
+          } @else {
+            <span class="form-hint">2 or 3 letters, such as US</span>
+          }
+        </div>
+        <label class="choice field-wide">
+          <input type="checkbox" formControlName="isPrimary" />
+          <span>
+            <span class="cell-main">Main address</span>
+            <span class="cell-sub">Replaces the current main address of this type</span>
+          </span>
+        </label>
+      </form>
+      <ng-container footer>
+        <button type="button" class="btn btn-secondary" (click)="closeDialog()">Cancel</button>
+        <button type="submit" form="addressForm" class="btn btn-primary" [disabled]="submitting()">Save address</button>
+      </ng-container>
+    </app-drawer>
+
+    <app-drawer [isOpen]="dialog() === 'relation'" title="Add relationship" width="480px" (close)="closeDialog()">
+      @if (activeRoles().length) {
+        <div class="flex flex-col gap-5">
+          <div class="form-group">
+            <label for="fromRole" class="form-label">{{ party()?.displayName }} acts as</label>
+            <select id="fromRole" class="form-control form-select" [(ngModel)]="relFromRole">
+              @for (role of activeRoles(); track role) {
+                <option [value]="role">{{ role | label }}</option>
+              }
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="relationCode" class="form-label">Relationship</label>
+            <select id="relationCode" class="form-control form-select" [(ngModel)]="relCode">
+              <option value="OWNS">Owns</option>
+              <option value="SUBSIDIARY_OF">Is a subsidiary of</option>
+              <option value="MANAGES">Manages</option>
+              <option value="REPRESENTS">Represents</option>
+              <option value="PARTNERS_WITH">Partners with</option>
+              <option value="SUPPLIES">Supplies</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <app-record-picker
+              label="Other party"
+              placeholder="Name, legal name or reference"
+              [search]="findParties"
+              (picked)="onPartyPicked($event)"
+            />
+            @if (pickError()) {
+              <span class="form-error">Search for a party and choose one.</span>
             }
           </div>
-        }
-
-        <!-- TAB 8: AUDIT TRAIL -->
-        @if (activeTab() === 'audit') {
-          <div class="tab-pane animate-fade-in">
-            <div class="tab-action-bar">
-              <div>
-                <h3 class="tab-heading">Party Audit & Change History</h3>
-                <p class="tab-subheading">Immutable cryptographic audit trail of state transitions, field changes, and actors</p>
+          @if (pickedParty(); as other) {
+            @if (targetRoles().length) {
+              <div class="form-group">
+                <label for="toRole" class="form-label">{{ other.name }} acts as</label>
+                <select id="toRole" class="form-control form-select" [(ngModel)]="relToRole">
+                  @for (role of targetRoles(); track role) {
+                    <option [value]="role">{{ role | label }}</option>
+                  }
+                </select>
               </div>
-              <button type="button" class="btn btn-secondary btn-sm" (click)="loadAuditLogs()">
-                Refresh Trail
-              </button>
-            </div>
-
-            <div class="surface-card table-wrapper">
-              <table class="detail-data-table">
-                <thead>
-                  <tr>
-                    <th>EVENT NAME</th>
-                    <th>EVENT TYPE</th>
-                    <th>ACTOR</th>
-                    <th>SOURCE</th>
-                    <th>CHANGED FIELDS</th>
-                    <th>TIMESTAMP</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (a of auditLogs(); track a.referenceId) {
-                    <tr>
-                      <td class="font-weight-semibold">{{ a.eventName }}</td>
-                      <td>
-                        <span class="badge-step">{{ a.eventType }}</span>
-                      </td>
-                      <td class="font-mono">{{ a.actor }}</td>
-                      <td class="text-xs text-secondary">{{ a.source }}</td>
-                      <td class="font-mono text-xs">{{ a.changedFields || '&mdash;' }}</td>
-                      <td class="text-xs text-secondary">{{ a.createdAt | date:'medium' }}</td>
-                    </tr>
-                  }
-                  @if (auditLogs().length === 0) {
-                    <tr>
-                      <td colspan="6" class="empty-table-msg">No audit records found for this party.</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </div>
+            } @else {
+              <div class="notice notice-warning">{{ other.name }} has no active role. Assign one there first.</div>
+            }
+          }
+        </div>
+      } @else {
+        <div class="notice notice-warning">
+          A relationship links two roles. Assign a role to {{ party()?.displayName }} first.
+        </div>
+      }
+      <ng-container footer>
+        <button type="button" class="btn btn-secondary" (click)="closeDialog()">Cancel</button>
+        @if (activeRoles().length) {
+          <button type="button" class="btn btn-primary" [disabled]="submitting()" (click)="saveRelation()">
+            Add relationship
+          </button>
         }
-      }
+      </ng-container>
+    </app-drawer>
 
-      <!-- MODALS -->
-
-      <!-- 1. Status Update Modal -->
-      <app-modal
-        [isOpen]="statusModalOpen()"
-        title="Update Lifecycle Status"
-        maxWidth="460px"
-        (close)="statusModalOpen.set(false)"
-      >
-        <div class="modal-form-content">
-          <div class="form-group">
-            <label for="statusSelect" class="form-label">New Status</label>
-            <select id="statusSelect" class="form-control form-select" [(ngModel)]="newStatus">
-              <option value="DRAFT">DRAFT</option>
-              <option value="KYC_PENDING">KYC_PENDING</option>
-              <option value="VERIFIED">VERIFIED</option>
-              <option value="ACTIVE">ACTIVE</option>
-              <option value="SUSPENDED">SUSPENDED</option>
-              <option value="TERMINATED">TERMINATED</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label for="statusReason" class="form-label">Reason / Governance Notes</label>
-            <textarea
-              id="statusReason"
-              class="form-control"
-              rows="3"
-              placeholder="State reason for transition..."
-              [(ngModel)]="statusReason"
-            ></textarea>
-          </div>
-        </div>
-
-        <div footer class="modal-footer-btns">
-          <button type="button" class="btn btn-secondary" (click)="statusModalOpen.set(false)">Cancel</button>
-          <button type="button" class="btn btn-primary" [disabled]="submitting()" (click)="confirmStatusUpdate()">
-            Apply Status
-          </button>
-        </div>
-      </app-modal>
-
-      <!-- 2. Assign Role Modal -->
-      <app-modal
-        [isOpen]="roleModalOpen()"
-        title="Assign Business Role"
-        maxWidth="460px"
-        (close)="roleModalOpen.set(false)"
-      >
-        <div class="modal-form-content">
-          <div class="form-group">
-            <label for="roleCodeSelect" class="form-label">Role Code</label>
-            <select id="roleCodeSelect" class="form-control form-select" [(ngModel)]="newRoleCode">
-              <option value="CUSTOMER">CUSTOMER</option>
-              <option value="SELLER">SELLER</option>
-              <option value="PARTNER">PARTNER</option>
-              <option value="CREATOR">CREATOR</option>
-              <option value="INFLUENCER">INFLUENCER</option>
-            </select>
-          </div>
-        </div>
-
-        <div footer class="modal-footer-btns">
-          <button type="button" class="btn btn-secondary" (click)="roleModalOpen.set(false)">Cancel</button>
-          <button type="button" class="btn btn-primary" [disabled]="submitting()" (click)="confirmAssignRole()">
-            Assign Role
-          </button>
-        </div>
-      </app-modal>
-
-      <!-- 3. Associate User Modal -->
-      <app-modal
-        [isOpen]="userModalOpen()"
-        title="Associate IAM User"
-        maxWidth="460px"
-        (close)="userModalOpen.set(false)"
-      >
-        <div class="modal-form-content">
-          <div class="form-group">
-            <label for="userRefInput" class="form-label">IAM User Reference ID <span class="required">*</span></label>
-            <input
-              id="userRefInput"
-              type="text"
-              class="form-control font-mono"
-              placeholder="e.g. USR20260926001"
-              [(ngModel)]="newUserRefId"
-            />
-            <span class="form-hint">Reference ID of user from Identity Service (port 8081).</span>
-          </div>
-
-          <div class="form-group">
-            <label for="relationSelect" class="form-label">Relation Code</label>
-            <select id="relationSelect" class="form-control form-select" [(ngModel)]="newUserRelation">
-              <option value="OWNER">OWNER</option>
-              <option value="ADMIN">ADMIN</option>
-              <option value="MEMBER">MEMBER</option>
-              <option value="CONTACT">CONTACT</option>
-            </select>
-          </div>
-        </div>
-
-        <div footer class="modal-footer-btns">
-          <button type="button" class="btn btn-secondary" (click)="userModalOpen.set(false)">Cancel</button>
-          <button type="button" class="btn btn-primary" [disabled]="submitting() || !newUserRefId" (click)="confirmAssociateUser()">
-            Associate User
-          </button>
-        </div>
-      </app-modal>
-
-      <!-- 4. Add Contact Modal -->
-      <app-modal
-        [isOpen]="contactModalOpen()"
-        title="Add Communication Contact"
-        maxWidth="460px"
-        (close)="contactModalOpen.set(false)"
-      >
-        <div class="modal-form-content">
-          <div class="form-group">
-            <label for="contactType" class="form-label">Contact Type</label>
-            <select id="contactType" class="form-control form-select" [(ngModel)]="newContactType">
-              <option value="EMAIL">EMAIL</option>
-              <option value="MOBILE">MOBILE</option>
-              <option value="PHONE">PHONE</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label for="contactVal" class="form-label">Contact Value <span class="required">*</span></label>
-            <input
-              id="contactVal"
-              type="text"
-              class="form-control"
-              placeholder="email@example.com or +1 555-0100"
-              [(ngModel)]="newContactValue"
-            />
-          </div>
-
-          <div class="form-check">
-            <label class="check-label">
-              <input type="checkbox" [(ngModel)]="newContactPrimary" />
-              Mark as Primary Contact
-            </label>
-          </div>
-        </div>
-
-        <div footer class="modal-footer-btns">
-          <button type="button" class="btn btn-secondary" (click)="contactModalOpen.set(false)">Cancel</button>
-          <button type="button" class="btn btn-primary" [disabled]="submitting() || !newContactValue" (click)="confirmAddContact()">
-            Save Contact
-          </button>
-        </div>
-      </app-modal>
-
-      <!-- 5. Add Address Modal -->
-      <app-modal
-        [isOpen]="addressModalOpen()"
-        title="Add Address"
-        maxWidth="500px"
-        (close)="addressModalOpen.set(false)"
-      >
-        <div class="modal-form-content">
-          <div class="form-grid-modal">
-            <div class="form-group">
-              <label for="addrType" class="form-label">Address Type</label>
-              <select id="addrType" class="form-control form-select" [(ngModel)]="newAddrType">
-                <option value="BUSINESS">BUSINESS</option>
-                <option value="REGISTERED">REGISTERED</option>
-                <option value="RESIDENTIAL">RESIDENTIAL</option>
-                <option value="BILLING">BILLING</option>
-                <option value="SHIPPING">SHIPPING</option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label for="addrCountry" class="form-label">Country Code</label>
-              <input id="addrCountry" type="text" class="form-control font-mono" maxlength="2" [(ngModel)]="newAddrCountry"/>
-            </div>
-
-            <div class="form-group full-span">
-              <label for="addrLine1" class="form-label">Address Line 1 <span class="required">*</span></label>
-              <input id="addrLine1" type="text" class="form-control" [(ngModel)]="newAddrLine1"/>
-            </div>
-
-            <div class="form-group full-span">
-              <label for="addrLine2" class="form-label">Address Line 2</label>
-              <input id="addrLine2" type="text" class="form-control" [(ngModel)]="newAddrLine2"/>
-            </div>
-
-            <div class="form-group">
-              <label for="addrCity" class="form-label">City</label>
-              <input id="addrCity" type="text" class="form-control" [(ngModel)]="newAddrCity"/>
-            </div>
-
-            <div class="form-group">
-              <label for="addrState" class="form-label">State / Province</label>
-              <input id="addrState" type="text" class="form-control" [(ngModel)]="newAddrState"/>
-            </div>
-
-            <div class="form-group">
-              <label for="addrPostal" class="form-label">Postal Code</label>
-              <input id="addrPostal" type="text" class="form-control" [(ngModel)]="newAddrPostal"/>
-            </div>
-
-            <div class="form-group">
-              <label class="check-label" style="margin-top: 26px;">
-                <input type="checkbox" [(ngModel)]="newAddrPrimary" />
-                Primary Address
-              </label>
-            </div>
-          </div>
-        </div>
-
-        <div footer class="modal-footer-btns">
-          <button type="button" class="btn btn-secondary" (click)="addressModalOpen.set(false)">Cancel</button>
-          <button type="button" class="btn btn-primary" [disabled]="submitting() || !newAddrLine1" (click)="confirmAddAddress()">
-            Save Address
-          </button>
-        </div>
-      </app-modal>
-
-      <!-- 6. Create Relationship Modal -->
-      <app-modal
-        [isOpen]="relationModalOpen()"
-        title="Create Role-Aware Relationship"
-        maxWidth="520px"
-        (close)="relationModalOpen.set(false)"
-      >
-        <div class="modal-form-content">
-          <div class="form-group">
-            <label for="targetPartyRef" class="form-label">Target Party Reference ID <span class="required">*</span></label>
-            <input
-              id="targetPartyRef"
-              type="text"
-              class="form-control font-mono"
-              placeholder="e.g. PTY20260926002"
-              [(ngModel)]="newRelTargetRef"
-            />
-          </div>
-
-          <div class="form-group">
-            <label for="fromRoleSelect" class="form-label">Source Role (This Party)</label>
-            <select id="fromRoleSelect" class="form-control form-select" [(ngModel)]="newRelFromRole">
-              <option value="CUSTOMER">CUSTOMER</option>
-              <option value="SELLER">SELLER</option>
-              <option value="PARTNER">PARTNER</option>
-              <option value="CREATOR">CREATOR</option>
-              <option value="INFLUENCER">INFLUENCER</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label for="relationCodeSelect" class="form-label">Relationship Code</label>
-            <select id="relationCodeSelect" class="form-control form-select" [(ngModel)]="newRelCode">
-              <option value="OWNS">OWNS &mdash; Parent entity owns target entity</option>
-              <option value="SUBSIDIARY_OF">SUBSIDIARY_OF &mdash; Subsidiary branch</option>
-              <option value="MANAGES">MANAGES &mdash; Agency / Management delegation</option>
-              <option value="REPRESENTS">REPRESENTS &mdash; Talent representation</option>
-              <option value="PARTNERS_WITH">PARTNERS_WITH &mdash; Strategic commercial ally</option>
-              <option value="SUPPLIES">SUPPLIES &mdash; Supplier / Vendor relationship</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label for="toRoleSelect" class="form-label">Target Role</label>
-            <select id="toRoleSelect" class="form-control form-select" [(ngModel)]="newRelToRole">
-              <option value="CUSTOMER">CUSTOMER</option>
-              <option value="SELLER">SELLER</option>
-              <option value="PARTNER">PARTNER</option>
-              <option value="CREATOR">CREATOR</option>
-              <option value="INFLUENCER">INFLUENCER</option>
-            </select>
-          </div>
-        </div>
-
-        <div footer class="modal-footer-btns">
-          <button type="button" class="btn btn-secondary" (click)="relationModalOpen.set(false)">Cancel</button>
-          <button type="button" class="btn btn-primary" [disabled]="submitting() || !newRelTargetRef" (click)="confirmCreateRelation()">
-            Establish Relationship
-          </button>
-        </div>
-      </app-modal>
-    </div>
+    <app-confirm-dialog
+      [isOpen]="!!confirmation()"
+      [title]="confirmation()?.title ?? ''"
+      [message]="confirmation()?.message ?? ''"
+      [confirmText]="confirmation()?.action ?? ''"
+      [isDanger]="true"
+      [loading]="submitting()"
+      (confirm)="runConfirmed()"
+      (cancel)="confirmation.set(null)"
+    />
   `,
-  styles: [`
-    .party-detail-page {
-      padding: var(--space-6);
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-6);
-      max-width: 1600px;
-      margin: 0 auto;
-    }
-
-    .header-action-btns {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-    }
-
-    .btn-icon-svg {
-      width: 15px;
-      height: 15px;
-      margin-right: 6px;
-    }
-
-    /* Executive Profile Banner */
-    .profile-banner {
-      display: flex;
-      align-items: center;
-      gap: var(--space-5);
-      padding: var(--space-6);
-      border-radius: var(--radius-xl);
-      border: 1px solid var(--border-subtle);
-      background-color: var(--bg-surface);
-      flex-wrap: wrap;
-    }
-
-    .profile-avatar {
-      width: 64px;
-      height: 64px;
-      border-radius: 16px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-
-      svg {
-        width: 32px;
-        height: 32px;
+  styles: [
+    `
+      .nowrap {
+        white-space: nowrap;
       }
-
-      &.avatar-person {
-        background: var(--color-primary-light);
-        color: var(--color-primary);
-        border: 1px solid var(--color-primary-border);
+      .cell-main {
+        min-width: 150px;
       }
-
-      &.avatar-entity {
-        background: rgba(245, 158, 11, 0.12);
-        color: #f59e0b;
-        border: 1px solid rgba(245, 158, 11, 0.3);
+      .facts {
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
       }
-    }
-
-    .profile-info {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      flex: 1;
-    }
-
-    .profile-title-row {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-      flex-wrap: wrap;
-    }
-
-    .profile-display-name {
-      font-size: var(--font-size-2xl);
-      font-weight: var(--font-weight-bold);
-      color: var(--text-primary);
-      margin: 0;
-    }
-
-    .legal-name-sub {
-      font-size: var(--font-size-sm);
-      color: var(--text-secondary);
-      font-weight: var(--font-weight-medium);
-    }
-
-    .meta-pills-row {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      flex-wrap: wrap;
-      margin-top: 4px;
-    }
-
-    .meta-pill {
-      font-size: 11px;
-      font-weight: 600;
-      padding: 2px 8px;
-      border-radius: var(--radius-sm);
-      background: var(--bg-surface-elevated);
-      border: 1px solid var(--border-subtle);
-      color: var(--text-secondary);
-    }
-
-    /* Tabs & Content */
-    .tab-pane {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
-    }
-
-    .tab-action-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: var(--space-2);
-    }
-
-    .tab-heading {
-      font-size: var(--font-size-lg);
-      font-weight: var(--font-weight-semibold);
-      color: var(--text-primary);
-      margin: 0;
-    }
-
-    .tab-subheading {
-      font-size: var(--font-size-xs);
-      color: var(--text-secondary);
-      margin: 2px 0 0 0;
-    }
-
-    /* Overview Grid */
-    .overview-grid {
-      display: grid;
-      grid-template-columns: 3fr 2fr;
-      gap: var(--space-4);
-
-      @media (max-width: 1024px) {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .info-section {
-      padding: var(--space-5);
-      border-radius: var(--radius-xl);
-      border: 1px solid var(--border-subtle);
-      background-color: var(--bg-surface);
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
-    }
-
-    .section-title {
-      font-size: var(--font-size-md);
-      font-weight: var(--font-weight-semibold);
-      color: var(--text-primary);
-      margin: 0;
-    }
-
-    .info-rows {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-3);
-    }
-
-    .info-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: var(--font-size-sm);
-      padding-bottom: var(--space-2);
-      border-bottom: 1px solid var(--border-subtle);
-
-      &:last-child {
-        border-bottom: none;
-        padding-bottom: 0;
-      }
-    }
-
-    .info-label {
-      color: var(--text-secondary);
-    }
-
-    .info-value {
-      color: var(--text-primary);
-    }
-
-    .summary-stats-box {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
-      gap: var(--space-3);
-      padding: var(--space-4);
-      background: var(--bg-surface-elevated);
-      border-radius: var(--radius-lg);
-      border: 1px solid var(--border-subtle);
-    }
-
-    .stat-mini {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      text-align: center;
-    }
-
-    .stat-mini-val {
-      font-size: 1.5rem;
-      font-weight: var(--font-weight-bold);
-      color: var(--color-primary);
-    }
-
-    .stat-mini-lbl {
-      font-size: 11px;
-      color: var(--text-secondary);
-    }
-
-    .timestamps-box {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
-      font-size: var(--font-size-xs);
-    }
-
-    .ts-row {
-      display: flex;
-      justify-content: space-between;
-    }
-
-    .ts-lbl { color: var(--text-secondary); }
-    .ts-val { color: var(--text-primary); }
-
-    /* Tables */
-    .table-wrapper {
-      padding: var(--space-4);
-      border-radius: var(--radius-xl);
-      border: 1px solid var(--border-subtle);
-      background-color: var(--bg-surface);
-      overflow-x: auto;
-    }
-
-    .detail-data-table {
-      width: 100%;
-      border-collapse: collapse;
-      text-align: left;
-      font-size: var(--font-size-sm);
-
-      th {
-        padding: var(--space-3) var(--space-4);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 0.05em;
-        color: var(--text-secondary);
-        border-bottom: 1px solid var(--border-subtle);
-        background: var(--bg-surface-elevated);
-      }
-
-      td {
-        padding: var(--space-3) var(--space-4);
-        border-bottom: 1px solid var(--border-subtle);
-        color: var(--text-primary);
-        vertical-align: middle;
-      }
-    }
-
-    .empty-table-msg {
-      text-align: center;
-      color: var(--text-secondary);
-      padding: var(--space-6) !important;
-    }
-
-    .btn-revoke {
-      background: none;
-      border: 1px solid rgba(239, 68, 68, 0.3);
-      color: #ef4444;
-      padding: 4px 8px;
-      border-radius: var(--radius-sm);
-      font-size: var(--font-size-xs);
-      cursor: pointer;
-      transition: all var(--transition-fast);
-
-      &:hover {
-        background: rgba(239, 68, 68, 0.1);
-      }
-    }
-
-    .user-cell-meta {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .user-uname { font-weight: var(--font-weight-medium); }
-    .user-eml { font-size: var(--font-size-xs); color: var(--text-secondary); }
-
-    .badge-primary-flag {
-      background: rgba(99, 102, 241, 0.15);
-      color: var(--color-primary, #4f46e5);
-      border: 1px solid rgba(99, 102, 241, 0.3);
-      font-size: 10px;
-      font-weight: 700;
-      padding: 2px 6px;
-      border-radius: var(--radius-sm);
-    }
-
-    .badge-step {
-      font-size: 11px;
-      padding: 2px 6px;
-      background: var(--bg-surface-elevated);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-sm);
-    }
-
-    /* Addresses Grid */
-    .addresses-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: var(--space-4);
-    }
-
-    .address-card {
-      padding: var(--space-4);
-      border-radius: var(--radius-lg);
-      border: 1px solid var(--border-subtle);
-      background-color: var(--bg-surface);
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-3);
-
-      &.is-primary-addr {
-        border-color: var(--color-primary-border);
-      }
-    }
-
-    .addr-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .addr-type {
-      font-size: var(--font-size-xs);
-      font-weight: var(--font-weight-semibold);
-      color: var(--text-primary);
-    }
-
-    .btn-delete-addr {
-      background: none;
-      border: none;
-      font-size: 1.2rem;
-      color: var(--text-secondary);
-      cursor: pointer;
-
-      &:hover { color: #ef4444; }
-    }
-
-    .addr-body {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      font-size: var(--font-size-sm);
-    }
-
-    .addr-footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-top: auto;
-      padding-top: var(--space-2);
-      border-top: 1px solid var(--border-subtle);
-    }
-
-    .rel-tag {
-      font-size: var(--font-size-xs);
-      font-weight: 700;
-      color: #6366f1;
-      background: rgba(99, 102, 241, 0.1);
-      padding: 2px 8px;
-      border-radius: var(--radius-sm);
-      border: 1px solid rgba(99, 102, 241, 0.25);
-    }
-
-    /* Workflow card */
-    .workflow-card {
-      padding: var(--space-6);
-      border-radius: var(--radius-xl);
-      border: 1px solid var(--border-subtle);
-      background-color: var(--bg-surface);
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-6);
-    }
-
-    .wf-status-header {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-      gap: var(--space-4);
-      padding: var(--space-4);
-      background: var(--bg-surface-elevated);
-      border-radius: var(--radius-lg);
-      border: 1px solid var(--border-subtle);
-    }
-
-    .wf-status-item {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .wf-label {
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--text-secondary);
-      letter-spacing: 0.05em;
-    }
-
-    .wf-step-pill {
-      font-size: var(--font-size-sm);
-      font-weight: 600;
-      color: var(--color-primary);
-    }
-
-    .wf-actions-section {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-3);
-    }
-
-    .wf-action-title {
-      font-size: var(--font-size-sm);
-      font-weight: var(--font-weight-semibold);
-      color: var(--text-primary);
-      margin: 0;
-    }
-
-    .wf-action-buttons {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-      flex-wrap: wrap;
-    }
-
-    .btn-wf-action {
-      padding: 8px 16px;
-      border-radius: var(--radius-md);
-      font-size: var(--font-size-sm);
-      font-weight: var(--font-weight-semibold);
-      cursor: pointer;
-      border: 1px solid transparent;
-      transition: all var(--transition-fast);
-
-      &.wf-btn-primary {
-        background: var(--color-primary, #4f46e5);
-        color: #ffffff;
-        &:hover { background: var(--color-primary-dark, #4338ca); }
-      }
-      &.wf-btn-success {
-        background: #10b981;
-        color: #ffffff;
-        &:hover { background: #059669; }
-      }
-      &.wf-btn-warning {
-        background: #f59e0b;
-        color: #ffffff;
-        &:hover { background: #d97706; }
-      }
-      &.wf-btn-danger {
-        background: #ef4444;
-        color: #ffffff;
-        &:hover { background: #dc2626; }
-      }
-    }
-
-    /* Modal Form Content */
-    .modal-form-content {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
-    }
-
-    .form-grid-modal {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: var(--space-3);
-    }
-
-    .full-span {
-      grid-column: 1 / -1;
-    }
-
-    .modal-footer-btns {
-      display: flex;
-      justify-content: flex-end;
-      gap: var(--space-3);
-    }
-
-    .loading-state, .empty-state-card {
-      padding: var(--space-8);
-      text-align: center;
-      border-radius: var(--radius-xl);
-      border: 1px solid var(--border-subtle);
-      background-color: var(--bg-surface);
-    }
-
-    .spinner {
-      width: 32px;
-      height: 32px;
-      border: 3px solid var(--border-subtle);
-      border-top-color: var(--color-primary);
-      border-radius: 50%;
-      margin: 0 auto var(--space-3);
-      animation: spin 1s linear infinite;
-    }
-
-    @keyframes spin { to { transform: rotate(360deg); } }
-  `]
+    `,
+  ],
 })
 export class PartyDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly fb = inject(FormBuilder).nonNullable;
   private readonly partyService = inject(PartyService);
+  private readonly userService = inject(UserService);
   private readonly notification = inject(NotificationService);
 
+  readonly statuses = PARTY_STATUSES;
+  readonly statusLabel = statusLabel;
+  readonly typeLabel = typeLabel;
+  readonly kycLabel = kycLabel;
+
   readonly party = signal<Party | null>(null);
-  readonly workflow = signal<PartyWorkflow | null>(null);
-  readonly relations = signal<PartyRelation[]>([]);
-  readonly auditLogs = signal<PartyAudit[]>([]);
-
-  readonly loading = signal<boolean>(true);
-  readonly submitting = signal<boolean>(false);
-  readonly activeTab = signal<string>('overview');
-
+  readonly loading = signal(true);
+  readonly loadError = signal('');
+  readonly submitting = signal(false);
+  readonly activeTab = signal('roles');
   refId = '';
 
-  readonly tabs: TabItem[] = [
-    { id: 'overview', label: 'Overview' },
-    { id: 'roles', label: 'Roles' },
-    { id: 'users', label: 'IAM Users' },
-    { id: 'contacts', label: 'Contacts' },
-    { id: 'addresses', label: 'Addresses' },
-    { id: 'relationships', label: 'Relationships' },
-    { id: 'workflow', label: 'Workflow Engine' },
-    { id: 'audit', label: 'Audit Trail' }
+  readonly relations = signal<PartyRelation[]>([]);
+  readonly relationsLoading = signal(true);
+  readonly relationsError = signal('');
+
+  readonly history = signal<PartyAudit[]>([]);
+  readonly historyLoading = signal(true);
+  readonly historyError = signal('');
+  readonly historyPage = signal(0);
+  readonly historySize = signal(20);
+  readonly historyTotal = signal(0);
+  readonly historyPages = signal(0);
+
+  readonly tabs = computed<TabItem[]>(() => {
+    const p = this.party();
+    return [
+      { id: 'roles', label: 'Roles', count: p?.roles?.length ?? 0 },
+      { id: 'addresses', label: 'Addresses', count: p?.addresses?.length ?? 0 },
+      { id: 'contacts', label: 'Contacts', count: p?.contacts?.length ?? 0 },
+      {
+        id: 'relationships',
+        label: 'Relationships',
+        count: this.relationsLoading() || this.relationsError() ? undefined : this.relations().length,
+      },
+      { id: 'users', label: 'Users', count: p?.users?.length ?? 0 },
+      { id: 'history', label: 'History' },
+    ];
+  });
+
+  readonly activeRoles = computed(() =>
+    (this.party()?.roles ?? []).filter((r) => r.activeCode === 'ACTV').map((r) => r.roleCode as string),
+  );
+  readonly assignableRoles = computed(() => PARTY_ROLES.filter((r) => !this.activeRoles().includes(r.value)));
+
+  private readonly status: TableColumn = { key: 'statusCode', label: 'Status', width: '130px' };
+  private readonly actions: TableColumn = { key: 'actions', label: '', width: '104px', align: 'right' };
+  readonly roleColumns: TableColumn[] = [
+    { key: 'roleCode', label: 'Role' },
+    this.status,
+    { key: 'createdAt', label: 'Assigned', width: '180px' },
+    this.actions,
+  ];
+  readonly addressColumns: TableColumn[] = [
+    { key: 'addressLine1', label: 'Address' },
+    { key: 'addressType', label: 'Type', width: '200px' },
+    this.status,
+    this.actions,
+  ];
+  readonly contactColumns: TableColumn[] = [
+    { key: 'contactValue', label: 'Contact' },
+    { key: 'contactType', label: 'Type', width: '160px' },
+    { key: 'isVerified', label: 'Verified', width: '110px' },
+    this.status,
+    this.actions,
+  ];
+  readonly relationColumns: TableColumn[] = [
+    { key: 'from', label: 'From' },
+    { key: 'relationCode', label: 'Relationship', width: '180px' },
+    { key: 'to', label: 'To' },
+    { key: 'effectiveFrom', label: 'Since', width: '200px' },
+    this.status,
+  ];
+  readonly userColumns: TableColumn[] = [
+    { key: 'username', label: 'User' },
+    { key: 'relationCode', label: 'Connection', width: '140px' },
+    this.status,
+    this.actions,
+  ];
+  readonly historyColumns: TableColumn[] = [
+    { key: 'eventName', label: 'Change' },
+    { key: 'changedFields', label: 'Fields' },
+    { key: 'actor', label: 'By', width: '140px' },
+    { key: 'source', label: 'Made through', width: '140px' },
+    { key: 'createdAt', label: 'When', width: '170px' },
   ];
 
-  // Modals state
-  readonly statusModalOpen = signal<boolean>(false);
-  readonly roleModalOpen = signal<boolean>(false);
-  readonly userModalOpen = signal<boolean>(false);
-  readonly contactModalOpen = signal<boolean>(false);
-  readonly addressModalOpen = signal<boolean>(false);
-  readonly relationModalOpen = signal<boolean>(false);
+  readonly dialog = signal<Dialog | null>(null);
+  readonly confirmation = signal<Confirmation | null>(null);
+  /** Reference of the address or contact being edited; empty when adding. */
+  readonly editingRef = signal('');
+  readonly pickError = signal(false);
 
-  // Form values
+  readonly detailsForm = this.fb.group({
+    displayName: ['', [Validators.required, Validators.minLength(2), Validators.pattern(/\S/)]],
+    legalName: [''],
+  });
+  readonly contactForm = this.fb.group({
+    contactType: ['EMAIL' as ContactType],
+    contactValue: [''],
+    isPrimary: [false],
+  });
+  readonly addressForm = this.fb.group({
+    addressType: ['BUSINESS' as AddressType],
+    addressLine1: required(),
+    addressLine2: [''],
+    city: required(),
+    state: [''],
+    postalCode: required(),
+    countryCode: ['US', [Validators.required, Validators.pattern(/^[A-Za-z]{2,3}$/)]],
+    isPrimary: [false],
+  });
+
   newStatus = 'ACTIVE';
   statusReason = '';
-  newRoleCode = 'SELLER';
-  newUserRefId = '';
+  newRole = '';
   newUserRelation = 'ADMIN';
+  readonly pickedUser = signal<PickerRecord | null>(null);
 
-  newContactType: ContactType = 'EMAIL';
-  newContactValue = '';
-  newContactPrimary = false;
+  relFromRole = '';
+  relCode = 'OWNS';
+  relToRole = '';
+  readonly pickedParty = signal<PickerRecord | null>(null);
+  readonly targetRoles = signal<string[]>([]);
+  private foundRoles: Record<string, string[]> = {};
 
-  newAddrType: AddressType = 'BUSINESS';
-  newAddrLine1 = '';
-  newAddrLine2 = '';
-  newAddrCity = '';
-  newAddrState = '';
-  newAddrPostal = '';
-  newAddrCountry = 'US';
-  newAddrPrimary = false;
+  readonly findUsers = (term: string): Observable<PickerRecord[]> =>
+    this.userService
+      .searchUsers({ searchText: term, page: 0, size: 5 })
+      .pipe(
+        map((res) => (res.data?.items ?? []).map((u) => ({ id: u.referenceId, name: u.username, detail: u.email }))),
+      );
 
-  newRelTargetRef = '';
-  newRelFromRole = 'SELLER';
-  newRelToRole = 'CUSTOMER';
-  newRelCode = 'OWNS';
+  readonly findParties = (term: string): Observable<PickerRecord[]> =>
+    this.partyService.searchParties({ query: term, page: 0, size: 6 }).pipe(
+      map((res) => {
+        const found = (res.data?.items ?? res.data?.content ?? [])
+          .filter((p) => p.referenceId !== this.refId)
+          .slice(0, 5);
+        this.foundRoles = Object.fromEntries(found.map((p) => [p.referenceId, p.roleCodes ?? []]));
+        return found.map((p) => ({
+          id: p.referenceId,
+          name: p.displayName,
+          detail: `${typeLabel(p.typeCode)}, ${p.referenceId}`,
+        }));
+      }),
+    );
 
   ngOnInit(): void {
-    this.route.paramMap.subscribe(params => {
+    this.route.paramMap.subscribe((params) => {
       this.refId = params.get('id') || '';
-      if (this.refId) {
-        this.loadParty();
-      }
+      this.party.set(null);
+      this.relations.set([]);
+      this.activeTab.set('roles');
+      this.historyPage.set(0);
+      this.closeDialog();
+      if (this.refId) this.loadParty();
     });
   }
 
+  /** Keeps the page in place when refreshing after a change. */
   loadParty(): void {
+    const ref = this.refId;
     this.loading.set(true);
-    this.partyService.getPartyDetail(this.refId).subscribe({
+    this.partyService.getPartyDetail(ref).subscribe({
       next: (res) => {
-        if (res.data) {
-          this.party.set(res.data);
-          this.newStatus = res.data.statusCode;
-        }
+        if (ref !== this.refId) return;
+        this.party.set(res.data ?? null);
+        this.loadError.set(res.data ? '' : `Nothing is recorded under ${ref}.`);
         this.loading.set(false);
-        this.loadRelatedData();
       },
       error: (err) => {
+        if (ref !== this.refId) return;
         this.loading.set(false);
-        this.notification.error('Failed to load party details', 'Error');
-      }
+        const message = err?.error?.message || 'The party could not be loaded.';
+        this.loadError.set(message);
+        if (this.party()) this.notification.error(message);
+      },
     });
-  }
-
-  loadRelatedData(): void {
     this.loadRelations();
-    this.loadWorkflow();
+    if (this.activeTab() === 'history') this.loadHistory();
   }
 
-  onTabChange(tabId: string): void {
-    this.activeTab.set(tabId);
-    if (tabId === 'audit') {
-      this.loadAuditLogs();
-    } else if (tabId === 'workflow') {
-      this.loadWorkflow();
-    } else if (tabId === 'relationships') {
-      this.loadRelations();
-    }
+  onTabChange(tab: string): void {
+    this.activeTab.set(tab);
+    if (tab === 'history') this.loadHistory();
+    if (tab === 'relationships') this.loadRelations();
   }
 
   loadRelations(): void {
-    this.partyService.searchRelations({ partyReferenceId: this.refId, page: 0, size: 50 }).subscribe({
+    const ref = this.refId;
+    this.relationsLoading.set(!this.relations().length);
+    this.partyService.searchRelations({ partyReferenceId: ref, page: 0, size: 50 }).subscribe({
       next: (res) => {
-        if (res.data) {
-          this.relations.set(res.data.items || res.data.content || []);
-        }
-      }
+        if (ref !== this.refId) return;
+        this.relations.set(res.data?.items || res.data?.content || []);
+        this.relationsError.set('');
+        this.relationsLoading.set(false);
+      },
+      error: (err) => {
+        if (ref !== this.refId) return;
+        this.relationsError.set(err?.error?.message || 'The relationships could not be loaded.');
+        this.relationsLoading.set(false);
+      },
     });
   }
 
-  loadWorkflow(): void {
-    this.partyService.getWorkflowStatus(this.refId).subscribe({
-      next: (res) => {
-        if (res.data) {
-          this.workflow.set(res.data);
-        }
-      }
-    });
+  loadHistory(): void {
+    this.historyLoading.set(true);
+    this.partyService
+      .searchAudit({ partyReferenceId: this.refId, page: this.historyPage(), size: this.historySize() })
+      .subscribe({
+        next: (res) => {
+          this.history.set(res.data?.items || res.data?.content || []);
+          this.historyTotal.set(res.data?.totalElements ?? 0);
+          this.historyPages.set(res.data?.totalPages ?? 0);
+          this.historyError.set('');
+          this.historyLoading.set(false);
+        },
+        error: (err) => {
+          this.historyError.set(err?.error?.message || 'The history could not be loaded.');
+          this.historyLoading.set(false);
+        },
+      });
   }
 
-  loadAuditLogs(): void {
-    this.partyService.searchAudit({ partyReferenceId: this.refId, page: 0, size: 50 }).subscribe({
-      next: (res) => {
-        if (res.data) {
-          this.auditLogs.set(res.data.items || res.data.content || []);
-        }
-      }
-    });
+  // Display helpers
+
+  addressRest(a: PartyAddress): string {
+    return [a.addressLine2, a.city, [a.state, a.postalCode].filter(Boolean).join(' '), a.countryCode]
+      .filter(Boolean)
+      .join(', ');
   }
 
-  openStatusModal(): void {
-    const p = this.party();
-    if (p) this.newStatus = p.statusCode;
+  /** The party service invents "user_<reference>" when it only knows the reference. */
+  userName(u: { username?: string; userReferenceId: string }): string {
+    return u.username && u.username !== `user_${u.userReferenceId}` ? u.username : u.userReferenceId;
+  }
+
+  changedFields(raw?: string): string {
+    if (!raw) return '';
+    let fields: string[];
+    try {
+      fields = [JSON.parse(raw)].flat();
+    } catch {
+      fields = raw.split(',');
+    }
+    const text = fields
+      .map((f) => (f === 'all' ? 'all fields' : f.replace(/([A-Z])/g, ' $1').replace(/ code$/i, '').toLowerCase().trim()))
+      .join(', ');
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  sourceLabel(source?: string): string {
+    if (source === 'REST_API') return 'This app or API';
+    if (source === 'MIGRATION') return 'Data import';
+    return source ?? '';
+  }
+
+  invalid(control: AbstractControl): boolean {
+    return control.touched && control.invalid;
+  }
+
+  contactValid(): boolean {
+    const { contactType, contactValue } = this.contactForm.getRawValue();
+    const value = contactValue.trim();
+    return contactType === 'EMAIL' ? /^[^\s@]+@[^\s@]+$/.test(value) : !!value;
+  }
+
+  // Dialogs
+
+  closeDialog(): void {
+    this.dialog.set(null);
+  }
+
+  openDetails(p: Party): void {
+    this.detailsForm.reset({ displayName: p.displayName, legalName: p.legalName ?? '' });
+    this.dialog.set('details');
+  }
+
+  openStatus(p: Party): void {
+    this.newStatus = p.statusCode;
     this.statusReason = '';
-    this.statusModalOpen.set(true);
+    this.dialog.set('status');
   }
 
-  confirmStatusUpdate(): void {
-    const p = this.party();
-    if (!p) return;
+  openRole(): void {
+    this.newRole = this.assignableRoles()[0]?.value ?? '';
+    this.dialog.set('role');
+  }
 
+  openUser(): void {
+    this.pickedUser.set(null);
+    this.pickError.set(false);
+    this.newUserRelation = 'ADMIN';
+    this.dialog.set('user');
+  }
+
+  openContact(contact?: PartyContact): void {
+    this.editingRef.set(contact?.referenceId ?? '');
+    this.contactForm.reset({
+      contactType: contact?.contactType ?? 'EMAIL',
+      contactValue: contact?.contactValue ?? '',
+      isPrimary: contact?.isPrimary ?? false,
+    });
+    this.dialog.set('contact');
+  }
+
+  openAddress(address?: PartyAddress): void {
+    this.editingRef.set(address?.referenceId ?? '');
+    this.addressForm.reset({
+      addressType: address?.addressType ?? 'BUSINESS',
+      addressLine1: address?.addressLine1 ?? '',
+      addressLine2: address?.addressLine2 ?? '',
+      city: address?.city ?? '',
+      state: address?.state ?? '',
+      postalCode: address?.postalCode ?? '',
+      countryCode: address?.countryCode ?? 'US',
+      isPrimary: address?.isPrimary ?? false,
+    });
+    this.dialog.set('address');
+  }
+
+  openRelation(): void {
+    this.relFromRole = this.activeRoles()[0] ?? '';
+    this.relCode = 'OWNS';
+    this.onPartyPicked(null);
+    this.dialog.set('relation');
+  }
+
+  onPartyPicked(party: PickerRecord | null): void {
+    this.pickedParty.set(party);
+    this.pickError.set(false);
+    this.targetRoles.set(party ? (this.foundRoles[party.id] ?? []) : []);
+    this.relToRole = this.targetRoles()[0] ?? '';
+  }
+
+  // Saving
+
+  private save(request: Observable<unknown>, title: string, message: string): void {
     this.submitting.set(true);
-    const req: PartyStatusRequest = {
-      referenceId: p.referenceId,
-      statusCode: this.newStatus,
-      reason: this.statusReason,
-      version: p.version
-    };
-
-    this.partyService.updateStatus(req).subscribe({
+    request.subscribe({
       next: () => {
         this.submitting.set(false);
-        this.statusModalOpen.set(false);
-        this.notification.success(`Party status updated to ${this.newStatus}`, 'Status Updated');
+        this.closeDialog();
+        this.confirmation.set(null);
+        this.notification.success(message, title);
         this.loadParty();
       },
       error: (err) => {
         this.submitting.set(false);
-        this.notification.error(err.error?.message || 'Failed to update status', 'Error');
-      }
+        this.notification.error(err?.error?.message || 'The change could not be saved');
+      },
     });
   }
 
-  confirmAssignRole(): void {
+  saveDetails(): void {
     const p = this.party();
     if (!p) return;
-
-    this.submitting.set(true);
-    const req: AssignPartyRoleRequest = {
-      partyReferenceId: p.referenceId,
-      roleCode: this.newRoleCode
-    };
-
-    this.partyService.assignRole(req).subscribe({
-      next: () => {
-        this.submitting.set(false);
-        this.roleModalOpen.set(false);
-        this.notification.success(`Role ${this.newRoleCode} assigned`, 'Success');
-        this.loadParty();
-      },
-      error: (err) => {
-        this.submitting.set(false);
-        this.notification.error(err.error?.message || 'Failed to assign role', 'Error');
-      }
-    });
+    if (this.detailsForm.invalid) {
+      this.detailsForm.markAllAsTouched();
+      return;
+    }
+    const { displayName, legalName } = this.detailsForm.getRawValue();
+    this.save(
+      this.partyService.updateParty({
+        referenceId: p.referenceId,
+        displayName: displayName.trim(),
+        legalName: legalName.trim(),
+        version: p.version,
+      }),
+      'Names saved',
+      displayName.trim(),
+    );
   }
+
+  saveStatus(): void {
+    const p = this.party();
+    if (!p) return;
+    this.save(
+      this.partyService.updateStatus({
+        referenceId: p.referenceId,
+        statusCode: this.newStatus,
+        reason: this.statusReason,
+        version: p.version,
+      }),
+      'Status changed',
+      `${p.displayName} is now: ${statusLabel(this.newStatus)}`,
+    );
+  }
+
+  saveRole(): void {
+    if (!this.newRole) return;
+    const role = PARTY_ROLES.find((r) => r.value === this.newRole)?.label;
+    this.save(
+      this.partyService.assignRole({ partyReferenceId: this.refId, roleCode: this.newRole }),
+      'Role assigned',
+      `${role} added to ${this.party()?.displayName}`,
+    );
+  }
+
+  saveUser(): void {
+    const user = this.pickedUser();
+    if (!user) {
+      this.pickError.set(true);
+      return;
+    }
+    this.save(
+      this.partyService.associateUser({
+        partyReferenceId: this.refId,
+        userReferenceId: user.id,
+        relationCode: this.newUserRelation,
+      }),
+      'User linked',
+      `${user.name} is linked to ${this.party()?.displayName}`,
+    );
+  }
+
+  saveContact(): void {
+    if (!this.contactValid()) {
+      this.contactForm.markAllAsTouched();
+      return;
+    }
+    const value = this.contactForm.getRawValue();
+    this.save(
+      this.partyService.saveContact({
+        referenceId: this.editingRef() || undefined,
+        partyReferenceId: this.refId,
+        ...value,
+        contactValue: value.contactValue.trim(),
+      }),
+      'Contact saved',
+      value.contactValue.trim(),
+    );
+  }
+
+  saveAddress(): void {
+    if (this.addressForm.invalid) {
+      this.addressForm.markAllAsTouched();
+      return;
+    }
+    const value = this.addressForm.getRawValue();
+    this.save(
+      this.partyService.saveAddress({
+        ...value,
+        referenceId: this.editingRef() || undefined,
+        partyReferenceId: this.refId,
+        addressLine2: value.addressLine2 || undefined,
+        state: value.state || undefined,
+        countryCode: value.countryCode.toUpperCase(),
+      }),
+      'Address saved',
+      value.addressLine1,
+    );
+  }
+
+  saveRelation(): void {
+    const other = this.pickedParty();
+    if (!other) {
+      this.pickError.set(true);
+      return;
+    }
+    if (!this.relToRole) return;
+    this.save(
+      this.partyService.createRelation({
+        fromPartyReferenceId: this.refId,
+        fromRoleCode: this.relFromRole,
+        toPartyReferenceId: other.id,
+        toRoleCode: this.relToRole,
+        relationCode: this.relCode,
+      }),
+      'Relationship added',
+      `${this.party()?.displayName} is linked to ${other.name}`,
+    );
+  }
+
+  // Removing, always after a confirmation
 
   revokeRole(roleCode: string): void {
-    const p = this.party();
-    if (!p) return;
-
-    const req: RevokePartyRoleRequest = {
-      partyReferenceId: p.referenceId,
-      roleCode
-    };
-
-    this.partyService.revokeRole(req).subscribe({
-      next: () => {
-        this.notification.success(`Role ${roleCode} revoked`, 'Success');
-        this.loadParty();
-      },
-      error: (err) => {
-        this.notification.error(err.error?.message || 'Failed to revoke role', 'Error');
-      }
+    const role = PARTY_ROLES.find((r) => r.value === roleCode)?.label ?? 'Platform';
+    this.confirmation.set({
+      title: 'Revoke role',
+      message: `${this.party()?.displayName} will no longer be a ${role.toLowerCase()}. You can assign the role again later.`,
+      action: 'Revoke role',
+      done: 'Role revoked',
+      request: this.partyService.revokeRole({ partyReferenceId: this.refId, roleCode }),
     });
   }
 
-  confirmAssociateUser(): void {
-    const p = this.party();
-    if (!p) return;
-
-    this.submitting.set(true);
-    const req: AssociatePartyUserRequest = {
-      partyReferenceId: p.referenceId,
-      userReferenceId: this.newUserRefId,
-      relationCode: this.newUserRelation
-    };
-
-    this.partyService.associateUser(req).subscribe({
-      next: () => {
-        this.submitting.set(false);
-        this.userModalOpen.set(false);
-        this.notification.success('IAM user associated with party', 'User Bound');
-        this.newUserRefId = '';
-        this.loadParty();
-      },
-      error: (err) => {
-        this.submitting.set(false);
-        this.notification.error(err.error?.message || 'Failed to associate user', 'Error');
-      }
+  unassociateUser(user: { username?: string; userReferenceId: string; relationCode: string }): void {
+    this.confirmation.set({
+      title: 'Unlink user',
+      message: `${this.userName(user)} will no longer be able to act for ${this.party()?.displayName}.`,
+      action: 'Unlink user',
+      done: 'User unlinked',
+      request: this.partyService.unassociateUser({
+        partyReferenceId: this.refId,
+        userReferenceId: user.userReferenceId,
+        relationCode: user.relationCode,
+      }),
     });
   }
 
-  unassociateUser(userReferenceId: string, relationCode?: string): void {
-    const p = this.party();
-    if (!p) return;
-
-    const req: UnassociatePartyUserRequest = {
-      partyReferenceId: p.referenceId,
-      userReferenceId,
-      relationCode
-    };
-
-    this.partyService.unassociateUser(req).subscribe({
-      next: () => {
-        this.notification.success('IAM user unassociated', 'Success');
-        this.loadParty();
-      },
-      error: (err) => {
-        this.notification.error(err.error?.message || 'Failed to unassociate user', 'Error');
-      }
+  deleteContact(contact: PartyContact): void {
+    this.confirmation.set({
+      title: 'Delete contact',
+      message: `Delete ${contact.contactValue}?`,
+      action: 'Delete contact',
+      done: 'Contact deleted',
+      request: this.partyService.deleteContact(contact.referenceId),
     });
   }
 
-  confirmAddContact(): void {
-    const p = this.party();
-    if (!p) return;
-
-    this.submitting.set(true);
-    const req: SavePartyContactRequest = {
-      partyReferenceId: p.referenceId,
-      contactType: this.newContactType,
-      contactValue: this.newContactValue,
-      isPrimary: this.newContactPrimary
-    };
-
-    this.partyService.saveContact(req).subscribe({
-      next: () => {
-        this.submitting.set(false);
-        this.contactModalOpen.set(false);
-        this.newContactValue = '';
-        this.notification.success('Contact saved', 'Success');
-        this.loadParty();
-      },
-      error: (err) => {
-        this.submitting.set(false);
-        this.notification.error(err.error?.message || 'Failed to save contact', 'Error');
-      }
+  deleteAddress(address: PartyAddress): void {
+    this.confirmation.set({
+      title: 'Delete address',
+      message: `Delete ${address.addressLine1}, ${address.city}?`,
+      action: 'Delete address',
+      done: 'Address deleted',
+      request: this.partyService.deleteAddress(address.referenceId),
     });
   }
 
-  deleteContact(contactRefId: string): void {
-    this.partyService.deleteContact(contactRefId).subscribe({
-      next: () => {
-        this.notification.success('Contact deleted', 'Success');
-        this.loadParty();
-      },
-      error: (err) => {
-        this.notification.error(err.error?.message || 'Failed to delete contact', 'Error');
-      }
-    });
-  }
-
-  confirmAddAddress(): void {
-    const p = this.party();
-    if (!p) return;
-
-    this.submitting.set(true);
-    const req: SavePartyAddressRequest = {
-      partyReferenceId: p.referenceId,
-      addressType: this.newAddrType,
-      addressLine1: this.newAddrLine1,
-      addressLine2: this.newAddrLine2 || undefined,
-      city: this.newAddrCity,
-      state: this.newAddrState || undefined,
-      postalCode: this.newAddrPostal,
-      countryCode: this.newAddrCountry,
-      isPrimary: this.newAddrPrimary
-    };
-
-    this.partyService.saveAddress(req).subscribe({
-      next: () => {
-        this.submitting.set(false);
-        this.addressModalOpen.set(false);
-        this.newAddrLine1 = '';
-        this.newAddrLine2 = '';
-        this.notification.success('Address saved', 'Success');
-        this.loadParty();
-      },
-      error: (err) => {
-        this.submitting.set(false);
-        this.notification.error(err.error?.message || 'Failed to save address', 'Error');
-      }
-    });
-  }
-
-  deleteAddress(addressRefId: string): void {
-    this.partyService.deleteAddress(addressRefId).subscribe({
-      next: () => {
-        this.notification.success('Address deleted', 'Success');
-        this.loadParty();
-      },
-      error: (err) => {
-        this.notification.error(err.error?.message || 'Failed to delete address', 'Error');
-      }
-    });
-  }
-
-  confirmCreateRelation(): void {
-    const p = this.party();
-    if (!p) return;
-
-    this.submitting.set(true);
-    const req: CreatePartyRelationRequest = {
-      fromPartyReferenceId: p.referenceId,
-      fromRoleCode: this.newRelFromRole,
-      toPartyReferenceId: this.newRelTargetRef,
-      toRoleCode: this.newRelToRole,
-      relationCode: this.newRelCode
-    };
-
-    this.partyService.createRelation(req).subscribe({
-      next: () => {
-        this.submitting.set(false);
-        this.relationModalOpen.set(false);
-        this.newRelTargetRef = '';
-        this.notification.success('Relationship created successfully', 'Success');
-        this.loadRelations();
-      },
-      error: (err) => {
-        this.submitting.set(false);
-        this.notification.error(err.error?.message || 'Failed to create relationship', 'Error');
-      }
-    });
-  }
-
-  executeWorkflowAction(action: string): void {
-    const p = this.party();
-    if (!p) return;
-
-    this.submitting.set(true);
-    const req: PartyWorkflowActionRequest = {
-      partyReferenceId: p.referenceId,
-      action,
-      comments: `Executed via Admin console by operator`,
-      version: p.version
-    };
-
-    this.partyService.processWorkflowAction(req).subscribe({
-      next: (res) => {
-        this.submitting.set(false);
-        this.notification.success(`Workflow advanced: action ${action} executed!`, 'Workflow Transitioned');
-        this.loadParty();
-        this.loadWorkflow();
-      },
-      error: (err) => {
-        this.submitting.set(false);
-        this.notification.error(err.error?.message || 'Workflow transition failed', 'Workflow Error');
-      }
-    });
-  }
-
-  getWfBtnClass(action: string): string {
-    switch (action) {
-      case 'ACTIVATE':
-      case 'APPROVE_KYC':
-      case 'REACTIVATE':
-        return 'wf-btn-success';
-      case 'SUBMIT_KYC':
-        return 'wf-btn-primary';
-      case 'REJECT_KYC':
-      case 'SUSPEND':
-        return 'wf-btn-warning';
-      case 'TERMINATE':
-        return 'wf-btn-danger';
-      default:
-        return 'wf-btn-primary';
-    }
+  runConfirmed(): void {
+    const c = this.confirmation();
+    if (c) this.save(c.request, c.done, this.party()?.displayName ?? '');
   }
 }

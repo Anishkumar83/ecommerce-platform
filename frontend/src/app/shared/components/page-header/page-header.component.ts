@@ -1,5 +1,4 @@
 import { Component, input } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 
 export interface BreadcrumbItem {
@@ -7,112 +6,95 @@ export interface BreadcrumbItem {
   url?: string;
 }
 
+/** Title row of every page. Project `[lead]` for an avatar, `[meta]` for status beside the title, buttons as default content. */
 @Component({
   selector: 'app-page-header',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [RouterModule],
   template: `
     <header class="page-header">
-      <div class="header-content">
-        @if (breadcrumbs() && breadcrumbs()!.length > 0) {
-          <nav class="breadcrumb-nav" aria-label="Breadcrumb">
-            <ol class="breadcrumb-list">
-              @for (item of breadcrumbs()!; track $index; let last = $last) {
-                <li class="breadcrumb-item">
-                  @if (item.url && !last) {
-                    <a [routerLink]="item.url" class="breadcrumb-link">{{ item.label }}</a>
-                    <span class="breadcrumb-separator">/</span>
-                  } @else {
-                    <span class="breadcrumb-current" [attr.aria-current]="last ? 'page' : null">{{ item.label }}</span>
-                  }
-                </li>
+      <div class="titles">
+        @if (breadcrumbs()?.length) {
+          <nav class="crumbs" aria-label="Breadcrumb">
+            @for (item of breadcrumbs()!; track $index; let last = $last) {
+              @if (item.url && !last) {
+                <a [routerLink]="item.url">{{ item.label }}</a>
+              } @else {
+                <span [attr.aria-current]="last ? 'page' : null">{{ item.label }}</span>
               }
-            </ol>
+              @if (!last) {
+                <span class="sep" aria-hidden="true">/</span>
+              }
+            }
           </nav>
         }
-
-        <div class="header-titles">
+        <div class="title-row">
+          <ng-content select="[lead]"></ng-content>
           <h1 class="page-title">{{ title() }}</h1>
-          @if (subtitle()) {
-            <p class="page-subtitle">{{ subtitle() }}</p>
-          }
+          <ng-content select="[meta]"></ng-content>
         </div>
+        @if (subtitle()) {
+          <p class="page-subtitle">{{ subtitle() }}</p>
+        }
       </div>
-
-      <div class="header-actions">
+      <div class="actions">
         <ng-content></ng-content>
       </div>
     </header>
   `,
-  styles: [`
-    .page-header {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: var(--space-4);
-      margin-bottom: var(--space-6);
-      flex-wrap: wrap;
-    }
-
-    .header-content {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-1);
-    }
-
-    .breadcrumb-nav {
-      margin-bottom: var(--space-1);
-    }
-
-    .breadcrumb-list {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      list-style: none;
-      padding: 0;
-      margin: 0;
-      font-size: var(--font-size-xs);
-    }
-
-    .breadcrumb-link {
-      color: var(--text-muted);
-      transition: color var(--transition-fast);
-      &:hover {
-        color: var(--text-primary);
+  styles: [
+    `
+      .page-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: var(--space-4) var(--space-6);
       }
-    }
-
-    .breadcrumb-separator {
-      color: var(--border-strong);
-      margin-left: var(--space-1);
-    }
-
-    .breadcrumb-current {
-      color: var(--text-secondary);
-      font-weight: var(--font-weight-medium);
-    }
-
-    .page-title {
-      font-size: var(--font-size-2xl);
-      font-weight: var(--font-weight-bold);
-      color: var(--text-primary);
-      letter-spacing: -0.02em;
-      margin: 0;
-    }
-
-    .page-subtitle {
-      font-size: var(--font-size-sm);
-      color: var(--text-secondary);
-      margin: 0;
-    }
-
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-      flex-wrap: wrap;
-    }
-  `]
+      .titles {
+        min-width: 0;
+      }
+      .crumbs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: var(--space-2);
+        font-size: var(--font-size-sm);
+        color: var(--text-muted);
+      }
+      .crumbs a {
+        color: var(--text-muted);
+      }
+      .crumbs a:hover {
+        color: var(--color-primary);
+        text-decoration: underline;
+      }
+      .sep {
+        color: var(--border-strong);
+      }
+      .title-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-3);
+      }
+      .page-title {
+        overflow-wrap: anywhere;
+      }
+      .page-subtitle {
+        margin-top: var(--space-1);
+        color: var(--text-muted);
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+      }
+      .actions:empty {
+        display: none;
+      }
+    `,
+  ],
 })
 export class PageHeaderComponent {
   readonly title = input.required<string>();

@@ -82,13 +82,13 @@ describe('WorkflowDesignerComponent', () => {
     expect(palette).toBeTruthy();
 
     const titles = Array.from(palette!.querySelectorAll('.state-card-title')).map(el => el.textContent?.trim());
-    expect(titles).toContain('Start State');
-    expect(titles).toContain('User Task');
-    expect(titles).toContain('System Task');
-    expect(titles).toContain('Decision State');
-    expect(titles).toContain('Fork State');
-    expect(titles).toContain('Join State');
-    expect(titles).toContain('End State');
+    expect(titles).toContain('Start state');
+    expect(titles).toContain('User task');
+    expect(titles).toContain('System task');
+    expect(titles).toContain('Decision state');
+    expect(titles).toContain('Fork state');
+    expect(titles).toContain('Join state');
+    expect(titles).toContain('End state');
 
     // Strict domain terminology: ensure no "node" word in palette DOM
     expect(palette!.textContent?.toLowerCase()).not.toContain('node');
@@ -267,7 +267,7 @@ describe('WorkflowDesignerComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const schemaModal = compiled.querySelector('app-workflow-schema-modal');
     expect(schemaModal).toBeTruthy();
-    expect(schemaModal?.textContent).toContain('Workflow Logical Schema');
+    expect(schemaModal?.textContent).toContain('Workflow outline');
 
     component.showSchemaModal.set(false);
     fixture.detectChanges();

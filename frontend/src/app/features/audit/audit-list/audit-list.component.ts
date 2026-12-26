@@ -1,258 +1,289 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { DatePipe } from '@angular/common';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
-import { AuditService } from '../../../core/services/audit.service';
-import { AuditLog } from '../../../core/models/identity.models';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { Subscription } from 'rxjs';
+import { UserResponse } from '../../../core/models/identity.models';
+import { UserService } from '../../../core/services/user.service';
 import { DataTableComponent, TableColumn } from '../../../shared/components/data-table/data-table.component';
-import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
 import { DrawerComponent } from '../../../shared/components/drawer/drawer.component';
-import { InfoCardComponent, InfoItem } from '../../../shared/cards/info-card/info-card.component';
+import { FilterBarComponent } from '../../../shared/components/filter-bar/filter-bar.component';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { LabelPipe } from '../../../shared/pipes/label.pipe';
+import { deviceLabel } from '../../sessions/device-label';
+import { UserFilterComponent } from '../../sessions/user-filter/user-filter.component';
+import { AuditEntry, AuditLogService } from '../audit-log.service';
+
+/** Every event identity-service records, in the words people use. */
+const EVENTS: Record<string, string> = {
+  LOGIN_SUCCESS: 'Signed in',
+  LOGOUT: 'Signed out',
+  LOGOUT_ALL_SESSIONS: 'Signed out everywhere',
+  REFRESH_TOKEN: 'Session renewed',
+  SESSION_REVOKED: 'Session ended',
+  TOKEN_REUSE_DETECTED: 'Token reuse detected',
+  ACCOUNT_LOCKED: 'Account locked',
+  PASSWORD_RESET_REQUESTED: 'Password reset requested',
+  PASSWORD_RESET_COMPLETED: 'Password reset',
+  CREATE_USER: 'User created',
+  UPDATE_USER_STATUS: 'User status changed',
+  ASSIGN_USER_ROLE: 'Role given to user',
+  REVOKE_USER_ROLE: 'Role taken from user',
+  CREATE_ROLE: 'Role created',
+  CREATE_PERMISSION: 'Permission created',
+  ASSIGN_PERMISSION_ROLE: 'Permission added to role',
+  REVOKE_PERMISSION_ROLE: 'Permission removed from role',
+};
 
 @Component({
   selector: 'app-audit-list',
   standalone: true,
   imports: [
-    CommonModule,
+    DatePipe,
+    FormsModule,
     RouterModule,
     PageHeaderComponent,
+    FilterBarComponent,
     DataTableComponent,
     StatusBadgeComponent,
     DrawerComponent,
-    InfoCardComponent
+    IconComponent,
+    LabelPipe,
+    UserFilterComponent,
   ],
   template: `
-    <div class="audit-list-page animate-fade-in">
-      <app-page-header
-        title="Audit Logs & Security Trail"
-        subtitle="Chronological trail of platform authentication attempts, role assignments, and security events"
-        [breadcrumbs]="[{ label: 'Dashboard', url: '/dashboard' }, { label: 'Audit Logs' }]"
-      >
-        <button type="button" class="btn btn-secondary" (click)="loadAuditLogs()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon-svg">
-            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
-            <path d="M3 3v5h5"/>
-            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
-            <path d="M16 21h5v-5"/>
-          </svg>
+    <div class="page">
+      <app-page-header title="Audit logs" subtitle="Sign-ins, password resets and access changes, newest first.">
+        <button type="button" class="btn btn-secondary" [disabled]="loading()" (click)="loadAuditLogs()">
+          <app-icon name="refresh" />
           Refresh
         </button>
       </app-page-header>
 
-      <!-- Rule 40 Integration Banner -->
-      <div class="integration-notice surface-card">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="notice-icon">
-          <circle cx="12" cy="12" r="10"/>
-          <line x1="12" y1="16" x2="12" y2="12"/>
-          <line x1="12" y1="8" x2="12.01" y2="8"/>
-        </svg>
-        <div class="notice-content">
-          <span class="notice-title">Backend Architecture Note</span>
-          <p class="notice-desc">
-            The backend possesses internal <code>AuditService</code> and <code>iam_auth_audit</code> table.
-            When <code>POST /api/v1/audit/search</code> is exposed by the backend team, this screen seamlessly switches from local telemetry to real-time database audit streaming.
-          </p>
+      @if (error()) {
+        <div class="notice notice-danger items-center justify-between" role="alert">
+          {{ error() }}
+          <button type="button" class="btn btn-secondary btn-sm" (click)="loadAuditLogs()">Try again</button>
         </div>
-      </div>
+      }
 
-      <!-- Data Table -->
       <app-data-table
         [columns]="columns"
         [data]="logs()"
         [loading]="loading()"
+        [rowClickable]="true"
         [page]="page()"
         [size]="size()"
         [totalElements]="totalElements()"
         [totalPages]="totalPages()"
-        emptyTitle="No audit records"
-        emptyDescription="There are no security audit logs recorded."
+        [emptyTitle]="error() ? 'Nothing to show' : 'No events match'"
+        [emptyDescription]="error() ? 'The audit log could not be loaded.' : 'Try another event or clear the filters.'"
+        (rowClick)="selected.set($event)"
         (pageChange)="onPageChange($event)"
         (sizeChange)="onSizeChange($event)"
       >
+        <app-filter-bar toolbar [hasActiveFilters]="!!user() || !!eventCode()" (reset)="onResetFilters()">
+          <ng-container filters>
+            <app-user-filter [user]="user()" (userChange)="onUserChange($event)" />
+            <select
+              class="form-control form-select"
+              [ngModel]="eventCode()"
+              (ngModelChange)="onEventChange($event)"
+              aria-label="Event"
+            >
+              <option value="">Any event</option>
+              @for (event of eventOptions; track event[0]) {
+                <option [value]="event[0]">{{ event[1] }}</option>
+              }
+            </select>
+          </ng-container>
+        </app-filter-bar>
+
         <ng-template #cellTemplate let-val let-row="row" let-col="column">
           @switch (col.key) {
-            @case ('action') {
-              <div class="action-cell">
-                <span class="font-medium text-primary">{{ row.action.replace('_', ' ') }}</span>
-                <span class="text-muted text-truncate" style="font-size: 11px;">{{ row.details }}</span>
-              </div>
+            @case ('eventCode') {
+              <button type="button" class="open cell-main" (click)="selected.set(row); $event.stopPropagation()">
+                {{ events[val] || (val | label) }}
+              </button>
+              <span class="cell-sub">{{ message(row) }}</span>
             }
-            @case ('username') {
-              <span class="font-mono" style="font-size: 12px;">{{ row.username || 'SYSTEM' }}</span>
+            @case ('userReferenceId') {
+              @if (val) {
+                <a [routerLink]="['/admin/users', val]" (click)="$event.stopPropagation()">{{ names()[val] || val }}</a>
+              } @else {
+                <span class="text-muted">Not recorded</span>
+              }
             }
-            @case ('status') {
-              <app-status-badge [status]="val"></app-status-badge>
+            @case ('resultCode') {
+              <app-status-badge [status]="val" />
             }
-            @case ('correlationId') {
-              <code class="font-mono corr-code">{{ val || '—' }}</code>
+            @case ('userAgent') {
+              <span class="nowrap">{{ deviceLabel(val) }}</span>
+              @if (row.ipAddress) {
+                <span class="cell-sub num">{{ row.ipAddress }}</span>
+              }
             }
             @case ('createdAt') {
-              <span class="text-secondary">{{ val | date:'medium' }}</span>
-            }
-            @case ('actions') {
-              <button type="button" class="btn btn-secondary btn-sm" (click)="inspectLog(row)">
-                Inspect
-              </button>
+              <span class="nowrap">{{ val | date: 'd MMM y, HH:mm' }}</span>
             }
           }
         </ng-template>
       </app-data-table>
 
-      <!-- Side Drawer for Detailed Event Inspection -->
-      <app-drawer
-        [isOpen]="isDrawerOpen()"
-        title="Security Audit Inspection"
-        width="480px"
-        (close)="isDrawerOpen.set(false)"
-      >
-        @if (selectedLog()) {
-          <div class="drawer-content">
-            <app-info-card
-              title="Event Telemetry"
-              [items]="drawerItems()"
-            ></app-info-card>
-
-            <div class="surface-card raw-details-card">
-              <h4 class="raw-title">Details & Metadata</h4>
-              <p class="raw-content">{{ selectedLog()!.details }}</p>
-            </div>
+      <app-drawer [isOpen]="!!selected()" [title]="drawerTitle()" width="480px" (close)="selected.set(null)">
+        @if (selected(); as entry) {
+          <div class="stack">
+            @if (message(entry)) {
+              <p>{{ message(entry) }}</p>
+            }
+            <dl class="facts">
+              <div>
+                <dt>Result</dt>
+                <dd><app-status-badge [status]="entry.resultCode" /></dd>
+              </div>
+              <div>
+                <dt>When</dt>
+                <dd>{{ entry.createdAt | date: 'd MMM y, HH:mm:ss' }}</dd>
+              </div>
+              <div>
+                <dt>User</dt>
+                <dd>
+                  @if (entry.userReferenceId; as ref) {
+                    <a [routerLink]="['/admin/users', ref]">{{ names()[ref] || ref }}</a>
+                  } @else {
+                    Not recorded
+                  }
+                </dd>
+              </div>
+              <div>
+                <dt>IP address</dt>
+                <dd>{{ entry.ipAddress || 'Not recorded' }}</dd>
+              </div>
+              @for (detail of details(entry); track detail[0]) {
+                <div>
+                  <dt>{{ detail[0] | label }}</dt>
+                  <dd>{{ detail[1] }}</dd>
+                </div>
+              }
+              <div class="field-wide">
+                <dt>Device</dt>
+                <dd>{{ deviceLabel(entry.userAgent) }}</dd>
+                @if (entry.userAgent && entry.userAgent !== deviceLabel(entry.userAgent)) {
+                  <dd><span class="cell-sub">{{ entry.userAgent }}</span></dd>
+                }
+              </div>
+              <div class="field-wide">
+                <dt>Event reference</dt>
+                <dd><span class="ref">{{ entry.referenceId }}</span></dd>
+              </div>
+              @if (entry.correlationId) {
+                <div class="field-wide">
+                  <dt>Correlation ID</dt>
+                  <dd><span class="ref">{{ entry.correlationId }}</span></dd>
+                </div>
+              }
+            </dl>
           </div>
         }
       </app-drawer>
     </div>
   `,
-  styles: [`
-    .audit-list-page {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
-    }
-
-    .btn-icon-svg {
-      width: 16px;
-      height: 16px;
-    }
-
-    .integration-notice {
-      display: flex;
-      align-items: flex-start;
-      gap: var(--space-3);
-      padding: var(--space-4);
-      background-color: var(--color-info-bg);
-      border: 1px solid var(--color-info-border);
-      border-radius: var(--radius-lg);
-    }
-
-    .notice-icon {
-      width: 20px;
-      height: 20px;
-      color: var(--color-info);
-      flex-shrink: 0;
-      margin-top: 2px;
-    }
-
-    .notice-content {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .notice-title {
-      font-size: var(--font-size-sm);
-      font-weight: var(--font-weight-semibold);
-      color: var(--color-info);
-    }
-
-    .notice-desc {
-      font-size: var(--font-size-xs);
-      color: var(--text-secondary);
-      margin: 0;
-
-      code {
-        background-color: var(--bg-surface);
-        padding: 1px 4px;
-        border-radius: var(--radius-xs);
-        border: 1px solid var(--border-default);
-      }
-    }
-
-    .action-cell {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .corr-code {
-      font-size: 11px;
-      color: var(--text-secondary);
-    }
-
-    .drawer-content {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
-    }
-
-    .raw-details-card {
-      padding: var(--space-5);
-    }
-
-    .raw-title {
-      font-size: var(--font-size-sm);
-      font-weight: var(--font-weight-semibold);
-      color: var(--text-primary);
-      margin-bottom: var(--space-2);
-    }
-
-    .raw-content {
-      font-size: var(--font-size-sm);
-      color: var(--text-secondary);
-      line-height: var(--line-height-normal);
-      margin: 0;
-      word-break: break-word;
-    }
-  `]
+  styles: [`.open { min-width: 200px; padding: 0; border: 0; background: none; font: inherit; font-weight: 550; text-align: left; cursor: pointer; } .nowrap { white-space: nowrap; }`],
 })
 export class AuditListComponent implements OnInit {
-  private readonly auditService = inject(AuditService);
+  private readonly auditLog = inject(AuditLogService);
+  private readonly userService = inject(UserService);
 
-  readonly logs = signal<AuditLog[]>([]);
+  readonly logs = signal<AuditEntry[]>([]);
   readonly loading = signal<boolean>(true);
+  readonly error = signal<string>('');
   readonly page = signal<number>(0);
   readonly size = signal<number>(20);
   readonly totalElements = signal<number>(0);
   readonly totalPages = signal<number>(0);
+  readonly user = signal<UserResponse | null>(null);
+  readonly eventCode = signal<string>('');
+  readonly selected = signal<AuditEntry | null>(null);
+  /** Usernames by reference; entries only carry the reference. */
+  readonly names = signal<Record<string, string>>({});
+  private readonly requestedNames = new Set<string>();
+  private request?: Subscription;
 
-  readonly isDrawerOpen = signal<boolean>(false);
-  readonly selectedLog = signal<AuditLog | null>(null);
-  readonly drawerItems = signal<InfoItem[]>([]);
+  readonly events = EVENTS;
+  readonly eventOptions = Object.entries(EVENTS);
+  readonly deviceLabel = deviceLabel;
+  readonly drawerTitle = computed(() => {
+    const code = this.selected()?.eventCode;
+    return code ? EVENTS[code] || new LabelPipe().transform(code) : '';
+  });
 
   readonly columns: TableColumn[] = [
-    { key: 'action', label: 'Action Event', width: '220px' },
-    { key: 'username', label: 'Actor', width: '130px' },
-    { key: 'status', label: 'Status', width: '120px', type: 'badge' },
-    { key: 'ipAddress', label: 'IP Address', width: '130px' },
-    { key: 'correlationId', label: 'Correlation ID', width: '160px' },
-    { key: 'createdAt', label: 'Timestamp', width: '180px' },
-    { key: 'actions', label: 'Actions', width: '100px', align: 'right' }
+    { key: 'eventCode', label: 'Event' },
+    { key: 'userReferenceId', label: 'User', width: '200px' },
+    { key: 'resultCode', label: 'Result', width: '130px' },
+    { key: 'userAgent', label: 'Device', width: '200px' },
+    { key: 'createdAt', label: 'When', width: '180px' },
   ];
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.request?.unsubscribe());
+  }
 
   ngOnInit(): void {
     this.loadAuditLogs();
   }
 
   loadAuditLogs(): void {
+    this.request?.unsubscribe();
     this.loading.set(true);
-    this.auditService.searchAuditLogs(this.page(), this.size()).subscribe({
-      next: (res) => {
-        if (res.data) {
-          this.logs.set(res.data.items || []);
-          this.totalElements.set(res.data.totalElements);
-          this.totalPages.set(res.data.totalPages);
-        }
-        this.loading.set(false);
-      },
-      error: () => this.loading.set(false)
-    });
+    this.error.set('');
+    this.request = this.auditLog
+      .search({
+        page: this.page(),
+        size: this.size(),
+        userReferenceId: this.user()?.referenceId,
+        eventCode: this.eventCode() || undefined,
+      })
+      .subscribe({
+        next: (res) => {
+          this.showLogs(res.data?.items ?? [], res.data?.totalElements ?? 0, res.data?.totalPages ?? 0);
+          this.loadNames();
+        },
+        error: (err) => {
+          this.showLogs([], 0, 0);
+          this.error.set(err?.error?.message || 'The audit log could not be loaded.');
+        },
+      });
+  }
+
+  message(entry: AuditEntry): string {
+    const { message } = this.metadata(entry);
+    return typeof message === 'string' ? message : '';
+  }
+
+  details(entry: AuditEntry): [string, string][] {
+    return Object.entries(this.metadata(entry))
+      .filter(([key]) => key !== 'message')
+      .map(([key, value]) => [key, typeof value === 'object' ? JSON.stringify(value) : String(value)]);
+  }
+
+  onUserChange(user: UserResponse | null): void {
+    this.user.set(user);
+    this.page.set(0);
+    this.loadAuditLogs();
+  }
+
+  onEventChange(code: string): void {
+    this.eventCode.set(code);
+    this.page.set(0);
+    this.loadAuditLogs();
+  }
+
+  onResetFilters(): void {
+    this.eventCode.set('');
+    this.onUserChange(null);
   }
 
   onPageChange(p: number): void {
@@ -266,19 +297,31 @@ export class AuditListComponent implements OnInit {
     this.loadAuditLogs();
   }
 
-  inspectLog(log: AuditLog): void {
-    this.selectedLog.set(log);
-    this.drawerItems.set([
-      { label: 'Event ID', value: String(log.id || 'N/A') },
-      { label: 'Action', value: log.action },
-      { label: 'Status', value: log.status, isBadge: true },
-      { label: 'Actor Username', value: log.username || 'SYSTEM' },
-      { label: 'User Reference ID', value: log.userReferenceId || 'N/A', isCode: true, copyable: true },
-      { label: 'IP Address', value: log.ipAddress || 'unknown' },
-      { label: 'User Agent / Device', value: log.userAgent || 'unknown' },
-      { label: 'Correlation ID', value: log.correlationId || 'N/A', isCode: true, copyable: true },
-      { label: 'Recorded At', value: new Date(log.createdAt).toLocaleString() }
-    ]);
-    this.isDrawerOpen.set(true);
+  private metadata(entry: AuditEntry): Record<string, unknown> {
+    try {
+      const parsed = JSON.parse(entry.metadataJson || '{}');
+      return parsed && typeof parsed === 'object' ? parsed : { message: String(parsed) };
+    } catch {
+      return { message: entry.metadataJson };
+    }
+  }
+
+  private showLogs(items: AuditEntry[], totalElements: number, totalPages: number): void {
+    this.logs.set(items);
+    this.totalElements.set(totalElements);
+    this.totalPages.set(totalPages);
+    this.loading.set(false);
+  }
+
+  private loadNames(): void {
+    for (const { userReferenceId: ref } of this.logs()) {
+      if (!ref || this.requestedNames.has(ref)) continue;
+      this.requestedNames.add(ref);
+      this.userService.getUserDetail({ referenceId: ref }).subscribe({
+        next: (res) => this.names.update((names) => ({ ...names, [ref]: res.data?.username ?? ref })),
+        // The reference stays visible; the next load tries again.
+        error: () => this.requestedNames.delete(ref),
+      });
+    }
   }
 }

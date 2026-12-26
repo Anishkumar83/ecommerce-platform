@@ -318,6 +318,8 @@ export interface WorkflowStats {
   pausedInstances: number;
   statusDistribution?: Record<string, number>;
   workflowDistribution?: Record<string, number>;
+  /** The last 30 days, oldest first. */
+  dailyRuns?: { day: string; started: number; completed: number }[];
 }
 
 export interface ApiResponse<T> {

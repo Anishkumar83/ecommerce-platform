@@ -246,7 +246,7 @@ VALUES (
           "stateCode": "REFRESH_PARTY",
           "stateName": "Refresh Party Record",
           "stateType": "SYSTEM_TASK",
-          "description": "Re-fetches the party record immediately before activation so the version used by ACTIVATE_PARTY's optimistic-lock check is as fresh as possible.",
+          "description": "Re-fetches the party record immediately before activation so the version used by ACTIVATE_PARTY''s optimistic-lock check is as fresh as possible.",
           "layout": { "x": 1035, "y": 55 },
           "execution": {
             "serviceCode": "PARTY_SERVICE",

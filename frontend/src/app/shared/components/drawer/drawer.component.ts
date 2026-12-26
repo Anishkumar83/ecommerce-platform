@@ -9,9 +9,9 @@ import { CommonModule } from '@angular/common';
     @if (isOpen()) {
       <div class="drawer-backdrop animate-fade-in" (click)="close.emit()">
         <aside
-          class="drawer-panel surface-card"
+          class="drawer-panel surface-card animate-slide-left"
           [style.width]="width()"
-          role="complementary"
+          role="dialog"
           aria-modal="true"
           (click)="$event.stopPropagation()"
         >
@@ -36,68 +36,18 @@ import { CommonModule } from '@angular/common';
       </div>
     }
   `,
-  styles: [`
-    .drawer-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 1060;
-      background-color: var(--bg-overlay);
-      backdrop-filter: blur(2px);
-      display: flex;
-      justify-content: flex-end;
-    }
-
-    .drawer-panel {
-      height: 100%;
-      background-color: var(--bg-surface);
-      box-shadow: var(--shadow-xl);
-      border-left: 1px solid var(--border-default);
-      display: flex;
-      flex-direction: column;
-      animation: slideInRight 250ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-      max-width: 100vw;
-    }
-
-    .drawer-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: var(--space-4) var(--space-6);
-      border-bottom: 1px solid var(--border-default);
-    }
-
-    .drawer-title {
-      font-size: var(--font-size-lg);
-      font-weight: var(--font-weight-semibold);
-      color: var(--text-primary);
-      margin: 0;
-    }
-
-    .close-icon {
-      width: 18px;
-      height: 18px;
-    }
-
-    .drawer-body {
-      padding: var(--space-6);
-      overflow-y: auto;
-      flex: 1;
-    }
-
-    .drawer-footer {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: var(--space-3);
-      padding: var(--space-4) var(--space-6);
-      border-top: 1px solid var(--border-default);
-      background-color: var(--bg-subtle);
-
-      &:empty {
-        display: none;
-      }
-    }
-  `]
+  styles: [
+    `
+      .drawer-backdrop { position: fixed; inset: 0; z-index: 1080; background: var(--bg-overlay); }
+      .drawer-panel { position: absolute; inset: 0 0 0 auto; display: flex; flex-direction: column; max-width: 100vw; border-width: 0 0 0 1px; border-radius: 0; box-shadow: var(--shadow-xl); background: var(--bg-surface-elevated); }
+      .drawer-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-4) var(--space-4) var(--space-4) var(--space-6); border-bottom: 1px solid var(--border-subtle); }
+      .drawer-title { font-size: var(--font-size-lg); }
+      .drawer-body { flex: 1; padding: var(--space-6); overflow-y: auto; }
+      .drawer-footer { display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-6); border-top: 1px solid var(--border-subtle); }
+      .drawer-footer:empty { display: none; }
+      .close-icon { width: 16px; height: 16px; }
+    `,
+  ],
 })
 export class DrawerComponent {
   readonly isOpen = input<boolean>(false);

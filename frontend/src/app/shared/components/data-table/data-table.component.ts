@@ -26,6 +26,7 @@ export interface TableColumn {
   ],
   template: `
     <div class="data-table-wrapper surface-card">
+      <ng-content select="[toolbar]"></ng-content>
       <div class="table-responsive">
         <table class="table">
           <thead>
@@ -85,7 +86,7 @@ export interface TableColumn {
               </tr>
             } @else {
               @for (row of data()!; track $index; let i = $index) {
-                <tr (click)="rowClick.emit(row)">
+                <tr [class.clickable]="rowClickable()" (click)="rowClick.emit(row)">
                   @for (col of columns(); track col.key) {
                     <td [style.textAlign]="col.align || 'left'">
                       @if (cellTemplate) {
@@ -122,61 +123,25 @@ export interface TableColumn {
       }
     </div>
   `,
-  styles: [`
-    .data-table-wrapper {
-      width: 100%;
-      overflow: hidden;
-    }
-
-    .table-responsive {
-      width: 100%;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-    }
-
-    .th-content {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .sort-indicator {
-      display: inline-flex;
-      align-items: center;
-    }
-
-    .sort-icon {
-      width: 14px;
-      height: 14px;
-
-      &.muted {
-        color: var(--text-muted);
-        opacity: 0.4;
-      }
-
-      &.active {
-        color: var(--color-primary);
-      }
-    }
-
-    .table-code {
-      background-color: var(--bg-inset);
-      color: var(--color-primary);
-      padding: 2px 6px;
-      border-radius: var(--radius-xs);
-      font-size: var(--font-size-xs);
-      border: 1px solid var(--border-default);
-    }
-
-    .table-empty-cell {
-      padding: 0 !important;
-    }
-  `]
+  styles: [
+    `
+      .data-table-wrapper { overflow: hidden; }
+      .table-responsive { overflow-x: auto; }
+      .th-content { display: flex; align-items: center; gap: 4px; }
+      .sort-icon { width: 12px; height: 12px; display: block; }
+      .sort-icon.muted { opacity: 0.45; }
+      .sort-icon.active { color: var(--color-primary); }
+      .table-code { color: var(--text-muted); }
+      .table-empty-cell { padding: 0 !important; }
+    `,
+  ],
 })
 export class DataTableComponent {
   readonly columns = input.required<TableColumn[]>();
   readonly data = input<any[] | null>([]);
   readonly loading = input<boolean>(false);
+  /** Set when (rowClick) opens something, so rows look clickable. */
+  readonly rowClickable = input<boolean>(false);
   readonly page = input<number>(0);
   readonly size = input<number>(20);
   readonly totalElements = input<number>(0);

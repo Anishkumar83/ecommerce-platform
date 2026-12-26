@@ -67,77 +67,17 @@ import { FormsModule } from '@angular/forms';
       </div>
     </div>
   `,
-  styles: [`
-    .pagination-container {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-4);
-      padding: var(--space-3) var(--space-4);
-      background-color: var(--bg-surface);
-      border-top: 1px solid var(--border-default);
-      font-size: var(--font-size-sm);
-      color: var(--text-secondary);
-      flex-wrap: wrap;
-    }
-
-    .pagination-info {
-      font-size: var(--font-size-xs);
-      color: var(--text-muted);
-    }
-
-    .font-medium {
-      font-weight: var(--font-weight-semibold);
-      color: var(--text-primary);
-    }
-
-    .pagination-controls {
-      display: flex;
-      align-items: center;
-      gap: var(--space-4);
-      flex-wrap: wrap;
-    }
-
-    .page-size-selector {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-    }
-
-    .size-label {
-      font-size: var(--font-size-xs);
-      color: var(--text-muted);
-    }
-
-    .size-select {
-      width: 72px;
-      padding: 0.25rem 1.5rem 0.25rem 0.5rem;
-      font-size: var(--font-size-xs);
-      border-radius: var(--radius-sm);
-    }
-
-    .pagination-nav {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-    }
-
-    .page-indicator {
-      font-size: var(--font-size-xs);
-      padding: 0 var(--space-2);
-    }
-
-    .nav-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .nav-icon {
-      width: 14px;
-      height: 14px;
-    }
-  `]
+  styles: [
+    `
+      .pagination-container { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-6); padding: var(--space-2) var(--space-5); border-top: 1px solid var(--border-default); font-size: var(--font-size-sm); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+      .font-medium { color: var(--text-primary); font-weight: 550; }
+      .pagination-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); }
+      .page-size-selector { display: flex; align-items: center; gap: var(--space-2); }
+      .size-select { width: 68px; height: 28px; font-size: var(--font-size-sm); }
+      .pagination-nav { display: flex; align-items: center; gap: var(--space-3); }
+      .nav-icon { width: 14px; height: 14px; }
+    `,
+  ],
 })
 export class PaginationComponent {
   readonly page = input<number>(0);

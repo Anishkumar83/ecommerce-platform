@@ -57,7 +57,7 @@ flowchart TD
     Workflow -.->|"Postgres: schema workflow"| DB
 ```
 
-**No API gateway, message broker, or distributed cache exists in this system.** Browser → service calls go through a dev-only Vite proxy; service → service calls are plain `RestTemplate`/`HttpClient` HTTP with no auth header. Treat this as the current, not aspirational, state — see ADR-0004/ADR-0005 and `GAPS_AND_IMPROVEMENTS.md`.
+**No API gateway, message broker, or distributed cache exists in this system.** Browser → service calls go through a dev-only Vite proxy; service → service calls are plain `RestTemplate`/`HttpClient` HTTP carrying a short-lived service JWT. Treat this as the current, not aspirational, state — see ADR-0004/ADR-0005 and `GAPS_AND_IMPROVEMENTS.md`.
 
 ## 2. Service Directory
 
@@ -67,6 +67,7 @@ flowchart TD
 | party-service | 8082 | `party_mgmt` | Real-world participants, business roles, relationships, addresses, contacts | `data-access`; HTTP → identity-service |
 | workflow-service | 8083 | `workflow` | Generic state-machine/process engine | `data-access`; HTTP → party-service, identity-service (registry only covers these two) |
 | shared/common/data-access | n/a | n/a | JDBC execution library (no entities, no DataSource ownership) | none — pure library |
+| shared/common/web | n/a | n/a | Response envelopes, correlation filter, base exception handler, Jackson setup | `data-access` |
 | frontend | 4200 | n/a | Angular 21 SPA | all three services via dev proxy |
 
 ## 3. Cross-Cutting Architecture (true of all three backend services)
@@ -74,26 +75,24 @@ flowchart TD
 - **Persistence**: no JPA/Hibernate anywhere (ADR-0002). Plain POJO domain objects, hand-written SQL, `BIGSERIAL` surrogate PKs + `reference_id` business keys, `version BIGINT` optimistic locking on every mutable table.
 - **API style**: 100% POST, uniform `ApiResponse<T>`/`PageDto<T>` envelopes (ADR-0003).
 - **Error handling**: one `@RestControllerAdvice` per service mapping a small domain-exception hierarchy to specific HTTP codes; generic DB/unexpected errors sanitized to a non-leaky 500.
-- **Observability**: SLF4J + MDC correlation/execution IDs via a per-service `CorrelationIdFilter`; Spring Actuator `health`/`metrics`/`prometheus`.
+- **Observability**: SLF4J + MDC correlation/execution IDs via the shared `CorrelationIdFilter`; Spring Actuator `health`/`metrics`/`prometheus`.
 - **Migrations**: Flyway, one schema per service, `baseline-on-migrate: true`. See [`docs/database/schema-overview.md`](../database/schema-overview.md) for the consolidated table structure and documented cross-service drift.
-- **Dependency injection is inconsistent across services, not a convention** — identity-service and party-service wire most beans via `src/main/resources/context.xml` (XML, setter injection); workflow-service, despite its own docs claiming the same, actually uses plain Spring annotation scanning with no `context.xml` at all. Don't assume one service's wiring style when editing another.
+- **Dependency injection**: all three services wire business beans in `src/main/resources/context.xml` (setter injection); component scanning is used for filters and a few infrastructure beans.
 
 ## 4. Security Model (as built, not as documented)
 
 | Layer | What exists | What's missing |
 |---|---|---|
 | User authentication | HS256 JWT (15 min access / 7 day rotating refresh), BCrypt(12), brute-force lockout, reuse-detected refresh revocation — all in identity-service | MFA, SSO/OIDC are explicitly deferred (see identity-service `docs/extension-points.md`) |
-| Authorization | Spring Method Security (`@PreAuthorize`) in identity-service only | party-service and workflow-service have **zero** authN/authZ of their own |
-| Service-to-service | None | No shared secret, mTLS, or JWT validation between services — anything that can reach 8082/8083 directly has unrestricted access |
+| Authorization | Spring Method Security (`@PreAuthorize`) in identity-service only | party-service and workflow-service require a valid JWT but check no roles or permissions |
+| Service-to-service | 60-second service JWT minted by each service's `ServiceTokenIssuer` | mTLS; per-service secrets (all three share one HS256 secret) |
 | Transport | Plain HTTP in dev config | No TLS configuration anywhere in this repo |
-| Secrets | Hardcoded dev DB credentials (`postgres`/`Anish`) in every service's `application.yml`; identity-service's JWT secret duplicated in both `application.yml` and `context.xml` | No externalized secrets management (Vault, env-var injection verified to actually work) |
+| Secrets | `DB_URL`, `DB_USER`, `DB_PASSWORD` and `JWT_SECRET` environment variables, with development defaults committed in `application.yml` | A secrets manager, and removal of the committed defaults |
 | SSRF hardening | workflow-service's `RestTaskExecutor` rejects arbitrary external URLs and requires an allow-listed service code (`WorkflowValidator.ALLOWED_SERVICES`) | The allow-list (9 services) is ahead of the configured registry (2 services) — see ADR-0006 |
 
-## 5. Data Flow Example — Party Onboarding (intended vs. actual today)
+## 5. Data Flow Example — Party Onboarding
 
-**Intended** (per `docs/architecture/party-service-architecture.md` §5 and workflow-service's `PARTNER_ONBOARDING` seed definition): a Party is created in `DRAFT`; a workflow instance drives it through `BASIC_DETAILS → BUSINESS_DETAILS → VALIDATE_PARTNER (system task calling PARTNER_SERVICE) → BANK_DETAILS → COMPLIANCE_REVIEW → END_SUCCESS`, updating `party.status_code`/`kyc_status` as it progresses.
-
-**Actual today**: the workflow definition exists and is seeded (`V9__seed_partner_onboarding_definition.sql`), but `PARTNER_SERVICE` has no configured base URL in workflow-service's `application.yml` — any instance reaching `VALIDATE_PARTNER` fails at HTTP dispatch (falls back to `localhost:8080`, which nothing listens on). Additionally, no code in either service writes the workflow's outcome back into `party_mgmt.party.status_code`/`kyc_status` — the two services' state models are not wired together yet, despite both documenting the same six-state lifecycle independently. Closing this loop (configuring the service registry + writing the callback) is the single most impactful functional gap; see `GAPS_AND_IMPROVEMENTS.md` §Functional Gaps.
+A party is created in `DRAFT`. A `PARTNER_ONBOARDING` (v2) instance drives `BASIC_DETAILS → BUSINESS_DETAILS → VALIDATE_PARTNER → BANK_DETAILS → COMPLIANCE_REVIEW → REFRESH_PARTY → ACTIVATE_PARTY → END_SUCCESS`. `VALIDATE_PARTNER` and `REFRESH_PARTY` read the party from party-service; `ACTIVATE_PARTY` sets its `status_code` to `ACTIVE` using the freshly read version. A reviewer can send the instance to `CORRECTION_REQUIRED` instead of approving.
 
 ## 6. Frontend Architecture
 
@@ -106,3 +105,9 @@ Angular 21, standalone components, signals, functional HTTP interceptors (JWT at
 - Gaps and prioritized improvements: [`docs/GAPS_AND_IMPROVEMENTS.md`](../GAPS_AND_IMPROVEMENTS.md)
 - Decision rationale: [`docs/adr/README.md`](../adr/README.md)
 - Agent/contributor orientation: [`AGENTS.md`](../../AGENTS.md)
+
+### Service-Specific Documentation
+
+- **identity-service** keeps its documentation in the module, [`services/identity-service/docs/`](../../services/identity-service/docs/README.md): [architecture](../../services/identity-service/docs/architecture.md), [security](../../services/identity-service/docs/security.md), [configuration](../../services/identity-service/docs/configuration.md), [testing](../../services/identity-service/docs/testing.md).
+- **party-service**: [architecture](party-service-architecture.md), [schema](../database/party-schema.md).
+- **workflow-service**: [OpenAPI spec](../../services/workflow-service/docs/workflow-service-openapi.yaml), [definition format](../../services/workflow-service/docs/VALID_DOCUMENTS.md).

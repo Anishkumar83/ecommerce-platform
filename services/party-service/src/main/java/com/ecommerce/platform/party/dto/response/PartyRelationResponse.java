@@ -27,6 +27,7 @@ public class PartyRelationResponse {
     private String metadata;
     private String statusCode;
     private String activeCode;
+    private Long version;
     private Instant createdAt;
     private Instant updatedAt;
 }

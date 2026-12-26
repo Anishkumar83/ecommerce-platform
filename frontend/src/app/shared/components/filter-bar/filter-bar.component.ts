@@ -6,7 +6,7 @@ import { CommonModule } from '@angular/common';
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div class="filter-bar surface-card">
+    <div class="filter-bar">
       <div class="filter-controls">
         <ng-content select="[filters]"></ng-content>
       </div>
@@ -18,50 +18,28 @@ import { CommonModule } from '@angular/common';
               <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
               <path d="M3 3v5h5"/>
             </svg>
-            Reset Filters
+            Clear filters
           </button>
         }
         <ng-content select="[actions]"></ng-content>
       </div>
     </div>
   `,
-  styles: [`
-    .filter-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-4);
-      padding: var(--space-3) var(--space-4);
-      margin-bottom: var(--space-4);
-      flex-wrap: wrap;
-    }
-
-    .filter-controls {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-      flex-wrap: wrap;
-      flex: 1;
-    }
-
-    .filter-actions {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-    }
-
-    .action-icon {
-      width: 14px;
-      height: 14px;
-    }
-
-    .reset-btn {
-      color: var(--text-muted);
-      &:hover {
-        color: var(--color-danger);
+  styles: [
+    `
+      .filter-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--border-subtle); }
+      .filter-controls { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+      .filter-controls ::ng-deep app-search-bar { flex: 0 1 320px; min-width: 200px; }
+      .filter-controls ::ng-deep .form-control { width: auto; max-width: 220px; }
+      @media (max-width: 640px) {
+        .filter-controls { flex-basis: 100%; }
+        .filter-controls ::ng-deep > * { flex: 1 1 130px; max-width: none; }
+        .filter-controls ::ng-deep app-search-bar { flex-basis: 100%; }
       }
-    }
-  `]
+      .filter-actions { display: flex; align-items: center; gap: var(--space-2); }
+      .action-icon { width: 14px; height: 14px; }
+    `,
+  ],
 })
 export class FilterBarComponent {
   readonly hasActiveFilters = input<boolean>(false);

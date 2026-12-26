@@ -1,5 +1,10 @@
 package com.ecommerce.platform.workflow.repository;
 
+import com.ecommerce.platform.data.filter.FieldWhitelist;
+import com.ecommerce.platform.data.filter.FilterCriteria;
+import com.ecommerce.platform.data.filter.FilterEngine;
+import com.ecommerce.platform.data.filter.FilterGroup;
+import com.ecommerce.platform.data.filter.FilterResult;
 import com.ecommerce.platform.data.jdbc.query.JdbcQueryExecutor;
 import com.ecommerce.platform.data.jdbc.update.JdbcUpdateExecutor;
 import com.ecommerce.platform.data.pagination.PageRequest;
@@ -13,13 +18,16 @@ import org.springframework.jdbc.core.RowMapper;
 
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 @Setter
 @NoArgsConstructor
 public class WorkflowDefinitionRepositoryImpl implements WorkflowDefinitionRepository {
+
+    private static final FilterEngine FILTER_ENGINE = new FilterEngine();
+    private static final FieldWhitelist SEARCH_FIELDS = FieldWhitelist.of(
+            "active_code", "description", "status_code", "workflow_code", "workflow_name");
 
     private JdbcQueryExecutor jdbcQueryExecutor;
     private JdbcUpdateExecutor jdbcUpdateExecutor;
@@ -118,8 +126,9 @@ public class WorkflowDefinitionRepositoryImpl implements WorkflowDefinitionRepos
 
     @Override
     public Optional<WorkflowDefinition> findLatestActiveByWorkflowCode(String workflowCode) {
+        // A newer draft must never replace the published version for new runs.
         String sql = "SELECT * FROM workflow.workflow_definition WHERE workflow_code = ? AND active_code = 'ACTV' " +
-                "ORDER BY version DESC LIMIT 1";
+                "ORDER BY (status_code = 'PUBLISHED') DESC, version DESC LIMIT 1";
         return jdbcQueryExecutor.queryForOptional(sql, ROW_MAPPER, workflowCode);
     }
 
@@ -135,32 +144,28 @@ public class WorkflowDefinitionRepositoryImpl implements WorkflowDefinitionRepos
 
     @Override
     public PageResult<WorkflowDefinition> search(WorkflowDefinitionSearchRequest request) {
-        StringBuilder sql = new StringBuilder("SELECT * FROM workflow.workflow_definition WHERE 1=1");
-        List<Object> params = new ArrayList<>();
-
+        FilterGroup.Builder filters = FilterGroup.all();
         if (request.getQuery() != null && !request.getQuery().isBlank()) {
-            sql.append(" AND (workflow_code ILIKE ? OR workflow_name ILIKE ? OR description ILIKE ?)");
-            String term = "%" + request.getQuery().trim() + "%";
-            params.add(term);
-            params.add(term);
-            params.add(term);
+            String pattern = "%" + request.getQuery().trim() + "%";
+            filters.addGroup(FilterGroup.any(
+                    FilterCriteria.likeIgnoreCase("workflow_code", pattern),
+                    FilterCriteria.likeIgnoreCase("workflow_name", pattern),
+                    FilterCriteria.likeIgnoreCase("description", pattern)));
         }
         if (request.getWorkflowCode() != null && !request.getWorkflowCode().isBlank()) {
-            sql.append(" AND workflow_code = ?");
-            params.add(request.getWorkflowCode().trim());
+            filters.add(FilterCriteria.eq("workflow_code", request.getWorkflowCode().trim()));
         }
         if (request.getStatusCode() != null && !request.getStatusCode().isBlank()) {
-            sql.append(" AND status_code = ?");
-            params.add(request.getStatusCode().trim());
+            filters.add(FilterCriteria.eq("status_code", request.getStatusCode().trim()));
         }
         if (request.getActiveCode() != null && !request.getActiveCode().isBlank()) {
-            sql.append(" AND active_code = ?");
-            params.add(request.getActiveCode().trim());
+            filters.add(FilterCriteria.eq("active_code", request.getActiveCode().trim()));
         }
+        FilterResult filter = FILTER_ENGINE.build(filters.build(), SEARCH_FIELDS);
 
-        sql.append(" ORDER BY id DESC");
+        String sql = "SELECT * FROM workflow.workflow_definition " + filter.whereClause() + " ORDER BY id DESC";
         PageRequest pageRequest = PageRequest.of(request.getPage(), request.getSize());
-        return paginationExecutor.paginate(sql.toString(), pageRequest, ROW_MAPPER, params.toArray());
+        return paginationExecutor.paginate(sql, pageRequest, filter.parameters(), ROW_MAPPER);
     }
 
     @Override

@@ -7,6 +7,7 @@ import com.ecommerce.platform.data.api.UpdateRequest;
 import com.ecommerce.platform.data.api.UpdateResult;
 import com.ecommerce.platform.data.dialect.DatabaseDialect;
 import com.ecommerce.platform.data.exception.DataAccessConstraintException;
+import com.ecommerce.platform.data.exception.DataAccessOptimisticLockException;
 import com.ecommerce.platform.data.jdbc.query.JdbcQueryExecutor;
 import com.ecommerce.platform.data.jdbc.update.JdbcUpdateExecutor;
 import lombok.RequiredArgsConstructor;
@@ -146,8 +147,8 @@ public class CrudExecutorImpl<T, ID> implements CrudExecutor<T, ID> {
         UpdateResult result = updateExecutor.update(request);
         if (result.getAffectedRows() == 0) {
             if (optimisticLock && metadata.getVersionColumnName().isPresent()) {
-                throw new DataAccessConstraintException("UPDATE", sql.toString(),
-                        "Optimistic lock conflict or entity not found on update for table: " + metadata.getTableName(), null);
+                throw new DataAccessOptimisticLockException("UPDATE", sql.toString(),
+                        "Optimistic lock conflict or entity not found on update for table: " + metadata.getTableName());
             } else {
                 throw new DataAccessConstraintException("UPDATE", sql.toString(),
                         "Update affected 0 rows for table: " + metadata.getTableName(), null);

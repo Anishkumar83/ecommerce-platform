@@ -26,18 +26,11 @@ import { CommonModule } from '@angular/common';
       ></div>
     }
   `,
-  styles: [`
-    :host {
-      display: inline-block;
-      width: 100%;
-    }
-
-    .skeleton-lines {
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-    }
-  `]
+  styles: [
+    `
+      .skeleton-lines { display: flex; flex-direction: column; }
+    `,
+  ],
 })
 export class SkeletonComponent {
   readonly width = input<string>('100%');

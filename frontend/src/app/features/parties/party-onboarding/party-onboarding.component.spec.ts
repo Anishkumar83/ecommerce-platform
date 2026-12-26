@@ -117,19 +117,27 @@ describe('PartyOnboardingComponent', () => {
     expect(item2?.instance?.referenceId).toBe('WFI-PARTNER-001');
   });
 
-  it('should toggle view mode between kanban and table', () => {
+  it('shows unfinished people a page at a time, and finished ones only when asked', () => {
     fixture.detectChanges();
-
-    httpMock.expectOne('/api/v1/party/search').flush({ success: true, data: { items: [] } });
+    const people = Array.from({ length: 12 }, (_, i) => ({ ...mockParties[0], referenceId: `PTY-${i}`, displayName: `Person ${i}`, statusCode: i < 2 ? 'ACTIVE' : 'DRAFT' }));
+    httpMock.expectOne('/api/v1/party/search').flush({ success: true, data: { items: people } });
     httpMock.expectOne('/api/v1/workflow/instances/search').flush({ success: true, data: { items: [] } });
+    component.pageSize.set(6);
 
-    expect(component.viewMode()).toBe('kanban');
+    expect(component.filteredItems().length).toBe(10);
+    expect(component.pageItems().length).toBe(6);
+    component.page.set(1);
+    expect(component.pageItems().length).toBe(4);
 
-    component.viewMode.set('table');
-    expect(component.viewMode()).toBe('table');
+    // A taller window leaves one page, so the list must not end up empty.
+    component.pageSize.set(12);
+    expect(component.pageItems().length).toBe(10);
 
-    component.viewMode.set('kanban');
-    expect(component.viewMode()).toBe('kanban');
+    component.toggleStage('ACTIVE');
+    expect(component.filteredItems().map((i) => i.party.referenceId)).toEqual(['PTY-0', 'PTY-1']);
+    component.resetFilters();
+    component.searchQuery.set('person 1');
+    expect(component.filteredItems().some((i) => i.stageGroup === 'ACTIVE')).toBe(true);
   });
 
   it('should open task drawer when task drawer action is triggered', () => {
@@ -181,5 +189,29 @@ describe('PartyOnboardingComponent', () => {
     // Should refresh pipeline
     httpMock.expectOne('/api/v1/party/search').flush({ success: true, data: { items: mockParties } });
     httpMock.expectOne('/api/v1/workflow/instances/search').flush({ success: true, data: { items: [] } });
+  });
+
+  it('lets party status decide who is finished, and ignores runs that ended', () => {
+    fixture.detectChanges();
+    const parties = [
+      { ...mockParties[0], referenceId: 'ACTIVE-WITH-RUN', statusCode: 'ACTIVE' },
+      { ...mockParties[0], referenceId: 'DRAFT-RUN-ENDED', statusCode: 'DRAFT' },
+      { ...mockParties[0], referenceId: 'FAILED-RUN', statusCode: 'KYC_PENDING' },
+    ];
+    const run = (businessReferenceId: string, statusCode: string, currentState: string) => ({ ...mockWorkflowInstances[0], businessReferenceId, statusCode, currentState });
+    httpMock.expectOne('/api/v1/party/search').flush({ success: true, data: { items: parties } });
+    httpMock.expectOne('/api/v1/workflow/instances/search').flush({
+      success: true,
+      data: { items: [run('ACTIVE-WITH-RUN', 'IN_PROGRESS', 'BASIC_DETAILS'), run('DRAFT-RUN-ENDED', 'COMPLETED', 'END_SUCCESS'), run('FAILED-RUN', 'FAILED', 'VALIDATE_PARTNER')] },
+    });
+
+    const find = (ref: string) => component.allItems().find((i) => i.party.referenceId === ref)!;
+    expect(find('ACTIVE-WITH-RUN').stageGroup).toBe('ACTIVE');
+    expect(find('DRAFT-RUN-ENDED').stageGroup).toBe('REGISTRATION');
+    expect(component.nextAction(find('DRAFT-RUN-ENDED'))).toBe('Start onboarding');
+    expect(find('FAILED-RUN').stopped).toBe('FAILED');
+
+    component.focus.set('STOPPED');
+    expect(component.filteredItems().map((i) => i.party.referenceId)).toEqual(['FAILED-RUN']);
   });
 });

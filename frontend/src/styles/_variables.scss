@@ -1,125 +1,131 @@
-/* ==========================================================================
-   DESIGN SYSTEM - CSS VARIABLES & THEME TOKENS
-   Pure SCSS architecture for E-Commerce Platform UI
-   Luminous Royal Indigo & Electric Violet Enterprise Theme
-   ========================================================================== */
-
+/* Design tokens. Every colour, size and radius in the app comes from here.
+   Rules of use live in frontend/DESIGN.md. */
 :root {
-  /* Color interpolation space capability tokens (progressive enhancement) */
-  --in-oklab: ;
-  --in-oklch: ;
-}
+  color-scheme: light;
 
-@supports (linear-gradient(in oklab, white, black)) {
-  :root {
-    --in-oklab: in oklab;
-    --in-oklch: in oklch;
-  }
-}
+  /* Surfaces: cool paper, white stock */
+  --bg-canvas: #eef1f2;
+  --bg-surface: #ffffff;
+  --bg-surface-hover: #f4f7f7;
+  --bg-surface-active: #e3eef0;
+  --bg-surface-elevated: #ffffff;
+  --bg-subtle: #f5f7f8;
+  --bg-inset: #f0f3f4;
+  --bg-overlay: rgba(9, 24, 29, 0.48);
 
-:root {
-  /* Brand Primary - Luminous Royal Indigo & Electric Violet Palette */
-  --color-primary-50: #eef2ff;
-  --color-primary-100: #e0e7ff;
-  --color-primary-200: #c7d2fe;
-  --color-primary-300: #a5b4fc;
-  --color-primary-400: #818cf8;
-  --color-primary-500: #6366f1;
-  --color-primary: #4f46e5;
-  --color-primary-hover: #4338ca;
-  --color-primary-active: #3730a3;
-  --color-primary-light: rgba(99, 102, 241, 0.10);
-  --color-primary-border: rgba(99, 102, 241, 0.28);
-  --color-primary-gradient: linear-gradient(135deg var(--in-oklch), #4f46e5 0%, #7c3aed 55%, #06b6d4 100%);
-  --color-primary-gradient-subtle: linear-gradient(135deg var(--in-oklab), #f5f3ff 0%, #eef2ff 100%);
-  --color-primary-glow: rgba(99, 102, 241, 0.35);
+  --border-subtle: #e6ebec;
+  --border-default: #d6dddf;
+  --border-strong: #aab6ba;
+  --border-hover: #7f9096;
+  --border-focus: #0b5563;
 
-  /* Brand Secondary / Radiant Accents */
-  --color-accent: #06b6d4;
-  --color-accent-hover: #0891b2;
-  --color-accent-gradient: linear-gradient(135deg var(--in-oklch), #6366f1 0%, #06b6d4 100%);
-  --color-accent-pink: #ec4899;
-  --color-accent-violet: #8b5cf6;
+  --text-primary: #121b1e;
+  --text-secondary: #415056;
+  --text-muted: #5c6b71;
+  --text-inverse: #ffffff;
+  --text-bright: var(--text-primary);
 
-  /* Semantic - Success (Emerald Mint) */
-  --color-success: #10b981;
-  --color-success-hover: #059669;
-  --color-success-bg: rgba(16, 185, 129, 0.09);
-  --color-success-border: rgba(16, 185, 129, 0.28);
-  --color-success-gradient: linear-gradient(135deg var(--in-oklch), #10b981 0%, #059669 100%);
+  /* Petrol: actions, links, selection, focus */
+  --color-primary: #0b5563;
+  --color-primary-hover: #083f4a;
+  --color-primary-active: #062f37;
+  --color-primary-dark: #083f4a;
+  --color-primary-light: #e3eef0;
+  --color-primary-bg: var(--color-primary-light);
+  --color-primary-border: #a5c6cd;
+  --on-primary: #ffffff;
 
-  /* Semantic - Warning (Warm Honey Amber) */
-  --color-warning: #f59e0b;
-  --color-warning-hover: #d97706;
-  --color-warning-bg: rgba(245, 158, 11, 0.09);
-  --color-warning-border: rgba(245, 158, 11, 0.28);
-  --color-warning-gradient: linear-gradient(135deg var(--in-oklch), #f59e0b 0%, #d97706 100%);
+  /* Canary: marks where you are. Never text, never a button. */
+  --color-signal: #ffcf33;
+  --color-accent: var(--color-primary);
 
-  /* Semantic - Danger/Error (Vibrant Rose Coral) */
-  --color-danger: #f43f5e;
-  --color-danger-hover: #e11d48;
-  --color-danger-bg: rgba(244, 63, 94, 0.09);
-  --color-danger-border: rgba(244, 63, 94, 0.28);
-  --color-danger-gradient: linear-gradient(135deg var(--in-oklch), #f43f5e 0%, #be123c 100%);
+  /* Meaning */
+  --color-success: #1b7443;
+  --color-success-hover: #145a34;
+  --color-success-bg: #e6f2eb;
+  --color-success-border: #a9d1ba;
+  --color-warning: #8f5a00;
+  --color-warning-hover: #724800;
+  --color-warning-bg: #fbf0d9;
+  --color-warning-border: #e6cb8d;
+  --color-danger: #b3261e;
+  --color-danger-hover: #8f1d17;
+  --color-danger-bg: #fbeae8;
+  --color-danger-border: #e8b4b0;
+  --color-info: #2a5c9e;
+  --color-info-hover: #204a82;
+  --color-info-bg: #e7eef7;
+  --color-info-border: #b0c6e2;
 
-  /* Semantic - Info (Sapphire Blue) */
-  --color-info: #3b82f6;
-  --color-info-hover: #2563eb;
-  --color-info-bg: rgba(59, 130, 246, 0.09);
-  --color-info-border: rgba(59, 130, 246, 0.28);
+  --status-active: var(--color-success);
+  --status-inactive: #7d8b90;
+  --status-locked: var(--color-danger);
+  --status-suspended: #c07a00;
+  --status-disabled: #7d8b90;
+  --status-pending: var(--color-info);
+  --status-expired: #7d8b90;
 
-  /* Status Badges - Light Mode */
-  --status-active: #059669;
-  --status-active-bg: #ecfdf5;
-  --status-active-border: #a7f3d0;
+  /* Chart series, in order of use */
+  --chart-1: #00889e;
+  --chart-2: #c98500;
+  --chart-3: #6d5bd0;
+  --chart-4: #d9534a;
+  --chart-5: #2f6fd0;
+  --chart-6: #8a9499; /* "Other" only */
 
-  --status-inactive: #64748b;
-  --status-inactive-bg: #f8fafc;
-  --status-inactive-border: #e2e8f0;
+  /* Initials tiles: white text passes on all of them, in both themes */
+  --avatar-1: #0b6678;
+  --avatar-2: #8a5a00;
+  --avatar-3: #5a49b8;
+  --avatar-4: #b03f37;
+  --avatar-5: #2a5fb0;
+  --avatar-6: #2f7536;
 
-  --status-locked: #e11d48;
-  --status-locked-bg: #fff1f2;
-  --status-locked-border: #fecdd3;
+  /* Dashboard hero: dark in both themes */
+  --hero-bg: #0d2c34;
+  --hero-line: rgba(255, 255, 255, 0.035);
+  --hero-text: #c3d5d9;
+  --hero-muted: #8fabb2;
+  --hero-rule: #1f4650;
+  --hero-control: #3b6874;
+  --hero-series: #ffcf33;
+  --hero-series-2: #ff8f85;
+  --hero-series-3: #6fd0df;
 
-  --status-suspended: #d97706;
-  --status-suspended-bg: #fffbeb;
-  --status-suspended-border: #fde68a;
+  /* Side navigation: dark petrol in both themes */
+  --nav-bg: #0d2c34;
+  --nav-bg-hover: #143a44;
+  --nav-bg-active: #1a4752;
+  --nav-border: #1d444e;
+  --nav-text: #b4c9ce;
+  --nav-text-strong: #ffffff;
+  --nav-text-muted: #86a2a9;
 
-  --status-disabled: #64748b;
-  --status-disabled-bg: #f1f5f9;
-  --status-disabled-border: #e2e8f0;
+  /* Type */
+  --font-family: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+  --font-family-display: var(--font-family);
+  --font-mono: 'IBM Plex Mono', Consolas, Menlo, monospace;
+  --font-family-mono: var(--font-mono);
 
-  --status-pending: #4f46e5;
-  --status-pending-bg: #eef2ff;
-  --status-pending-border: #c7d2fe;
-
-  --status-expired: #7c3aed;
-  --status-expired-bg: #f5f3ff;
-  --status-expired-border: #ddd6fe;
-
-  /* Typography */
-  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Fira Code', Menlo, Monaco, Consolas, monospace;
-
-  --font-size-xs: 0.75rem;    /* 12px */
-  --font-size-sm: 0.84375rem; /* 13.5px */
-  --font-size-base: 0.9375rem;/* 15px */
-  --font-size-md: 1rem;       /* 16px */
-  --font-size-lg: 1.125rem;   /* 18px */
-  --font-size-xl: 1.25rem;    /* 20px */
-  --font-size-2xl: 1.5rem;    /* 24px */
-  --font-size-3xl: 1.875rem;  /* 30px */
+  --font-size-xs: 0.75rem;     /* 12 */
+  --font-size-sm: 0.8125rem;   /* 13 */
+  --font-size-base: 0.875rem;  /* 14 */
+  --font-size-md: 0.9375rem;   /* 15 */
+  --font-size-lg: 1.0625rem;   /* 17 */
+  --font-size-xl: 1.25rem;     /* 20 */
+  --font-size-2xl: 1.625rem;   /* 26 */
+  --font-size-3xl: 2rem;       /* 32 */
 
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
 
-  --line-height-tight: 1.25;
-  --line-height-normal: 1.5;
-  --line-height-relaxed: 1.625;
+  --line-height-tight: 1.2;
+  --line-height-normal: 1.45;
+  --line-height-relaxed: 1.55;
 
-  /* Spacing Scale */
+  /* Space, 4px base */
   --space-0: 0px;
   --space-1: 4px;
   --space-2: 8px;
@@ -132,152 +138,113 @@
   --space-12: 48px;
   --space-16: 64px;
 
-  /* Border Radii */
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-  --radius-2xl: 24px;
+  /* Controls 6, panels 10, cards 12, hero 16 */
+  --radius-xs: 3px;
+  --radius-sm: 5px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 14px;
+  --radius-hero: 16px;
   --radius-full: 9999px;
 
-  /* Layout Dimensions */
-  --sidebar-width-expanded: 260px;
-  --sidebar-width-collapsed: 72px;
-  --navbar-height: 64px;
-  --content-max-width: 1440px;
-  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-slow: 350ms cubic-bezier(0.4, 0, 0.2, 1);
-  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
-  --transition-spring: 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  --control-height: 36px;
+  --sidebar-width-expanded: 232px;
+  --sidebar-width-collapsed: 60px;
+  --navbar-height: 56px;
+  --content-max-width: 1360px;
 
-  /* Light Theme (Default) - Luxurious Porcelain & Crisp Alabaster with Indigo Highlights */
-  color-scheme: light;
-  --bg-canvas: #f6f8fb;
-  --bg-surface: #ffffff;
-  --bg-surface-hover: #f8fafd;
-  --bg-surface-active: #f1f4f9;
-  --bg-subtle: #f9fbfe;
-  --bg-inset: #f1f4f9;
-  --bg-overlay: rgba(15, 23, 42, 0.55);
+  --transition-fast: 120ms ease-out;
+  --transition-normal: 180ms ease-out;
+  --transition-slow: 240ms ease-out;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-spring: 260ms cubic-bezier(0.34, 1.4, 0.64, 1);
 
-  /* Glassmorphism Frosted Surfaces */
-  --glass-bg: rgba(255, 255, 255, 0.88);
-  --glass-border: rgba(226, 232, 240, 0.85);
-  --glass-blur: blur(16px);
-  --glass-shadow: 0 4px 28px -2px rgba(15, 23, 42, 0.06);
+  --focus-ring: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--border-focus);
+  --focus-ring-danger: 0 0 0 3px var(--color-danger-bg);
 
-  /* Designer Sidebar Tokens */
-  --side-bg: var(--bg-surface);
-  --side-border: var(--border-default);
-  --side-text-primary: var(--text-primary);
-  --side-text-secondary: var(--text-secondary);
-  --side-card-bg: var(--bg-subtle);
-  --side-card-border: var(--border-subtle);
-  --side-card-hover: var(--bg-surface-hover);
+  /* Panels are flat. Only things that float cast a shadow. */
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-md: 0 2px 8px rgba(9, 24, 29, 0.10);
+  --shadow-lg: 0 8px 24px rgba(9, 24, 29, 0.16);
+  --shadow-xl: 0 16px 48px rgba(9, 24, 29, 0.24);
+  /* Under a card while the pointer is on it */
+  --shadow-lift: 0 10px 24px -8px rgba(9, 44, 54, 0.24);
 
-  /* Canvas Visuals */
-  --canvas-bg: #f8fafc;
-  --canvas-dots: #cbd5e1;
-
-  --border-subtle: #f1f5f9;
-  --border-default: #e5e9f2;
-  --border-strong: #cbd5e1;
-  --border-hover: #6366f1;
-  --border-focus: #4f46e5;
-
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #64748b;
-  --text-inverse: #ffffff;
-  --text-bright: var(--text-primary);
-
-  /* Focus States */
-  --focus-ring: 0 0 0 3px rgba(99, 102, 241, 0.25);
-  --focus-ring-danger: 0 0 0 3px rgba(244, 63, 94, 0.25);
-
-  /* Multi-stop Ambient & Key Layered Shadows */
-  --shadow-xs: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
-  --shadow-sm: 0 1px 3px 0 rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(99, 102, 241, 0.04);
-  --shadow-md: 0 4px 14px -2px rgba(15, 23, 42, 0.07), 0 2px 6px -2px rgba(99, 102, 241, 0.04);
-  --shadow-lg: 0 12px 28px -4px rgba(15, 23, 42, 0.09), 0 4px 10px -2px rgba(99, 102, 241, 0.05);
-  --shadow-xl: 0 24px 44px -6px rgba(15, 23, 42, 0.12), 0 8px 18px -4px rgba(99, 102, 241, 0.06);
-  --shadow-glow: 0 0 32px 2px rgba(99, 102, 241, 0.30);
-  --shadow-glow-success: 0 0 28px 2px rgba(16, 185, 129, 0.32);
+  --canvas-bg: #f5f7f8;
+  --canvas-dots: #ccd5d8;
 }
 
-/* ==========================================================================
-   Dark Theme Overrides - Cosmic Obsidian & Luminous Indigo Highlights
-   ========================================================================== */
-[data-theme="dark"] {
+[data-theme='dark'] {
   color-scheme: dark;
-  --bg-canvas: #090d16;
-  --bg-surface: #111827;
-  --bg-surface-hover: #1e293b;
-  --bg-surface-active: #283548;
-  --bg-subtle: #141d2e;
-  --bg-inset: #0c121e;
-  --bg-overlay: rgba(0, 0, 0, 0.75);
 
-  /* Glassmorphism Dark */
-  --glass-bg: rgba(17, 24, 39, 0.88);
-  --glass-border: rgba(45, 55, 72, 0.75);
-  --glass-blur: blur(16px);
-  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+  --bg-canvas: #0d1315;
+  --bg-surface: #151d20;
+  --bg-surface-hover: #1b2529;
+  --bg-surface-active: #17343b;
+  --bg-surface-elevated: #1b2529;
+  --bg-subtle: #121a1c;
+  --bg-inset: #10171a;
+  --bg-overlay: rgba(0, 0, 0, 0.64);
 
-  /* Canvas Visuals Dark */
-  --canvas-bg: #0b1120;
-  --canvas-dots: #1e293b;
+  --border-subtle: #1f2a2e;
+  --border-default: #2a373b;
+  --border-strong: #46565b;
+  --border-hover: #6a7c82;
+  --border-focus: #74c3d1;
 
-  --border-subtle: #1e293b;
-  --border-default: #1f293d;
-  --border-strong: #374151;
-  --border-hover: #818cf8;
-  --border-focus: #818cf8;
+  --text-primary: #e9eff0;
+  --text-secondary: #b3c0c4;
+  --text-muted: #8c9ca1;
+  --text-inverse: #0d1315;
 
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --text-inverse: #0f172a;
-  --text-bright: var(--text-primary);
+  --color-primary: #74c3d1;
+  --color-primary-hover: #93d3de;
+  --color-primary-active: #a9dde6;
+  --color-primary-dark: #93d3de;
+  --color-primary-light: #17343b;
+  --color-primary-border: #2d5a64;
+  --on-primary: #07252b;
 
-  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.45);
-  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.55), 0 2px 4px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 4px 10px -1px rgba(0, 0, 0, 0.6), 0 2px 6px -2px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 14px 24px -3px rgba(0, 0, 0, 0.65), 0 4px 10px -4px rgba(0, 0, 0, 0.5);
-  --shadow-xl: 0 26px 36px -5px rgba(0, 0, 0, 0.75), 0 8px 14px -6px rgba(0, 0, 0, 0.55);
-  --shadow-glow: 0 0 32px 2px rgba(129, 140, 248, 0.35);
-  --shadow-glow-success: 0 0 28px 2px rgba(16, 185, 129, 0.35);
+  --color-success: #6cc592;
+  --color-success-hover: #8ad4a9;
+  --color-success-bg: #14291e;
+  --color-success-border: #2a5a3f;
+  --color-warning: #e3b04b;
+  --color-warning-hover: #edc570;
+  --color-warning-bg: #2c2410;
+  --color-warning-border: #5f4c1c;
+  --color-danger: #f08a82;
+  --color-danger-hover: #f5a69f;
+  --color-danger-bg: #331a18;
+  --color-danger-border: #6b322d;
+  --color-info: #8ab4ea;
+  --color-info-hover: #a8c7f0;
+  --color-info-bg: #18263a;
+  --color-info-border: #2f4a70;
 
-  /* Dark mode badge adjustments */
-  --status-active: #34d399;
-  --status-active-bg: rgba(16, 185, 129, 0.16);
-  --status-active-border: rgba(16, 185, 129, 0.38);
+  --status-suspended: #e3b04b;
 
-  --status-inactive: #94a3b8;
-  --status-inactive-bg: rgba(148, 163, 184, 0.14);
-  --status-inactive-border: rgba(148, 163, 184, 0.28);
+  --chart-1: #1fa5bb;
+  --chart-2: #c9921f;
+  --chart-3: #9180ee;
+  --chart-4: #e0705f;
+  --chart-5: #4f8fe8;
+  --chart-6: #8c9ca1;
 
-  --status-locked: #fb7185;
-  --status-locked-bg: rgba(244, 63, 94, 0.16);
-  --status-locked-border: rgba(244, 63, 94, 0.38);
+  --hero-bg: #0f2a31;
 
-  --status-suspended: #fbbf24;
-  --status-suspended-bg: rgba(245, 158, 11, 0.16);
-  --status-suspended-border: rgba(245, 158, 11, 0.38);
+  --nav-bg: #0a191d;
+  --nav-bg-hover: #11272d;
+  --nav-bg-active: #17343b;
+  --nav-border: #1a2d32;
 
-  --status-disabled: #9ca3af;
-  --status-disabled-bg: rgba(107, 114, 128, 0.16);
-  --status-disabled-border: rgba(107, 114, 128, 0.32);
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.6);
+  --shadow-lift: 0 10px 28px -6px rgba(0, 0, 0, 0.7);
 
-  --status-pending: #a5b4fc;
-  --status-pending-bg: rgba(99, 102, 241, 0.16);
-  --status-pending-border: rgba(99, 102, 241, 0.38);
-
-  --status-expired: #c084fc;
-  --status-expired-bg: rgba(168, 85, 247, 0.16);
-  --status-expired-border: rgba(168, 85, 247, 0.38);
-
-  --focus-ring: 0 0 0 3px rgba(129, 140, 248, 0.3);
+  --canvas-bg: #10171a;
+  --canvas-dots: #2a373b;
 }

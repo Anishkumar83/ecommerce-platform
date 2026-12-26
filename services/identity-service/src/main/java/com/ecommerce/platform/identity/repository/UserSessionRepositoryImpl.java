@@ -124,6 +124,7 @@ public class UserSessionRepositoryImpl implements UserSessionRepository {
             sql.append(" AND status_code = 'ACTIVE' AND expires_at > CURRENT_TIMESTAMP");
         }
 
+        sql.append(" ORDER BY id DESC");
         return paginationExecutor.paginate(sql.toString(), pageRequest, ROW_MAPPER, params.toArray());
     }
 
@@ -139,6 +140,7 @@ public class UserSessionRepositoryImpl implements UserSessionRepository {
             sql.append(" AND s.status_code = 'ACTIVE' AND s.expires_at > CURRENT_TIMESTAMP");
         }
 
+        sql.append(" ORDER BY id DESC");
         return paginationExecutor.paginate(sql.toString(), pageRequest, ROW_MAPPER, params.toArray());
     }
 

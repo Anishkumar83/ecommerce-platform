@@ -28,6 +28,15 @@ class FilterEngineTest {
     }
 
     @Test
+    @DisplayName("Compiles case-insensitive LIKE portably with a bound parameter")
+    void testLikeIgnoreCase() {
+        FilterResult result = filterEngine.build(
+                FilterGroup.all(FilterCriteria.likeIgnoreCase("name", "%Shoe%")), whitelist);
+        assertEquals("LOWER(p.name) LIKE LOWER(:flt_0)", result.sql());
+        assertEquals("%Shoe%", result.parameters().get("flt_0"));
+    }
+
+    @Test
     @DisplayName("Compiles all basic operators accurately with parameter bindings")
     void testBasicOperators() {
         FilterGroup group = FilterGroup.all(

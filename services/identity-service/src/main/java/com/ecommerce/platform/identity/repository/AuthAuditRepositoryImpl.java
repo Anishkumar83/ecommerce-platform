@@ -1,6 +1,9 @@
 package com.ecommerce.platform.identity.repository;
 
 import com.ecommerce.platform.data.jdbc.query.JdbcQueryExecutor;
+import com.ecommerce.platform.data.pagination.PageRequest;
+import com.ecommerce.platform.data.pagination.PageResult;
+import com.ecommerce.platform.data.pagination.PaginationExecutor;
 import com.ecommerce.platform.identity.domain.IamAuthAudit;
 import com.ecommerce.platform.identity.util.DataSanitizer;
 import lombok.NoArgsConstructor;
@@ -9,6 +12,7 @@ import org.springframework.jdbc.core.RowMapper;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 @Setter
@@ -16,6 +20,7 @@ import java.util.List;
 public class AuthAuditRepositoryImpl implements AuthAuditRepository {
 
     private JdbcQueryExecutor jdbcQueryExecutor;
+    private PaginationExecutor paginationExecutor;
 
     public static final RowMapper<IamAuthAudit> ROW_MAPPER = (rs, rowNum) -> {
         IamAuthAudit a = new IamAuthAudit();
@@ -73,5 +78,23 @@ public class AuthAuditRepositoryImpl implements AuthAuditRepository {
     public List<IamAuthAudit> findByAction(String action, int limit) {
         String sql = "SELECT * FROM identity.iam_auth_audit WHERE event_code = ? ORDER BY created_at DESC LIMIT ?";
         return jdbcQueryExecutor.queryForList(sql, ROW_MAPPER, action, limit);
+    }
+
+    @Override
+    public PageResult<IamAuthAudit> search(String userReferenceId, String eventCode, PageRequest pageRequest) {
+        StringBuilder sql = new StringBuilder("SELECT * FROM identity.iam_auth_audit WHERE 1=1");
+        List<Object> params = new ArrayList<>();
+
+        if (userReferenceId != null && !userReferenceId.isBlank()) {
+            sql.append(" AND source = ?");
+            params.add(userReferenceId);
+        }
+        if (eventCode != null && !eventCode.isBlank()) {
+            sql.append(" AND event_code = ?");
+            params.add(eventCode);
+        }
+        sql.append(" ORDER BY created_at DESC");
+
+        return paginationExecutor.paginate(sql.toString(), pageRequest, ROW_MAPPER, params.toArray());
     }
 }

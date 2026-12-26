@@ -124,12 +124,12 @@ The `identity-service` is accompanied by a rigorous, comprehensive automated tes
 
 ### Run Full Test Suite:
 ```powershell
-.\gradlew.bat test
+.\mvnw.cmd test
 ```
 
 ### Run Specific Test Class:
 ```powershell
-.\gradlew.bat test --tests "com.ecommerce.platform.identity.service.AuthenticationServiceTest"
+.\mvnw.cmd test -Dtest="com.ecommerce.platform.identity.service.AuthenticationServiceTest"
 ```
 
 ### View HTML Test Reports:

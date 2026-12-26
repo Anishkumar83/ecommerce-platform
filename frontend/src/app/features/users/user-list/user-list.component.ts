@@ -1,22 +1,26 @@
+import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
+import { DatePipe } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { UserService } from '../../../core/services/user.service';
-import { NotificationService } from '../../../core/services/notification.service';
+import { Router, RouterModule } from '@angular/router';
 import { UserResponse, UserSearchRequest } from '../../../core/models/identity.models';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import { FilterBarComponent } from '../../../shared/components/filter-bar/filter-bar.component';
-import { SearchBarComponent } from '../../../shared/components/search-bar/search-bar.component';
+import { NotificationService } from '../../../core/services/notification.service';
+import { UserService } from '../../../core/services/user.service';
 import { DataTableComponent, TableColumn } from '../../../shared/components/data-table/data-table.component';
-import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { FilterBarComponent } from '../../../shared/components/filter-bar/filter-bar.component';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { ModalComponent } from '../../../shared/components/modal/modal.component';
+import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { SearchBarComponent } from '../../../shared/components/search-bar/search-bar.component';
+import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { LabelPipe } from '../../../shared/pipes/label.pipe';
 
 @Component({
   selector: 'app-user-list',
   standalone: true,
   imports: [
-    CommonModule,
+    AvatarComponent,
+    DatePipe,
     RouterModule,
     FormsModule,
     PageHeaderComponent,
@@ -24,235 +28,144 @@ import { ModalComponent } from '../../../shared/components/modal/modal.component
     SearchBarComponent,
     DataTableComponent,
     StatusBadgeComponent,
-    ModalComponent
+    ModalComponent,
+    IconComponent,
+    LabelPipe,
   ],
   template: `
-    <div class="user-list-page animate-fade-in">
-      <app-page-header
-        title="Users"
-        subtitle="Manage platform user accounts, authentication states, and role assignments"
-        [breadcrumbs]="[{ label: 'Dashboard', url: '/dashboard' }, { label: 'Users' }]"
-      >
-        <a routerLink="/users/create" class="btn btn-primary">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon-svg">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-          Create User
+    <div class="page">
+      <app-page-header title="Users" subtitle="People who can sign in, and the roles they hold.">
+        <a routerLink="/admin/users/create" class="btn btn-primary">
+          <app-icon name="plus" />
+          Create user
         </a>
       </app-page-header>
 
-      <!-- Filter Bar -->
-      <app-filter-bar
-        [hasActiveFilters]="!!searchText() || !!selectedStatus()"
-        (reset)="onResetFilters()"
-      >
-        <div filters class="filters-group">
-          <app-search-bar
-            placeholder="Search by username, email, or refId..."
-            [value]="searchText()"
-            (searchChange)="onSearchChange($event)"
-          ></app-search-bar>
-
-          <select
-            class="form-control form-select filter-select"
-            [ngModel]="selectedStatus()"
-            (ngModelChange)="onStatusFilterChange($event)"
-            aria-label="Filter by Status"
-          >
-            <option value="">All Statuses</option>
-            <option value="ACTIVE">Active</option>
-            <option value="INACTIVE">Inactive</option>
-            <option value="LOCKED">Locked</option>
-            <option value="SUSPENDED">Suspended</option>
-          </select>
-        </div>
-      </app-filter-bar>
-
-      <!-- Data Table -->
       <app-data-table
         [columns]="columns"
         [data]="users()"
         [loading]="loading()"
+        [rowClickable]="true"
         [page]="page()"
         [size]="size()"
         [totalElements]="totalElements()"
         [totalPages]="totalPages()"
-        emptyTitle="No users found"
-        emptyDescription="No platform users match your current filter criteria."
+        emptyTitle="No users match"
+        emptyDescription="Try a different name or clear the filters."
+        (rowClick)="open($event)"
         (pageChange)="onPageChange($event)"
         (sizeChange)="onSizeChange($event)"
       >
+        <app-filter-bar
+          toolbar
+          [hasActiveFilters]="!!searchText() || !!selectedStatus()"
+          (reset)="onResetFilters()"
+        >
+          <ng-container filters>
+            <app-search-bar
+              placeholder="Username or email"
+              [value]="searchText()"
+              (searchChange)="onSearchChange($event)"
+            />
+            <select
+              class="form-control form-select"
+              [ngModel]="selectedStatus()"
+              (ngModelChange)="onStatusFilterChange($event)"
+              aria-label="Status"
+            >
+              <option value="">Any status</option>
+              <option value="ACTIVE">Active</option>
+              <option value="INACTIVE">Inactive</option>
+              <option value="LOCKED">Locked</option>
+              <option value="SUSPENDED">Suspended</option>
+            </select>
+          </ng-container>
+        </app-filter-bar>
+
         <ng-template #cellTemplate let-val let-row="row" let-col="column">
           @switch (col.key) {
-            @case ('referenceId') {
-              <a [routerLink]="['/users', row.referenceId]" class="font-mono user-ref-link">
-                {{ val }}
-              </a>
-            }
             @case ('username') {
-              <div class="user-cell">
-                <span class="user-display-name">{{ row.username }}</span>
-                <span class="user-email-text">{{ row.email }}</span>
-              </div>
-            }
-            @case ('statusCode') {
-              <app-status-badge [status]="val"></app-status-badge>
+              <span class="person">
+                <app-avatar [name]="row.username" />
+                <span>
+                  <a
+                    class="cell-main"
+                    [routerLink]="['/admin/users', row.referenceId]"
+                    (click)="$event.stopPropagation()"
+                    >{{ row.username }}</a
+                  >
+                  <span class="cell-sub">{{ row.email }}</span>
+                </span>
+              </span>
             }
             @case ('roles') {
-              <div class="roles-cell">
-                @if (row.roles && row.roles.length > 0) {
-                  @for (role of row.roles; track role) {
-                    <span class="role-tag">{{ role }}</span>
-                  }
-                } @else {
-                  <span class="text-muted">—</span>
+              <span class="flex flex-wrap gap-1">
+                @for (role of row.roles; track role) {
+                  <span class="tag">{{ role | label }}</span>
+                } @empty {
+                  <span class="text-muted">No roles</span>
                 }
-              </div>
+              </span>
+            }
+            @case ('statusCode') {
+              <app-status-badge [status]="val" />
             }
             @case ('lastLoginAt') {
-              <span class="text-secondary">{{ val ? (val | date:'medium') : 'Never' }}</span>
+              @if (val) {
+                {{ val | date: 'd MMM y, HH:mm' }}
+              } @else {
+                <span class="text-muted">Never</span>
+              }
             }
             @case ('actions') {
-              <div class="actions-cell">
-                <a [routerLink]="['/users', row.referenceId]" class="btn btn-secondary btn-sm" title="View details">
-                  View
-                </a>
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-sm"
-                  (click)="openStatusModal(row)"
-                  title="Change status"
-                >
-                  Status
-                </button>
-              </div>
+              <button
+                type="button"
+                class="btn-icon"
+                (click)="openStatusModal(row); $event.stopPropagation()"
+                [attr.aria-label]="'Change status of ' + row.username"
+                title="Change status"
+              >
+                <app-icon name="lock" />
+              </button>
             }
           }
         </ng-template>
       </app-data-table>
 
-      <!-- Update Status Modal -->
       <app-modal
         [isOpen]="isStatusModalOpen()"
-        title="Update User Status"
+        title="Change status"
         maxWidth="440px"
         (close)="isStatusModalOpen.set(false)"
       >
-        @if (selectedUser()) {
-          <div class="modal-form">
-            <p class="modal-instruction">
-              Update account status for user
-              <strong class="text-primary">{{ selectedUser()!.username }}</strong>
-              (<code>{{ selectedUser()!.referenceId }}</code>).
-            </p>
-
-            <div class="form-group">
-              <label for="newStatus" class="form-label">Account Status</label>
-              <select id="newStatus" class="form-control form-select" [(ngModel)]="newStatusCode">
-                <option value="ACTIVE">ACTIVE</option>
-                <option value="INACTIVE">INACTIVE</option>
-                <option value="LOCKED">LOCKED</option>
-                <option value="SUSPENDED">SUSPENDED</option>
-              </select>
-            </div>
+        @if (selectedUser(); as user) {
+          <div class="form-group">
+            <label for="newStatus" class="form-label">Status for {{ user.username }}</label>
+            <select id="newStatus" class="form-control form-select" [(ngModel)]="newStatusCode">
+              <option value="ACTIVE">Active</option>
+              <option value="INACTIVE">Inactive</option>
+              <option value="LOCKED">Locked</option>
+              <option value="SUSPENDED">Suspended</option>
+            </select>
           </div>
         }
-
-        <div footer>
+        <ng-container footer>
           <button type="button" class="btn btn-secondary" (click)="isStatusModalOpen.set(false)">Cancel</button>
-          <button
-            type="button"
-            class="btn btn-primary"
-            [disabled]="updatingStatus()"
-            (click)="submitStatusUpdate()"
-          >
+          <button type="button" class="btn btn-primary" [disabled]="updatingStatus()" (click)="submitStatusUpdate()">
             @if (updatingStatus()) {
               <span class="spinner"></span>
             }
-            Save Changes
+            Change status
           </button>
-        </div>
+        </ng-container>
       </app-modal>
     </div>
   `,
-  styles: [`
-    .user-list-page {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .btn-icon-svg {
-      width: 16px;
-      height: 16px;
-    }
-
-    .filters-group {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-      flex-wrap: wrap;
-    }
-
-    .filter-select {
-      width: 160px;
-    }
-
-    .user-ref-link {
-      font-size: var(--font-size-xs);
-      color: var(--color-primary);
-      text-decoration: underline;
-      &:hover {
-        color: var(--color-primary-hover);
-      }
-    }
-
-    .user-cell {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .user-display-name {
-      font-weight: var(--font-weight-medium);
-      color: var(--text-primary);
-    }
-
-    .user-email-text {
-      font-size: var(--font-size-xs);
-      color: var(--text-muted);
-    }
-
-    .roles-cell {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-    }
-
-    .role-tag {
-      font-size: 11px;
-      padding: 1px 6px;
-      border-radius: var(--radius-xs);
-      background-color: var(--bg-inset);
-      border: 1px solid var(--border-default);
-      color: var(--text-secondary);
-    }
-
-    .actions-cell {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-    }
-
-    .modal-instruction {
-      font-size: var(--font-size-sm);
-      color: var(--text-secondary);
-      margin-bottom: var(--space-4);
-    }
-  `]
 })
 export class UserListComponent implements OnInit {
   private readonly userService = inject(UserService);
   private readonly notificationService = inject(NotificationService);
+  private readonly router = inject(Router);
 
   readonly users = signal<UserResponse[]>([]);
   readonly loading = signal<boolean>(true);
@@ -269,12 +182,11 @@ export class UserListComponent implements OnInit {
   readonly updatingStatus = signal<boolean>(false);
 
   readonly columns: TableColumn[] = [
-    { key: 'referenceId', label: 'Reference ID', width: '150px' },
-    { key: 'username', label: 'User Details', width: '220px' },
-    { key: 'statusCode', label: 'Status', width: '130px', type: 'badge' },
-    { key: 'roles', label: 'Assigned Roles', width: '220px' },
-    { key: 'lastLoginAt', label: 'Last Login', width: '180px' },
-    { key: 'actions', label: 'Actions', width: '130px', align: 'right' }
+    { key: 'username', label: 'User' },
+    { key: 'roles', label: 'Roles' },
+    { key: 'statusCode', label: 'Status', width: '140px' },
+    { key: 'lastLoginAt', label: 'Last sign-in', width: '180px' },
+    { key: 'actions', label: '', width: '64px', align: 'right' },
   ];
 
   ngOnInit(): void {
@@ -335,6 +247,10 @@ export class UserListComponent implements OnInit {
     this.size.set(s);
     this.page.set(0);
     this.loadUsers();
+  }
+
+  open(user: UserResponse): void {
+    this.router.navigate(['/admin/users', user.referenceId]);
   }
 
   openStatusModal(user: UserResponse): void {

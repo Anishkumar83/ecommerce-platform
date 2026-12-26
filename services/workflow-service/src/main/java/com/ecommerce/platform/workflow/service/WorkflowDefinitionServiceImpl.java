@@ -14,7 +14,7 @@ import com.ecommerce.platform.workflow.dto.request.ValidateWorkflowDefinitionReq
 import com.ecommerce.platform.workflow.dto.request.WorkflowDefinitionDetailRequest;
 import com.ecommerce.platform.workflow.dto.request.WorkflowDefinitionSearchRequest;
 import com.ecommerce.platform.workflow.dto.request.WorkflowDefinitionVersionsRequest;
-import com.ecommerce.platform.workflow.dto.response.PageDto;
+import com.ecommerce.platform.web.dto.response.PageDto;
 import com.ecommerce.platform.workflow.dto.response.WorkflowDefinitionResponse;
 import com.ecommerce.platform.workflow.dto.response.WorkflowDefinitionSummaryResponse;
 import com.ecommerce.platform.workflow.dto.response.WorkflowValidationResponse;

@@ -7,7 +7,7 @@ import com.ecommerce.platform.party.dto.network.PartyNetworkSearchRequest;
 import com.ecommerce.platform.party.dto.network.PartyNetworkSearchResponse;
 import com.ecommerce.platform.party.dto.network.ValidateNetworkRelationRequest;
 import com.ecommerce.platform.party.dto.network.ValidateNetworkRelationResponse;
-import com.ecommerce.platform.party.dto.response.ApiResponse;
+import com.ecommerce.platform.web.dto.response.ApiResponse;
 import com.ecommerce.platform.party.dto.response.PartyResponse;
 import com.ecommerce.platform.party.service.PartyNetworkService;
 import jakarta.validation.Valid;

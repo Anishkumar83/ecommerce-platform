@@ -36,72 +36,18 @@ import { CommonModule } from '@angular/common';
       </div>
     }
   `,
-  styles: [`
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 1050;
-      background-color: var(--bg-overlay);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: var(--space-4);
-    }
-
-    .modal-dialog {
-      width: 100%;
-      background-color: var(--bg-surface);
-      border-radius: var(--radius-xl);
-      box-shadow: var(--shadow-xl);
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      max-height: calc(100vh - 2rem);
-    }
-
-    .modal-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: var(--space-4) var(--space-6);
-      border-bottom: 1px solid var(--border-default);
-    }
-
-    .modal-title {
-      font-size: var(--font-size-lg);
-      font-weight: var(--font-weight-semibold);
-      color: var(--text-primary);
-      margin: 0;
-      text-wrap: balance;
-    }
-
-    .close-icon {
-      width: 18px;
-      height: 18px;
-    }
-
-    .modal-body {
-      padding: var(--space-6);
-      overflow-y: auto;
-      flex: 1;
-    }
-
-    .modal-footer {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: var(--space-3);
-      padding: var(--space-4) var(--space-6);
-      border-top: 1px solid var(--border-default);
-      background-color: var(--bg-subtle);
-
-      &:empty {
-        display: none;
-      }
-    }
-  `]
+  styles: [
+    `
+      .modal-backdrop { position: fixed; inset: 0; z-index: 1080; display: grid; place-items: center; padding: var(--space-4); background: var(--bg-overlay); overflow-y: auto; }
+      .modal-dialog { display: flex; flex-direction: column; width: 100%; max-height: calc(100vh - 32px); box-shadow: var(--shadow-xl); background: var(--bg-surface-elevated); }
+      .modal-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-4) var(--space-4) var(--space-4) var(--space-6); border-bottom: 1px solid var(--border-subtle); }
+      .modal-title { font-size: var(--font-size-lg); }
+      .modal-body { padding: var(--space-6); overflow-y: auto; }
+      .modal-footer { display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-6); border-top: 1px solid var(--border-subtle); }
+      .modal-footer:empty { display: none; }
+      .close-icon { width: 16px; height: 16px; }
+    `,
+  ],
 })
 export class ModalComponent {
   readonly isOpen = input<boolean>(false);

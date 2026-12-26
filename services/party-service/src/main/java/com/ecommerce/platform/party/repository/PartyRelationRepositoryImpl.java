@@ -7,6 +7,7 @@ import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.data.pagination.PaginationExecutor;
 import com.ecommerce.platform.party.domain.PartyRelation;
 import com.ecommerce.platform.party.dto.request.PartyRelationSearchRequest;
+import com.ecommerce.platform.party.exception.OptimisticLockException;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.springframework.jdbc.core.RowMapper;
@@ -96,15 +97,15 @@ public class PartyRelationRepositoryImpl implements PartyRelationRepository {
     public int updateStatus(Long id, String statusCode, String activeCode, Long expectedVersion) {
         String sql = "UPDATE party_mgmt.party_relation SET status_code = ?, active_code = ?, version = version + 1, " +
                 "updated_at = CURRENT_TIMESTAMP WHERE id = ? AND version = ?";
-        return jdbcUpdateExecutor.update(sql, statusCode, activeCode, id, expectedVersion);
+        return OptimisticLockException.requireUpdated(jdbcUpdateExecutor.update(sql, statusCode, activeCode, id, expectedVersion), "party relation", id);
     }
 
     @Override
     public int deactivate(Long id, Long expectedVersion) {
         String sql = "UPDATE party_mgmt.party_relation SET status_code = 'INACTIVE', active_code = 'INACTV', " +
-                "effective_to = CURRENT_TIMESTAMP, version = version + 1, updated_at = CURRENT_TIMESTAMP " +
+                "effective_to = GREATEST(CURRENT_TIMESTAMP, effective_from), version = version + 1, updated_at = CURRENT_TIMESTAMP " +
                 "WHERE id = ? AND version = ?";
-        return jdbcUpdateExecutor.update(sql, id, expectedVersion);
+        return OptimisticLockException.requireUpdated(jdbcUpdateExecutor.update(sql, id, expectedVersion), "party relation", id);
     }
 
     @Override

@@ -17,7 +17,7 @@ public interface PartyUserRepository {
 
     Optional<PartyUser> findByReferenceId(String referenceId);
 
-    Optional<PartyUser> findByPartyIdAndUserIdAndRelationCode(Long partyId, Long userId, String relationCode);
+    Optional<PartyUser> findByPartyIdAndUserReferenceIdAndRelationCode(Long partyId, String userReferenceId, String relationCode);
 
     List<PartyUser> findByPartyId(Long partyId);
 
