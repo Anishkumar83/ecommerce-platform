@@ -5,12 +5,16 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Pattern;
 
 import java.math.BigDecimal;
 import java.util.List;
 
-/** @param sourceReference the checkout, so its stock can be given back later */
-public record ReserveStockRequest(@NotBlank String sourceReference, @NotEmpty @Valid List<Line> lines) {
+/**
+ * @param sourceReference the checkout, so its stock can be given back later
+ * @param pincode where it goes. Null for an exchange, which goes where the order went
+ */
+public record ReserveStockRequest(@NotBlank String sourceReference, @Pattern(regexp = "[1-9][0-9]{5}", message = "A PIN code has 6 digits") String pincode, @NotEmpty @Valid List<Line> lines) {
 
     /** @param sizeCode null for products without sizes
      * @param expectedPrice what the customer saw. The reservation fails if the price has changed since.

@@ -22,9 +22,9 @@ public class ProductClientImpl implements ProductClient {
     private ServiceTokenIssuer serviceTokenIssuer;
 
     @Override
-    public List<ReservedLine> reserve(String checkoutReference, List<CheckoutRequest.Line> lines) {
+    public List<ReservedLine> reserve(String checkoutReference, String pincode, List<CheckoutRequest.Line> lines) {
         try {
-            JsonNode reserved = post("/stock/reserve", Map.of("sourceReference", checkoutReference, "lines", lines));
+            JsonNode reserved = post("/stock/reserve", Map.of("sourceReference", checkoutReference, "pincode", pincode, "lines", lines));
             List<ReservedLine> result = new ArrayList<>();
             for (JsonNode n : reserved) {
                 result.add(new ReservedLine(n.path("productReferenceId").asText(), n.path("name").asText(), n.path("sku").asText(),

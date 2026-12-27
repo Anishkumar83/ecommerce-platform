@@ -64,7 +64,7 @@ class ProductIntegrationTest extends AbstractIntegrationTest {
         jdbc.execute("TRUNCATE product.stock_movement, product.product, product.category, product.attribute RESTART IDENTITY CASCADE");
         jdbc.update("INSERT INTO product.category (reference_id, name) VALUES ('CAT-1', 'Audio')");
         jdbc.update("INSERT INTO product.product (reference_id, seller_party_reference_id, seller_name, category_id, sku, name, price, currency_code, stock_quantity) "
-                + "SELECT 'P-OTHER', 'S-OTHER', 'Other Shop', id, 'SKU-1', 'Not mine', 10, 'USD', 3 FROM product.category");
+                + "SELECT 'P-OTHER', 'S-OTHER', 'Other Shop', id, 'SKU-1', 'Not mine', 10, 'INR', 3 FROM product.category");
     }
 
     private ResultActions call(String path, String body, String... permissions) throws Exception {
@@ -77,7 +77,7 @@ class ProductIntegrationTest extends AbstractIntegrationTest {
 
     private static String product(String seller, String sku, String price) {
         return "{\"sellerPartyReferenceId\":\"" + seller + "\",\"categoryReferenceId\":\"CAT-1\",\"sku\":\"" + sku
-                + "\",\"name\":\"Speaker\",\"price\":" + price + ",\"currencyCode\":\"USD\"}";
+                + "\",\"name\":\"Speaker\",\"price\":" + price + ",\"currencyCode\":\"INR\"}";
     }
 
     private String createMine() throws Exception {

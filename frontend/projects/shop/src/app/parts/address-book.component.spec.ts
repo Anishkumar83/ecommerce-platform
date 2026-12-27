@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { AddressBookComponent } from './address-book.component';
 
 const entry = (id: string, line1: string, preferred: boolean) => ({
-  referenceId: id, version: 3, preferred, address: { recipientName: 'Ann Lee', line1, line2: null, postalCode: '1000', city: 'Bern', state: null, countryCode: 'CH', phone: '1' },
+  referenceId: id, version: 3, preferred, address: { recipientName: 'Ann Lee', line1, line2: null, postalCode: '560034', city: 'Bengaluru', state: 'Karnataka', countryCode: 'IN', phone: '98765 43210' },
 });
 const HOME = entry('ADR1', 'Elm 1', true);
 const WORK = entry('ADR2', 'Oak 2', false);
@@ -28,12 +28,12 @@ describe('AddressBookComponent', () => {
 
   it('changes an address, based on the version that was shown', () => {
     const { fixture, http, page, press, book } = open();
-    expect(page.textContent).toContain('Switzerland');
+    expect(page.textContent).toContain('Karnataka');
     press('Change', 1);
     book.form.patchValue({ line1: 'Oak 22' });
     press('Save address');
     const save = http.expectOne(SAVE);
-    expect(save.request.body).toMatchObject({ referenceId: 'ADR2', version: 3, preferred: false, address: { line1: 'Oak 22', city: 'Bern' } });
+    expect(save.request.body).toMatchObject({ referenceId: 'ADR2', version: 3, preferred: false, address: { line1: 'Oak 22', city: 'Bengaluru' } });
     save.flush({ data: [HOME, entry('ADR2', 'Oak 22', false)] });
     fixture.detectChanges();
     expect(page.querySelector('form')).toBeNull();

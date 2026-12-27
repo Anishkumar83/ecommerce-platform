@@ -10,6 +10,7 @@ import { Panels } from '../core/panels';
 import { CrumbsComponent } from '../parts/crumbs.component';
 import { CountdownComponent } from '../parts/countdown.component';
 import { PriceComponent } from '../parts/price.component';
+import { DeliverToComponent } from '../parts/deliver-to.component';
 import { HeartComponent } from '../parts/heart.component';
 import { MessageComponent } from '../parts/message.component';
 import { ProductCardComponent } from '../parts/product-card.component';
@@ -19,7 +20,7 @@ import { QuantityComponent } from '../parts/quantity.component';
 
 @Component({
   selector: 'shop-product',
-  imports: [CountdownComponent, PriceComponent, RouterLink, CrumbsComponent, HeartComponent, IconComponent, MessageComponent, PictureComponent, ProductCardComponent, QuantityComponent, SizesComponent],
+  imports: [CountdownComponent, PriceComponent, RouterLink, CrumbsComponent, DeliverToComponent, HeartComponent, IconComponent, MessageComponent, PictureComponent, ProductCardComponent, QuantityComponent, SizesComponent],
   template: `
     @if (problem() === 'gone') {
       <shop-message title="This product is no longer for sale" text="The seller may have run out or taken it down."><a routerLink="/search" class="btn btn-primary btn-lg">See everything</a></shop-message>
@@ -48,6 +49,7 @@ import { QuantityComponent } from '../parts/quantity.component';
             <p class="price"><shop-price [product]="p" /></p>
             @if (p.dealEndsAt) { <shop-countdown [until]="p.dealEndsAt" (over)="load(id())" /> }
             @if (p.description) { <p class="about">{{ p.description }}</p> }
+            <shop-deliver-to [product]="p.referenceId" [seller]="p.sellerName" (refusedChange)="refused.set($event)" />
             @if (p.inStock) {
               @if (p.sizes?.length) { <shop-sizes [sizes]="p.sizes!" [chosen]="size()" [asked]="asked()" (picked)="pick($event)" /> }
               @if (!p.sizes?.length || size()) {
@@ -56,7 +58,7 @@ import { QuantityComponent } from '../parts/quantity.component';
               @if (room() > 0 || needsSize()) {
                 <div class="act">
                   <shop-quantity [value]="quantity()" [max]="needsSize() ? 1 : room()" [of]="p.name" (changed)="quantity.set($event)" />
-                  <button type="button" class="btn btn-primary btn-lg add" [class.added]="added()" (click)="add(p)">
+                  <button type="button" class="btn btn-primary btn-lg add" [class.added]="added()" [disabled]="refused()" (click)="add(p)">
                     <span class="swap"><span>Add to bag</span><span aria-hidden="true"><app-icon name="check" [size]="20" />In your bag</span></span>
                   </button>
                   <shop-heart [id]="p.referenceId" [name]="p.name" />
@@ -185,6 +187,8 @@ export class ProductPage {
   /** Where the pointer looks at the picture closely, or nothing. */
   readonly lens = signal('');
   readonly added = signal(false);
+  /** The seller does not deliver to the chosen PIN code. */
+  readonly refused = signal(false);
   readonly quantity = signal(1);
   readonly audiences = AUDIENCES;
   readonly size = signal<string | undefined>(undefined);

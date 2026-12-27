@@ -11,7 +11,7 @@ import { ChartSlice } from './donut-chart.component';
     @for (row of rows(); track row.label; let i = $index) {
       <a class="row" [routerLink]="row.route" [queryParams]="row.queryParams" [class.plain]="!row.route">
         <span class="name">{{ row.label }}</span>
-        <b>{{ prefix() }}{{ row.value.toLocaleString('en-US', digits()) }}</b>
+        <b>{{ prefix() }}{{ row.value.toLocaleString('en-IN', digits()) }}</b>
         <span class="track"><span [style.width.%]="row.width" [style.background]="row.color" [style.animation-delay.ms]="i * 60"></span></span>
       </a>
     }

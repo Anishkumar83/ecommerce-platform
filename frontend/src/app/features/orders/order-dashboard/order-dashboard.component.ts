@@ -60,7 +60,7 @@ import { SkeletonComponent } from '../../../shared/components/skeleton/skeleton.
                       <app-avatar [name]="o.address.recipientName" />
                       <span><span class="cell-main">{{ o.address.recipientName }}</span><span class="cell-sub">{{ o.lines[0].productName }}{{ o.lines.length > 1 ? ' and ' + (o.lines.length - 1) + ' more' : '' }}</span></span>
                     </span>
-                    <span class="side"><b>{{ o.totalAmount | currency: o.currencyCode }}</b><span class="cell-sub">{{ o.createdAt | date: 'd MMM, HH:mm' }}</span></span>
+                    <span class="side"><b>{{ o.totalAmount | currency: o.currencyCode : 'symbol' : '1.0-2' }}</b><span class="cell-sub">{{ o.createdAt | date: 'd MMM, HH:mm' }}</span></span>
                   </a>
                 } @empty {
                   <app-empty-state title="Nothing is waiting" description="New orders appear here." />
@@ -100,7 +100,7 @@ export class OrderDashboardComponent implements OnInit {
     const s = this.stats();
     if (!s) return this.error() ? 'The figures are not available right now.' : 'Loading the latest figures.';
     if (!Object.keys(s.byStatus).length) return 'No orders yet. They arrive here as soon as somebody buys in the shop.';
-    const sales = s.sales.map((c) => new Intl.NumberFormat('en-US', { style: 'currency', currency: c.currencyCode }).format(c.amount)).join(' and ');
+    const sales = s.sales.map((c) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: c.currencyCode, minimumFractionDigits: 0 }).format(c.amount)).join(' and ');
     const open = s.byStatus.PLACED ?? 0;
     return `${sales || 'Nothing'} sold in the last 30 days. ${open ? `${open} ${open === 1 ? 'order is' : 'orders are'} waiting to be packed.` : 'Nothing is waiting to be packed.'}`;
   });

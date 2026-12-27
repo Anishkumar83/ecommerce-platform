@@ -19,7 +19,7 @@ describe('ProfilePage', () => {
   afterEach(() => localStorage.clear());
 
   it('shows who is signed in and their orders', () => {
-    const { page } = open([{ referenceId: 'ORD1', statusCode: 'SHIPPED', totalAmount: 5, currencyCode: 'USD', createdAt: '2026-12-01T10:00:00Z', lines: [{ productName: 'Lamp', imageReferenceId: null }] }]);
+    const { page } = open([{ referenceId: 'ORD1', statusCode: 'SHIPPED', totalAmount: 5, currencyCode: 'INR', createdAt: '2026-12-01T10:00:00Z', lines: [{ productName: 'Lamp', imageReferenceId: null }] }]);
     expect(page.querySelector('header')!.textContent).toContain('ann@example.com');
     expect(page.querySelector('li a')!.getAttribute('href')).toBe('/orders/ORD1');
   });

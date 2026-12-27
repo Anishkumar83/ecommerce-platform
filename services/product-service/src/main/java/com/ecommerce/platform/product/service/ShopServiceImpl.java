@@ -46,6 +46,7 @@ public class ShopServiceImpl implements ShopService {
     private ProductImageRepository productImageRepository;
     private AttributeRepository attributeRepository;
     private PartyClient partyClient;
+    private DeliveryService deliveryService;
 
     @Override
     public PageResult<ShopProductResponse> search(ShopSearchRequest request) {
@@ -90,6 +91,9 @@ public class ShopServiceImpl implements ShopService {
         List<Product> products = productRepository.findOnSale(lines.keySet(), partyClient.findActiveSellers());
         if (products.size() < lines.size()) {
             throw ProductException.conflict("Something in your bag is no longer for sale. Check your bag and try again.");
+        }
+        if (request.pincode() != null) {
+            deliveryService.requireDeliverable(products, request.pincode());
         }
         Map<Long, List<String>> images = imagesOf(products);
         Map<Long, List<ProductSizeResponse>> sizes = productRepository.findSizes(products.stream().map(Product::getId).toList());

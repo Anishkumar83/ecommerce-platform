@@ -56,12 +56,12 @@ import { returnReason, returnStatus, returnStep } from '../order-labels';
                         }
                       </span>
                     </span>
-                    <span class="amount"><b>{{ line.unitPrice * line.quantity | currency: r.currencyCode }}</b><span class="cell-sub">{{ line.quantity }} × {{ line.unitPrice | currency: r.currencyCode }}</span></span>
+                    <span class="amount"><b>{{ line.unitPrice * line.quantity | currency: r.currencyCode : 'symbol' : '1.0-2' }}</b><span class="cell-sub">{{ line.quantity }} × {{ line.unitPrice | currency: r.currencyCode : 'symbol' : '1.0-2' }}</span></span>
                   </li>
                 }
               </ul>
               <div class="panel-foot total">
-                @if (r.kindCode === 'RETURN') { <span>To pay back</span><b>{{ r.refundAmount | currency: r.currencyCode }}</b> } @else { <span>The customer wants another size. No money changes hands.</span> }
+                @if (r.kindCode === 'RETURN') { <span>To pay back</span><b>{{ r.refundAmount | currency: r.currencyCode : 'symbol' : '1.0-2' }}</b> } @else { <span>The customer wants another size. No money changes hands.</span> }
               </div>
             </section>
             <section class="panel">

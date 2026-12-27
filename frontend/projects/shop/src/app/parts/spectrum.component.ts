@@ -19,7 +19,7 @@ const MOST = 22;
           <li [style.--shade]="s.shade.hex" [style.--i]="$index" [class.open]="open() === s.product.referenceId" (pointerenter)="point($event, s.product)">
             <a [routerLink]="['/product', s.product.referenceId]" [attr.aria-label]="s.product.name" (focus)="open.set(s.product.referenceId)" (click)="tap($event, s.product)">
               <shop-picture [image]="s.product.imageReferences[0]" />
-              <span><b>{{ s.product.name }}</b><small>{{ s.product.price | currency: s.product.currencyCode }}</small></span>
+              <span><b>{{ s.product.name }}</b><small>{{ s.product.price | currency: s.product.currencyCode : 'symbol' : '1.0-2' }}</small></span>
             </a>
           </li>
         }

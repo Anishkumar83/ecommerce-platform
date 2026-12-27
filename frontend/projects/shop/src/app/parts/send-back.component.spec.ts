@@ -12,7 +12,7 @@ describe('SendBackComponent', () => {
   function open(lines: object[]) {
     TestBed.configureTestingModule({ imports: [SendBackComponent], providers: [provideHttpClient(), provideHttpClientTesting()] });
     const fixture = TestBed.createComponent(SendBackComponent);
-    fixture.componentRef.setInput('order', { referenceId: 'O1', currencyCode: 'USD', lines } as Order);
+    fixture.componentRef.setInput('order', { referenceId: 'O1', currencyCode: 'INR', lines } as Order);
     fixture.detectChanges();
     return { form: fixture.componentInstance, http: TestBed.inject(HttpTestingController) };
   }

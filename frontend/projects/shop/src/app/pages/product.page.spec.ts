@@ -2,9 +2,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { DeliveryService } from '../core/delivery.service';
 import { ProductPage } from './product.page';
 
-const OLD = { referenceId: 'A', name: 'Poplin shirt', description: null, price: 89, currencyCode: 'USD', categoryReferenceId: 'M-SHIRTS', categoryName: 'Shirts', sellerPartyReferenceId: 'S', sellerName: 'One', inStock: true, onlyLeft: null, maxQuantity: 5, imageReferences: [] };
+const OLD = { referenceId: 'A', name: 'Poplin shirt', description: null, price: 89, currencyCode: 'INR', categoryReferenceId: 'M-SHIRTS', categoryName: 'Shirts', sellerPartyReferenceId: 'S', sellerName: 'One', inStock: true, onlyLeft: null, maxQuantity: 5, imageReferences: [] };
 
 describe('ProductPage', () => {
   function open(product: object): HTMLElement {
@@ -32,5 +33,16 @@ describe('ProductPage', () => {
     const page = open(OLD);
     expect(page.querySelector('table')).toBeNull();
     expect([...page.querySelectorAll('shop-crumbs a')].map((e) => e.textContent)).toEqual(['Everything', 'Shirts']);
+  });
+
+  it('cannot be bought for a PIN code the seller does not serve', () => {
+    const page = open(OLD);
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.inject(DeliveryService).pincode.set('600001');
+    TestBed.tick();
+    http.expectOne('/api/v1/shop/delivery').flush({ data: { pincode: '600001', city: 'Chennai', state: 'Tamil Nadu', undeliverable: ['A'] } });
+    TestBed.tick();
+    expect(page.querySelector('shop-deliver-to')!.textContent).toContain('Not deliverable to Chennai 600001');
+    expect(page.querySelector<HTMLButtonElement>('.add')!.disabled).toBe(true);
   });
 });

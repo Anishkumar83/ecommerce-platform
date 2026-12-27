@@ -18,11 +18,11 @@ All `POST` under `/api/v1/product`.
 
 | Path | Permission |
 |---|---|
-| `/search`, `/detail`, `/stats`, `/sellers`, `/category/list`, `/category/attributes`, `/attribute/list`, `/stock/history` | `PRODUCT_READ` |
-| `/create`, `/update`, `/status`, `/stock/adjust`, `/image/upload` (multipart), `/image/delete`, `/image/main` | `PRODUCT_WRITE` |
+| `/search`, `/detail`, `/stats`, `/sellers`, `/category/list`, `/category/attributes`, `/attribute/list`, `/stock/history`, `/delivery/detail` | `PRODUCT_READ` |
+| `/create`, `/update`, `/status`, `/stock/adjust`, `/image/upload` (multipart), `/image/delete`, `/image/main`, `/delivery/save` | `PRODUCT_WRITE` |
 | `/category/save`, `/attribute/save`, `/stock/reserve`, `/stock/release` | `PRODUCT_WRITE` and `PRODUCT_ALL` |
 
-Open to everybody, under `/api/v1/shop`: `/products/search`, `/products/filters`, `/products/list`, `/products/detail`, `/categories`, and `GET /images/{reference}` (see ADR-0010). They never return exact stock, SKUs or anything not on sale.
+Open to everybody, under `/api/v1/shop`: `/products/search`, `/products/filters`, `/products/list`, `/products/detail`, `/categories`, `/home`, `/pincode`, `/delivery`, and `GET /images/{reference}` (see ADR-0010). They never return exact stock, SKUs or anything not on sale.
 
 ## Rules
 
@@ -60,6 +60,16 @@ In development, `ProductDemoSeeder` adds what is missing from `demo-catalogue.js
 - A deal is a second price with a start and an end. `Product.getCurrentPrice` and `CURRENT_PRICE` in the repository are the same rule; sorting, filtering, the shop and stock reservation all use it. So an order at the deal price is refused once the deal is over, and the customer is asked to look again.
 - The ordinary price cannot drop to the deal price or below while a deal is set.
 
+## India: rupees, PIN codes and delivery areas
+
+- Every price is in rupees (`INR`); the database accepts nothing else.
+- `product.pincode` is the master of all PIN codes, filled by V8 from the All India Pincode Directory. `/shop/pincode` asks India Post first (`api.postalpincode.in`, `PINCODE_SERVICE_URL`) and keeps the answer in the master for 30 days. Without a usable answer the master decides, and nobody waits for India Post again for a minute. Only the PIN code is sent there.
+- The master's state for a PIN code is never overwritten, because sellers choose states.
+- Decisions about delivery (`/shop/delivery`, `/stock/reserve`) read the master first, so buying does not depend on India Post.
+- A seller without settings delivers all over India. Otherwise the most precise rule wins: the longest matching PIN (2 to 6 digits), then the state, then "all of India" or "only some states". The rule is in `SellerDelivery.covers`.
+- The shop warns on the product page, in the bag and at checkout, but `/stock/reserve` is what refuses. An exchange carries no PIN code: it goes where the order went.
+- To load a newer directory, add a migration that updates `product.pincode`.
+
 ## Not included
 
-Variants by colour, a price or SKU per size, reviews, several warehouses, tiered prices, and per-field change history.
+Variants by colour, a price or SKU per size, reviews, several warehouses, delivery areas per product, delivery dates and costs, tiered prices, and per-field change history.

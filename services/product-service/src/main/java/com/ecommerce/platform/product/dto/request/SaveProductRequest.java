@@ -43,7 +43,7 @@ public class SaveProductRequest {
     @Digits(integer = 10, fraction = 2, message = "The price can have two decimals")
     private BigDecimal price;
     @NotBlank(message = "Choose a currency")
-    @Pattern(regexp = "[A-Z]{3}", message = "The currency must be a three-letter code")
+    @Pattern(regexp = "INR", message = "Prices are in rupees")
     private String currencyCode;
     @Min(value = 0, message = "The low-stock level cannot be negative")
     private Integer lowStockThreshold;

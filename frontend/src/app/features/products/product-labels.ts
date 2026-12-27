@@ -19,7 +19,6 @@ export const STOCK_REASONS: { value: string; label: string; sign: 1 | -1 | 0 }[]
   { value: 'CORRECTION', label: 'Counted again', sign: 0 },
 ];
 
-export const CURRENCIES = ['USD', 'EUR', 'GBP', 'INR'];
 
 export const productStatus = (code: string) => PRODUCT_STATUSES.find((s) => s.value === code) ?? PRODUCT_STATUSES[1];
 export const stockState = (code: string) => STOCK_STATES.find((s) => s.value === code) ?? STOCK_STATES[0];

@@ -208,6 +208,13 @@ export const APPLICATION_CATALOG: Application[] = [
         route: '/product/categories',
       },
       {
+        code: 'prod-delivery',
+        label: 'Delivery areas',
+        icon: 'map-pin',
+        route: '/product/delivery',
+        requiredPermission: 'PRODUCT_WRITE',
+      },
+      {
         code: 'prod-details',
         label: 'Product details',
         icon: 'layers',

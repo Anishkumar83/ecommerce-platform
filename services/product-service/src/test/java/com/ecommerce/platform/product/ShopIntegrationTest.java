@@ -70,7 +70,7 @@ class ShopIntegrationTest extends AbstractIntegrationTest {
         category = "C-" + id;
         jdbc.update("INSERT INTO product.category (reference_id, name) VALUES (?, ?)", category, "Shelf " + id);
         jdbc.update("INSERT INTO product.product (reference_id, seller_party_reference_id, seller_name, category_id, name, sku, price, currency_code, "
-                + "stock_quantity, low_stock_threshold, status_code) SELECT ?, ?, 'Test Shop', id, 'Blue desk lamp', 'LAMP', 10, 'USD', 3, 5, 'ACTIVE' "
+                + "stock_quantity, low_stock_threshold, status_code) SELECT ?, ?, 'Test Shop', id, 'Blue desk lamp', 'LAMP', 10, 'INR', 3, 5, 'ACTIVE' "
                 + "FROM product.category WHERE reference_id = ?", product, seller, category);
         when(partyClient.findSellers(any())).thenReturn(List.of(new SellerResponse(seller, "Test Shop", true)));
         when(partyClient.findActiveSellers()).thenReturn(Set.of(seller));

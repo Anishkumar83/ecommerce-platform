@@ -88,7 +88,7 @@ import { productStatus, stockState } from '../product-labels';
                   <app-product-thumb [image]="p.imageReferences[0]" [size]="120" />
                   <span class="cell-main">{{ p.name }}</span>
                   <span class="cell-sub">{{ categoryPath(p) }}, {{ p.sellerName }}</span>
-                  <span class="foot"><b>{{ p.price | currency: p.currencyCode }}</b><app-status-badge [status]="productStatus(p.statusCode).badge" [customLabel]="productStatus(p.statusCode).label" /></span>
+                  <span class="foot"><b>{{ p.price | currency: p.currencyCode : 'symbol' : '1.0-2' }}</b><app-status-badge [status]="productStatus(p.statusCode).badge" [customLabel]="productStatus(p.statusCode).label" /></span>
                 </a>
               } @empty {
                 @if (stats()) {

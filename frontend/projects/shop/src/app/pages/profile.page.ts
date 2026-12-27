@@ -35,7 +35,7 @@ import { PictureComponent } from '../parts/product-picture.component';
                     <span>{{ o.lines[0].productName }}{{ o.lines.length > 1 ? ' and ' + (o.lines.length - 1) + ' more' : '' }}</span>
                     <small>Ordered {{ o.createdAt | date: 'd MMMM y' }}</small>
                   </div>
-                  <span class="price">{{ o.totalAmount | currency: o.currencyCode }}</span>
+                  <span class="price">{{ o.totalAmount | currency: o.currencyCode : 'symbol' : '1.0-2' }}</span>
                 </li>
               } @empty { <li class="none"><p>You have not ordered anything yet. <a routerLink="/search">Start shopping</a></p></li> }
             </ul>

@@ -4,7 +4,7 @@ import { Product } from './models';
 import { priceCart } from './priced-cart';
 
 const product = (referenceId: string, over: Partial<Product> = {}) =>
-  ({ referenceId, name: referenceId, price: 10, currencyCode: 'USD', sellerPartyReferenceId: 'S1', sellerName: 'One', inStock: true, maxQuantity: 5, imageReferences: [], ...over }) as unknown as Product;
+  ({ referenceId, name: referenceId, price: 10, currencyCode: 'INR', sellerPartyReferenceId: 'S1', sellerName: 'One', inStock: true, maxQuantity: 5, imageReferences: [], ...over }) as unknown as Product;
 
 describe('cart', () => {
   beforeEach(() => localStorage.clear());
@@ -41,7 +41,7 @@ describe('cart', () => {
       [product('A', { price: 0.1 }), product('B', { price: 0.2 }), product('C', { sellerPartyReferenceId: 'S2', currencyCode: 'EUR' })],
     );
     expect(cart.parcels.length).toBe(2);
-    expect(cart.totals).toEqual([{ currencyCode: 'USD', amount: 0.5 }, { currencyCode: 'EUR', amount: 90 }]);
+    expect(cart.totals).toEqual([{ currencyCode: 'INR', amount: 0.5 }, { currencyCode: 'EUR', amount: 90 }]);
     expect(cart.missing).toEqual(['X']);
     expect(cart.short.map((l) => l.product.referenceId)).toEqual(['C']);
   });

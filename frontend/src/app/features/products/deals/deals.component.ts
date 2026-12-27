@@ -33,7 +33,7 @@ import { ProductThumbComponent } from '../product-thumb.component';
           <ng-template #cellTemplate let-val let-row="row" let-col="column">
             @switch (col.key) {
               @case ('name') { <span class="person"><app-product-thumb [image]="row.imageReferences[0]" [size]="42" /><span><button type="button" class="open cell-main" (click)="open(row); $event.stopPropagation()">{{ val }}</button><span class="cell-sub">{{ row.sellerName }}</span></span></span> }
-              @case ('dealPrice') { <b class="nowrap">{{ val | currency: row.currencyCode }}</b><span class="cell-sub">instead of {{ row.price | currency: row.currencyCode }}</span> }
+              @case ('dealPrice') { <b class="nowrap">{{ val | currency: row.currencyCode : 'symbol' : '1.0-2' }}</b><span class="cell-sub">instead of {{ row.price | currency: row.currencyCode : 'symbol' : '1.0-2' }}</span> }
               @case ('off') { {{ percent(row.dealPrice, row.price) }}% }
               @case ('dealEndsAt') { <span class="nowrap">{{ val | date: 'd MMM y, HH:mm' }}</span>@if (state(row).label === 'Planned') { <span class="cell-sub">from {{ row.dealStartsAt | date: 'd MMM, HH:mm' }}</span> } }
               @case ('state') { <app-status-badge [status]="state(row).badge" [customLabel]="state(row).label" /> }
@@ -47,11 +47,11 @@ import { ProductThumbComponent } from '../product-thumb.component';
     <app-drawer [isOpen]="editing()" [title]="product()?.dealPrice ? 'Change deal' : 'Add deal'" width="min(520px, 100vw)" (close)="editing.set(false)">
       <form id="dealForm" class="flex flex-col gap-5" (ngSubmit)="save()">
         @if (product(); as p) {
-          <div class="chosen"><app-product-thumb [image]="p.imageReferences[0]" [size]="52" /><span><span class="cell-main">{{ p.name }}</span><span class="cell-sub">{{ p.price | currency: p.currencyCode }}, sold by {{ p.sellerName }}</span></span>@if (!p.dealPrice) { <button type="button" class="btn btn-secondary btn-sm" (click)="product.set(null)">Another</button> }</div>
+          <div class="chosen"><app-product-thumb [image]="p.imageReferences[0]" [size]="52" /><span><span class="cell-main">{{ p.name }}</span><span class="cell-sub">{{ p.price | currency: p.currencyCode : 'symbol' : '1.0-2' }}, sold by {{ p.sellerName }}</span></span>@if (!p.dealPrice) { <button type="button" class="btn btn-secondary btn-sm" (click)="product.set(null)">Another</button> }</div>
           <div class="form-group">
             <label class="form-label" for="dealPrice">Deal price<span class="required">*</span></label>
             <input id="dealPrice" name="dealPrice" type="number" min="0.01" step="0.01" class="form-control" [class.is-invalid]="price() !== null && !priceOk()" [ngModel]="price()" (ngModelChange)="price.set($event)" />
-            <span [class]="price() !== null && !priceOk() ? 'form-error' : 'form-hint'">{{ priceOk() ? percent(price()!, p.price) + '% less. The seller earns that much less, too.' : 'Has to be lower than ' + (p.price | currency: p.currencyCode) + '.' }}</span>
+            <span [class]="price() !== null && !priceOk() ? 'form-error' : 'form-hint'">{{ priceOk() ? percent(price()!, p.price) + '% less. The seller earns that much less, too.' : 'Has to be lower than ' + (p.price | currency: p.currencyCode : 'symbol' : '1.0-2') + '.' }}</span>
             <span class="quick">@for (o of [10, 20, 30, 50]; track o) { <button type="button" class="btn btn-secondary btn-sm" (click)="price.set(less(p.price, o))">−{{ o }}%</button> }</span>
           </div>
           <div class="form-group"><label class="form-label" for="dealFrom">From</label><input id="dealFrom" name="dealFrom" type="datetime-local" class="form-control" [ngModel]="from()" (ngModelChange)="from.set($event)" /><span class="form-hint">Empty: right away.</span></div>

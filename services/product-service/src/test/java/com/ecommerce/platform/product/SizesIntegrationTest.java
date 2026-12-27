@@ -80,7 +80,7 @@ class SizesIntegrationTest extends AbstractIntegrationTest {
 
     private String body(String reference, String category, String audience, String sizes) {
         String existing = reference == null ? "\"sku\":\"K" + skus++ + "\"" : "\"sku\":\"" + sku(reference) + "\",\"referenceId\":\"" + reference + "\",\"version\":" + version(reference);
-        return "{%s,\"sellerPartyReferenceId\":\"S-%s\",\"categoryReferenceId\":\"%s-%s\",\"name\":\"Thing\",\"price\":10,\"currencyCode\":\"USD\",\"audienceCode\":%s,\"sizeCodes\":%s}"
+        return "{%s,\"sellerPartyReferenceId\":\"S-%s\",\"categoryReferenceId\":\"%s-%s\",\"name\":\"Thing\",\"price\":10,\"currencyCode\":\"INR\",\"audienceCode\":%s,\"sizeCodes\":%s}"
                 .formatted(existing, id, category, id, audience, sizes);
     }
 
@@ -263,7 +263,7 @@ class SizesIntegrationTest extends AbstractIntegrationTest {
         call("/activity/search", "{}", STAFF).andExpect(status().isForbidden());
         String events = "$.data.items[%d].eventCode";
         call("/activity/search", "{\"organizationReferenceId\":\"S-" + id + "\"}", "ACTIVITY_READ").andExpect(jsonPath("$.data.items.length()").value(5))
-                .andExpect(jsonPath(events, 0).value("UPDATED")).andExpect(jsonPath(events, 1).value("PRICE_CHANGED")).andExpect(jsonPath("$.data.items[1].detail").value("10.00 USD → 8.50 USD"))
+                .andExpect(jsonPath(events, 0).value("UPDATED")).andExpect(jsonPath(events, 1).value("PRICE_CHANGED")).andExpect(jsonPath("$.data.items[1].detail").value("10.00 INR → 8.50 INR"))
                 .andExpect(jsonPath(events, 2).value("PUT_ON_SALE")).andExpect(jsonPath(events, 3).value("STOCK_RECEIVED")).andExpect(jsonPath("$.data.items[3].detail").value("+2 in M"))
                 .andExpect(jsonPath(events, 4).value("CREATED")).andExpect(jsonPath("$.data.items[4].actor").value("someone"));
     }

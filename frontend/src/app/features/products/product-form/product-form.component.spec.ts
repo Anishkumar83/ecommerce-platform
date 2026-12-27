@@ -12,7 +12,7 @@ const COLOUR = { referenceId: 'COLOUR', name: 'Colour', multiple: true, required
 const FABRIC = { referenceId: 'FABRIC', name: 'Fabric', multiple: false, required: true, inherited: false, options: [option('Cotton'), option('Linen')] };
 const PRODUCT = {
   referenceId: 'P1', version: 3, sellerPartyReferenceId: 'S1', sellerName: 'Alpha', categoryReferenceId: 'SHIRTS', categoryName: 'Shirts', sku: 'A1', name: 'Shirt',
-  description: null, price: 10, currencyCode: 'USD', lowStockThreshold: 5, statusCode: 'DRAFT',
+  description: null, price: 10, currencyCode: 'INR', lowStockThreshold: 5, statusCode: 'DRAFT',
   details: [{ attributeReferenceId: 'FABRIC', name: 'Fabric', options: [{ referenceId: 'Linen', name: 'Linen', colorHex: null }] }],
 };
 

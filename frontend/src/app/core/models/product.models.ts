@@ -158,6 +158,17 @@ export interface SaveCategoryRequest {
   sizeScaleCode?: string;
 }
 
+/** Where a seller delivers. `states` are left out when `allIndia`, otherwise the only ones. PIN codes of 2 to 5 digits stand for a whole area. */
+export interface SellerDelivery {
+  sellerPartyReferenceId: string;
+  /** Null for a seller who has not chosen yet. */
+  version: number | null;
+  allIndia: boolean;
+  states: string[];
+  alsoPincodes: string[];
+  neverPincodes: string[];
+}
+
 export interface ProductSeller {
   partyReferenceId: string;
   name: string;

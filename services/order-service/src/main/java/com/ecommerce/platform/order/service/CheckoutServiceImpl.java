@@ -56,7 +56,7 @@ public class CheckoutServiceImpl implements CheckoutService {
             return ordersOfEarlierRequest(customer, request.requestId());
         }
         try {
-            List<ReservedLine> reserved = productClient.reserve(checkout.referenceId(), request.lines());
+            List<ReservedLine> reserved = productClient.reserve(checkout.referenceId(), request.address().postalCode(), request.lines());
             return transactionTemplate.execute(tx -> complete(checkout, caller, request.address(), reserved));
         } catch (RuntimeException ex) {
             undo(checkout);

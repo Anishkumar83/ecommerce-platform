@@ -18,7 +18,7 @@ import { ProductThumbComponent } from '../product-thumb.component';
         <button type="button" [disabled]="taken().includes(p.referenceId)" (click)="picked.emit(p)">
           <app-product-thumb [image]="p.imageReferences[0]" [size]="40" />
           <span><span class="cell-main">{{ p.name }}</span><span class="cell-sub">{{ taken().includes(p.referenceId) ? 'Already chosen' : p.sellerName }}</span></span>
-          <b>{{ p.price | currency: p.currencyCode }}</b>
+          <b>{{ p.price | currency: p.currencyCode : 'symbol' : '1.0-2' }}</b>
         </button>
       } @empty { @if (term() && !failed() && done()) { <span class="form-hint">Nothing on sale matches “{{ term() }}”.</span> } }
     </div>

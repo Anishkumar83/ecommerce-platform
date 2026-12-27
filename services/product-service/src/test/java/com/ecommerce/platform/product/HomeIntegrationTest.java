@@ -69,7 +69,7 @@ class HomeIntegrationTest extends AbstractIntegrationTest {
         jdbc.update("INSERT INTO product.category (reference_id, name) VALUES (?, ?)", "C-" + id, "Home " + id);
         for (Object[] p : new Object[][]{{"LAMP", 10}, {"CHAIR", 20}, {"DESK", 30}}) {
             jdbc.update("INSERT INTO product.product (reference_id, seller_party_reference_id, seller_name, category_id, name, sku, price, currency_code, stock_quantity, status_code) "
-                    + "SELECT ?, ?, 'Shop', id, ?, ?, ?, 'USD', 50, 'ACTIVE' FROM product.category WHERE reference_id = ?", p[0] + "-" + id, "S-" + id, p[0], p[0], p[1], "C-" + id);
+                    + "SELECT ?, ?, 'Shop', id, ?, ?, ?, 'INR', 50, 'ACTIVE' FROM product.category WHERE reference_id = ?", p[0] + "-" + id, "S-" + id, p[0], p[0], p[1], "C-" + id);
         }
     }
 
@@ -182,7 +182,7 @@ class HomeIntegrationTest extends AbstractIntegrationTest {
     @Test
     void theOrdinaryPriceStaysAboveTheDeal() throws Exception {
         deal("DESK", "12", null, in(2)).andExpect(status().isOk());
-        String change = "{\"referenceId\":\"DESK-%s\",\"version\":1,\"sellerPartyReferenceId\":\"S-%s\",\"categoryReferenceId\":\"C-%s\",\"sku\":\"DESK\",\"name\":\"DESK\",\"price\":%s,\"currencyCode\":\"USD\"}";
+        String change = "{\"referenceId\":\"DESK-%s\",\"version\":1,\"sellerPartyReferenceId\":\"S-%s\",\"categoryReferenceId\":\"C-%s\",\"sku\":\"DESK\",\"name\":\"DESK\",\"price\":%s,\"currencyCode\":\"INR\"}";
         call("/update", change.formatted(id, id, id, "12"), SELLER).andExpect(status().isConflict());
         call("/update", change.formatted(id, id, id, "25"), SELLER).andExpect(status().isOk());
     }

@@ -82,7 +82,7 @@ class CatalogueIntegrationTest extends AbstractIntegrationTest {
 
     private static String product(String sku, String category, String options) {
         return "{\"sellerPartyReferenceId\":\"S-1\",\"categoryReferenceId\":\"" + category + "\",\"sku\":\"" + sku + "\",\"name\":\"Item " + sku
-                + "\",\"price\":10,\"currencyCode\":\"USD\",\"optionReferenceIds\":" + options + "}";
+                + "\",\"price\":10,\"currencyCode\":\"INR\",\"optionReferenceIds\":" + options + "}";
     }
 
     private static String edit(String reference, int version, String product) {
@@ -197,10 +197,10 @@ class CatalogueIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void customersBrowseAndFilter() throws Exception {
-        onSale("A", "SHIRTS", "10", "USD", "[\"WHITE\",\"BLUE\",\"COTTON\"]");
-        onSale("B", "SHIRTS", "20", "USD", "[\"WHITE\",\"LINEN\"]");
-        onSale("C", "SHIRTS", "30", "USD", "[\"BLUE\",\"LINEN\"]");
-        onSale("D", "SHOES", "40", "USD", "[]");
+        onSale("A", "SHIRTS", "10", "INR", "[\"WHITE\",\"BLUE\",\"COTTON\"]");
+        onSale("B", "SHIRTS", "20", "INR", "[\"WHITE\",\"LINEN\"]");
+        onSale("C", "SHIRTS", "30", "INR", "[\"BLUE\",\"LINEN\"]");
+        onSale("D", "SHOES", "40", "INR", "[]");
         create("E", "SHIRTS", "[\"WHITE\",\"WOOL\"]"); // A draft: it counts nowhere
 
         shop("/categories", "{}").andExpect(jsonPath("$.data.length()").value(2)).andExpect(jsonPath("$.data[0].name").value("Men"))
@@ -216,7 +216,7 @@ class CatalogueIntegrationTest extends AbstractIntegrationTest {
         shop("/products/search", "{\"minPrice\":20,\"maxPrice\":30}").andExpect(jsonPath("$.data.totalElements").value(2));
 
         shop("/products/filters", "{}").andExpect(jsonPath("$.data.minPrice").value(10)).andExpect(jsonPath("$.data.maxPrice").value(40))
-                .andExpect(jsonPath("$.data.currencyCode").value("USD")).andExpect(jsonPath("$.data.attributes.length()").value(2))
+                .andExpect(jsonPath("$.data.currencyCode").value("INR")).andExpect(jsonPath("$.data.attributes.length()").value(2))
                 .andExpect(jsonPath("$.data.attributes[1].options.length()").value(2)); // No wool
 
         // Linen is chosen: fabric counts ignore that, colour counts and the price range follow it.
@@ -230,8 +230,7 @@ class CatalogueIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.data.attributes[0].options[1].name").value("Linen")).andExpect(jsonPath("$.data.attributes[0].options[1].count").value(0));
 
         jdbc.update("UPDATE product.attribute SET active_code = 'INACTV' WHERE reference_id = 'COLOUR'");
-        onSale("F", "SHOES", "5", "EUR", "[]");
-        shop("/products/filters", "{}").andExpect(jsonPath("$.data.currencyCode").doesNotExist()).andExpect(jsonPath("$.data.minPrice").doesNotExist())
+        shop("/products/filters", "{}").andExpect(jsonPath("$.data.currencyCode").value("INR"))
                 .andExpect(jsonPath("$.data.attributes.length()").value(1));
         when(partyClient.findActiveSellers()).thenReturn(Set.of());
         shop("/products/filters", "{}").andExpect(status().isOk()).andExpect(jsonPath("$.data.attributes.length()").value(0));
@@ -240,9 +239,9 @@ class CatalogueIntegrationTest extends AbstractIntegrationTest {
     /** What each number promises is what the search finds after adding that option. */
     @Test
     void filterCountsAgreeWithSearch() throws Exception {
-        onSale("A", "SHIRTS", "10", "USD", "[\"WHITE\",\"BLUE\",\"COTTON\"]");
-        onSale("B", "SHIRTS", "20", "USD", "[\"WHITE\",\"LINEN\"]");
-        onSale("C", "SHIRTS", "30", "USD", "[\"BLUE\",\"WOOL\"]");
+        onSale("A", "SHIRTS", "10", "INR", "[\"WHITE\",\"BLUE\",\"COTTON\"]");
+        onSale("B", "SHIRTS", "20", "INR", "[\"WHITE\",\"LINEN\"]");
+        onSale("C", "SHIRTS", "30", "INR", "[\"BLUE\",\"WOOL\"]");
         String body = "{\"query\":\"item\",\"categoryReferenceId\":\"MEN\",\"minPrice\":10,\"maxPrice\":20,\"optionReferenceIds\":[%s]}";
         String json = shop("/products/filters", body.formatted("\"WHITE\"")).andReturn().getResponse().getContentAsString();
         for (String fabric : List.of("COTTON", "LINEN")) {

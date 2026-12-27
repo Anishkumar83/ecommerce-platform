@@ -54,11 +54,37 @@
         <property name="partyClient" ref="partyClient"/>
     </bean>
 
+    <bean id="pincodeClient" class="com.ecommerce.platform.product.client.PincodeClientImpl" init-method="init">
+        <property name="serviceUrl" value="${product.pincode.service-url}"/>
+    </bean>
+
+    <bean id="deliveryRepository" class="com.ecommerce.platform.product.repository.DeliveryRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+    </bean>
+
+    <bean id="pincodeService" class="com.ecommerce.platform.product.service.PincodeServiceImpl">
+        <property name="deliveryRepository" ref="deliveryRepository"/>
+        <property name="pincodeClient" ref="pincodeClient"/>
+    </bean>
+
+    <bean id="deliveryService" class="com.ecommerce.platform.product.service.DeliveryServiceImpl">
+        <property name="deliveryRepository" ref="deliveryRepository"/>
+        <property name="productRepository" ref="productRepository"/>
+        <property name="pincodeService" ref="pincodeService"/>
+        <property name="partyClient" ref="partyClient"/>
+    </bean>
+
+    <bean id="deliveryController" class="com.ecommerce.platform.product.controller.DeliveryController">
+        <property name="deliveryService" ref="deliveryService"/>
+    </bean>
+
     <bean id="shopService" class="com.ecommerce.platform.product.service.ShopServiceImpl">
         <property name="productRepository" ref="productRepository"/>
         <property name="productImageRepository" ref="productImageRepository"/>
         <property name="attributeRepository" ref="attributeRepository"/>
         <property name="partyClient" ref="partyClient"/>
+        <property name="deliveryService" ref="deliveryService"/>
     </bean>
 
     <bean id="shopController" class="com.ecommerce.platform.product.controller.ShopController">

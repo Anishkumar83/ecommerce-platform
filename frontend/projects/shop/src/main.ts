@@ -1,6 +1,7 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { ActivatedRouteSnapshot, provideRouter, withComponentInputBinding, withInMemoryScrolling, withViewTransitions } from '@angular/router';
+import { provideIndia } from '../../../src/app/shared/india';
 import { AppComponent } from './app/app.component';
 import { routes } from './app/app.routes';
 import { tokenInterceptor } from './app/core/token.interceptor';
@@ -13,6 +14,7 @@ function subject(route: ActivatedRouteSnapshot): string {
 
 bootstrapApplication(AppComponent, {
   providers: [
+    provideIndia(),
     provideRouter(routes, withComponentInputBinding(), withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }), withViewTransitions({
       skipInitialTransition: true,
       onViewTransitionCreated: ({ transition, from, to }) => { if (subject(from) === subject(to)) transition.skipTransition(); },

@@ -61,6 +61,9 @@ jwt:
 product:
   party:
     service-url: ${PARTY_SERVICE_URL:http://localhost:8082}
+  # Public service of India Post. Our own master answers when it does not.
+  pincode:
+    service-url: ${PINCODE_SERVICE_URL:https://api.postalpincode.in}
 
 management:
   endpoints:

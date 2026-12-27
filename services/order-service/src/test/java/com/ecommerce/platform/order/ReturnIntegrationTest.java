@@ -73,11 +73,11 @@ class ReturnIntegrationTest extends AbstractIntegrationTest {
         String id = UUID.randomUUID().toString().substring(0, 8);
         ann = "ANN-" + id;
         when(partyClient.findOwnSellers()).thenReturn(Set.of("S-" + id));
-        when(productClient.reserve(any(), any())).thenReturn(List.of(
-                new ReservedLine("SHIRT", "Shirt", "SH", new BigDecimal("20.00"), "USD", 2, "S-" + id, "Shop", null, "M"),
-                new ReservedLine("LAMP", "Lamp", "LA", new BigDecimal("5.00"), "USD", 1, "S-" + id, "Shop", null, null)));
+        when(productClient.reserve(any(), any(), any())).thenReturn(List.of(
+                new ReservedLine("SHIRT", "Shirt", "SH", new BigDecimal("20.00"), "INR", 2, "S-" + id, "Shop", null, "M"),
+                new ReservedLine("LAMP", "Lamp", "LA", new BigDecimal("5.00"), "INR", 1, "S-" + id, "Shop", null, null)));
         order = JsonPath.read(call("/checkout", """
-                {"requestId":"R1","address":{"recipientName":"Ann Lee","phone":"555","line1":"1 Road","city":"Town","postalCode":"1000","countryCode":"US"},
+                {"requestId":"R1","address":{"recipientName":"Ann Lee","phone":"98765 43210","line1":"1 Road","city":"Bengaluru","state":"Karnataka","postalCode":"560034","countryCode":"IN"},
                  "lines":[{"productReferenceId":"SHIRT","quantity":2,"expectedPrice":20}]}""", ann, "ORDER_PLACE").andReturn().getResponse().getContentAsString(), "$.data[0].referenceId");
         deliver(order);
     }

@@ -55,7 +55,7 @@ import { StockDialogComponent } from '../stock-dialog/stock-dialog.component';
             <div class="panel-body flex flex-col gap-5">
               <p class="description" [class.text-muted]="!p.description">{{ p.description || 'No description yet.' }}</p>
               <dl class="facts">
-                <div><dt>Price</dt><dd class="price">{{ p.price | currency: p.currencyCode }}</dd></div>
+                <div><dt>Price</dt><dd class="price">{{ p.price | currency: p.currencyCode : 'symbol' : '1.0-2' }}</dd></div>
                 <div><dt>Category</dt><dd>{{ categoryPath(p) }}</dd></div>
                 @if (p.audienceCode) {
                   <div><dt>Made for</dt><dd>{{ audience(p.audienceCode) }}</dd></div>

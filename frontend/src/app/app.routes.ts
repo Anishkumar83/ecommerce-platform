@@ -271,6 +271,11 @@ export const routes: Routes = [
             loadComponent: () => import('./features/products/deals/deals.component').then(m => m.DealsComponent)
           },
           {
+            path: 'delivery',
+            canActivate: [permissionGuard('PRODUCT_WRITE')],
+            loadComponent: () => import('./features/products/delivery/delivery.component').then(m => m.DeliveryComponent)
+          },
+          {
             path: 'details',
             canActivate: [permissionGuard('PRODUCT_WRITE'), permissionGuard('PRODUCT_ALL')],
             loadComponent: () => import('./features/products/product-attributes/product-attributes.component').then(m => m.ProductAttributesComponent)

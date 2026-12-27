@@ -5,10 +5,10 @@ import { provideRouter, Router, withComponentInputBinding } from '@angular/route
 import { RouterTestingHarness } from '@angular/router/testing';
 import { SearchPage } from './search.page';
 
-const product = (referenceId: string) => ({ referenceId, name: referenceId, price: 10, currencyCode: 'USD', categoryReferenceId: 'M-SHIRTS', categoryName: 'Shirts', sellerName: 'One', inStock: true, onlyLeft: null, maxQuantity: 5, imageReferences: [] });
+const product = (referenceId: string) => ({ referenceId, name: referenceId, price: 10, currencyCode: 'INR', categoryReferenceId: 'M-SHIRTS', categoryName: 'Shirts', sellerName: 'One', inStock: true, onlyLeft: null, maxQuantity: 5, imageReferences: [] });
 const TREE = [{ referenceId: 'MEN', name: 'Men', count: 3, children: [{ referenceId: 'M-SHIRTS', name: 'Shirts', count: 2 }, { referenceId: 'M-TEES', name: 'T-shirts', count: 1 }] }];
 const FACETS = {
-  minPrice: 19.5, maxPrice: 120, currencyCode: 'USD',
+  minPrice: 19.5, maxPrice: 120, currencyCode: 'INR',
   attributes: [
     { referenceId: 'FABRIC', name: 'Fabric', options: [{ referenceId: 'LINEN', name: 'Linen', colorHex: null, count: 2 }, { referenceId: 'COTTON', name: 'Cotton', colorHex: null, count: 4 }] },
     { referenceId: 'COLOUR', name: 'Colour', options: [{ referenceId: 'NAVY', name: 'Navy', colorHex: '#112244', count: 1 }] },
@@ -47,7 +47,7 @@ describe('SearchPage', () => {
     answer([search], 'A');
     filter.flush({ data: FACETS });
     await settle();
-    expect(text('.chips li')).toEqual(['Linen', 'Navy', 'From $20', 'Clear all']);
+    expect(text('.chips li')).toEqual(['Linen', 'Navy', 'From ₹20', 'Clear all']);
     expect(text('shop-crumbs li')).toEqual(['Everything', 'Men', 'Shirts']);
     expect(text('.beside a')).toEqual(['All men', 'Shirts', 'T-shirts']);
     expect(page().querySelectorAll('aside input[type=checkbox]:checked').length).toBe(2);

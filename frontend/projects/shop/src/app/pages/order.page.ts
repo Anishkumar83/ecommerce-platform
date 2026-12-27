@@ -1,9 +1,9 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { countryName } from '../core/countries';
 import { Order, OrderStatus, problem, Return, sizeName, STATUS_WORDS } from '../core/models';
 import { ShopService } from '../core/shop.service';
+import { AddressComponent } from '../parts/address.component';
 import { MessageComponent } from '../parts/message.component';
 import { SendBackComponent } from '../parts/send-back.component';
 import { ParcelComponent } from '../parts/parcel.component';
@@ -13,7 +13,7 @@ const STEPS: OrderStatus[] = ['PLACED', 'PACKED', 'SHIPPED', 'DELIVERED'];
 
 @Component({
   selector: 'shop-order',
-  imports: [CurrencyPipe, DatePipe, RouterLink, MessageComponent, ParcelComponent, PictureComponent, SendBackComponent],
+  imports: [AddressComponent, CurrencyPipe, DatePipe, RouterLink, MessageComponent, ParcelComponent, PictureComponent, SendBackComponent],
   template: `
     @if (missing()) {
       <shop-message title="We could not find this order" text="It may belong to another account."><a routerLink="/orders" class="btn btn-primary btn-lg">Your orders</a></shop-message>
@@ -48,7 +48,7 @@ const STEPS: OrderStatus[] = ['PLACED', 'PACKED', 'SHIPPED', 'DELIVERED'];
               @if (r.replacementOrderReferenceId) { <a class="link" [routerLink]="['/orders', r.replacementOrderReferenceId]">Follow your new size</a> }
             </div>
             <div class="side">
-              @if (r.kindCode === 'RETURN' && r.statusCode !== 'REJECTED' && r.statusCode !== 'CANCELLED') { <span class="price">{{ r.refundAmount | currency: o.currencyCode }}</span> }
+              @if (r.kindCode === 'RETURN' && r.statusCode !== 'REJECTED' && r.statusCode !== 'CANCELLED') { <span class="price">{{ r.refundAmount | currency: o.currencyCode : 'symbol' : '1.0-2' }}</span> }
               @if (r.statusCode === 'REQUESTED' || r.statusCode === 'APPROVED') { <button type="button" class="link" [disabled]="busy()" (click)="keep(r)">Keep it after all</button> }
             </div>
           </section>
@@ -60,16 +60,16 @@ const STEPS: OrderStatus[] = ['PLACED', 'PACKED', 'SHIPPED', 'DELIVERED'];
               @for (line of o.lines; track $index) {
                 <li class="line">
                   <shop-picture [image]="line.imageReferenceId" />
-                  <span><a [routerLink]="['/product', line.productReferenceId]">{{ line.productName }}</a><small>@if (line.sizeCode) {Size {{ size(line.sizeCode) }}, }{{ line.quantity }} × {{ line.unitPrice | currency: o.currencyCode }}</small></span>
-                  <span class="price">{{ line.unitPrice * line.quantity | currency: o.currencyCode }}</span>
+                  <span><a [routerLink]="['/product', line.productReferenceId]">{{ line.productName }}</a><small>@if (line.sizeCode) {Size {{ size(line.sizeCode) }}, }{{ line.quantity }} × {{ line.unitPrice | currency: o.currencyCode : 'symbol' : '1.0-2' }}</small></span>
+                  <span class="price">{{ line.unitPrice * line.quantity | currency: o.currencyCode : 'symbol' : '1.0-2' }}</span>
                 </li>
               }
             </ul>
-            <p class="total"><span>{{ o.exchange ? 'Exchange, nothing to pay' : o.statusCode === 'CANCELLED' ? 'Nothing to pay' : o.statusCode === 'DELIVERED' ? 'Paid on delivery' : 'To pay on delivery' }}</span>@if (o.statusCode !== 'CANCELLED' && !o.exchange) {<span class="price">{{ o.totalAmount | currency: o.currencyCode }}</span>}</p>
+            <p class="total"><span>{{ o.exchange ? 'Exchange, nothing to pay' : o.statusCode === 'CANCELLED' ? 'Nothing to pay' : o.statusCode === 'DELIVERED' ? 'Paid on delivery' : 'To pay on delivery' }}</span>@if (o.statusCode !== 'CANCELLED' && !o.exchange) {<span class="price">{{ o.totalAmount | currency: o.currencyCode : 'symbol' : '1.0-2' }}</span>}</p>
           </section>
           <aside>
             <h2>Delivery address</h2>
-            <address>{{ o.address.recipientName }}<br />{{ o.address.line1 }}<br />@if (o.address.line2) { {{ o.address.line2 }}<br /> }{{ o.address.postalCode }} {{ o.address.city }}<br />@if (o.address.state) { {{ o.address.state }}<br /> }{{ country(o.address.countryCode) }}<br />{{ o.address.phone }}</address>
+            <shop-address [address]="o.address" />
             @if (canSendBack() && !sendingBack()) {
               <button type="button" class="btn btn-secondary btn-lg" (click)="sendingBack.set(true)">Return or exchange</button>
               <p>Possible until {{ o.returnableUntil | date: 'd MMMM y' }}.</p>
@@ -121,7 +121,6 @@ const STEPS: OrderStatus[] = ['PLACED', 'PACKED', 'SHIPPED', 'DELIVERED'];
       .side { display: grid; justify-items: end; gap: var(--space-2); } .side .price { font: 400 1.4rem/1.1 var(--font-display); }
       aside { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); padding: var(--space-6); background: var(--bg-inset); }
       aside h2 { font-size: 1.125rem; }
-      address { font-style: normal; line-height: 1.65; }
       .ask { display: flex; flex-wrap: wrap; gap: var(--space-3); }
       @media (max-width: 640px) {
         .track { grid-template-columns: 1fr; }
@@ -137,7 +136,6 @@ export class OrderPage {
   readonly id = input.required<string>();
   readonly placed = input<string>();
   readonly words = STATUS_WORDS;
-  readonly country = countryName;
   readonly size = sizeName;
 
   readonly order = signal<Order | null>(null);

@@ -87,6 +87,10 @@ export interface Address {
   countryCode: string;
 }
 
+export interface Place { pincode: string; city: string; state: string; areas: string[] }
+/** `undeliverable` names the products that do not go to this PIN code. */
+export interface DeliveryAnswer { pincode: string; city: string; state: string; undeliverable: string[] }
+
 /** One entry of the customer's address book. Checkout starts with the preferred one. */
 export interface SavedAddress { referenceId: string; version: number; preferred: boolean; address: Address }
 

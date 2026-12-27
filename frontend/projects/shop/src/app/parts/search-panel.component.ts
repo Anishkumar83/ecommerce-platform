@@ -31,7 +31,7 @@ import { PictureComponent } from './product-picture.component';
       @if (nothing() && !aisles().length) { <p>Nothing matches yet. Try a shorter word.</p> }
       <ul class="lines goods">
         @for (p of products(); track p.referenceId) {
-          <li [style.--i]="$index"><a [routerLink]="['/product', p.referenceId]"><shop-picture [image]="p.imageReferences[0]" /><b>{{ p.name }}</b><span>{{ p.price | currency: p.currencyCode }}</span></a></li>
+          <li [style.--i]="$index"><a [routerLink]="['/product', p.referenceId]"><shop-picture [image]="p.imageReferences[0]" /><b>{{ p.name }}</b><span>{{ p.price | currency: p.currencyCode : 'symbol' : '1.0-2' }}</span></a></li>
         }
       </ul>
     </div>

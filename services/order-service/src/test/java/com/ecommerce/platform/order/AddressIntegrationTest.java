@@ -53,7 +53,7 @@ class AddressIntegrationTest extends AbstractIntegrationTest {
 
     private ResultActions save(String user, String known, String street, boolean preferred) throws Exception {
         return call("/save", """
-                {%s"preferred":%b,"address":{"recipientName":" Ann Lee ","phone":"555","line1":"%s","line2":" ","city":"Town","postalCode":"1000","countryCode":"US"}}"""
+                {%s"preferred":%b,"address":{"recipientName":" Ann Lee ","phone":"98765 43210","line1":"%s","line2":" ","city":"Bengaluru","state":"Karnataka","postalCode":"560034","countryCode":"IN"}}"""
                 .formatted(known, preferred, street), user, "ORDER_PLACE");
     }
 

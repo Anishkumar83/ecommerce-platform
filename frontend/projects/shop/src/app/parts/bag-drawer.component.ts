@@ -26,7 +26,8 @@ import { QuantityComponent } from './quantity.component';
               <div>
                 <a class="name" [routerLink]="['/product', line.product.referenceId]">{{ line.product.name }}</a>
                 @if (line.sizeCode) { <span class="size">Size {{ size(line.sizeCode) }}</span> }
-                <span class="price">{{ line.amount | currency: line.product.currencyCode }}</span>
+                @if (data.refused().includes(line.product.referenceId)) { <span class="gone">Not deliverable to {{ data.answer()?.city }} {{ data.answer()?.pincode }}</span> }
+                <span class="price">{{ line.amount | currency: line.product.currencyCode : 'symbol' : '1.0-2' }}</span>
                 <div class="act">
                   <shop-quantity [value]="line.quantity" [max]="line.limit" [of]="line.product.name" (changed)="cart.set(line.product.referenceId, $event, line.sizeCode)" />
                   <button type="button" class="link" [attr.aria-label]="'Remove ' + line.product.name + (line.sizeCode ? ', ' + size(line.sizeCode) : '')" (click)="cart.remove(line.product.referenceId, line.sizeCode)">Remove</button>
@@ -37,7 +38,7 @@ import { QuantityComponent } from './quantity.component';
         }
       </ul>
       <div class="foot">
-        @for (t of c.totals; track t.currencyCode) { <p><span>Total</span><span class="price">{{ t.amount | currency: t.currencyCode }}</span></p> }
+        @for (t of c.totals; track t.currencyCode) { <p><span>Total</span><span class="price">{{ t.amount | currency: t.currencyCode : 'symbol' : '1.0-2' }}</span></p> }
         @if (data.ready()) { <a routerLink="/checkout" class="btn btn-primary btn-lg">Check out</a> } @else { <p class="gone">Something in your bag has changed.</p> }
         <a routerLink="/cart" class="btn btn-secondary btn-lg">View bag</a>
       </div>

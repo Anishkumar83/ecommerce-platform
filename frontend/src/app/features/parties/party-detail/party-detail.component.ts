@@ -677,11 +677,11 @@ const required = (value = '') => [value, [Validators.required, Validators.patter
           }
         </div>
         <div class="form-group">
-          <label for="state" class="form-label">State or province</label>
+          <label for="state" class="form-label">State</label>
           <input id="state" class="form-control" maxlength="100" formControlName="state" />
         </div>
         <div class="form-group">
-          <label for="postalCode" class="form-label">Postal code<span class="required">*</span></label>
+          <label for="postalCode" class="form-label">PIN code<span class="required">*</span></label>
           <input
             id="postalCode"
             class="form-control"
@@ -690,7 +690,7 @@ const required = (value = '') => [value, [Validators.required, Validators.patter
             [class.is-invalid]="invalid(addressForm.controls.postalCode)"
           />
           @if (invalid(addressForm.controls.postalCode)) {
-            <span class="form-error">Enter the postal code.</span>
+            <span class="form-error">Enter the PIN code.</span>
           }
         </div>
         <div class="form-group">
@@ -703,9 +703,9 @@ const required = (value = '') => [value, [Validators.required, Validators.patter
             [class.is-invalid]="invalid(addressForm.controls.countryCode)"
           />
           @if (invalid(addressForm.controls.countryCode)) {
-            <span class="form-error">Enter 2 or 3 letters, such as US.</span>
+            <span class="form-error">Enter 2 or 3 letters, such as IN.</span>
           } @else {
-            <span class="form-hint">2 or 3 letters, such as US</span>
+            <span class="form-hint">2 or 3 letters, such as IN</span>
           }
         </div>
         <label class="choice field-wide">
@@ -946,7 +946,7 @@ export class PartyDetailComponent implements OnInit {
     city: required(),
     state: [''],
     postalCode: required(),
-    countryCode: ['US', [Validators.required, Validators.pattern(/^[A-Za-z]{2,3}$/)]],
+    countryCode: ['IN', [Validators.required, Validators.pattern(/^[A-Za-z]{2,3}$/)]],
     isPrimary: [false],
   });
 
@@ -1162,7 +1162,7 @@ export class PartyDetailComponent implements OnInit {
       city: address?.city ?? '',
       state: address?.state ?? '',
       postalCode: address?.postalCode ?? '',
-      countryCode: address?.countryCode ?? 'US',
+      countryCode: address?.countryCode ?? 'IN',
       isPrimary: address?.isPrimary ?? false,
     });
     this.dialog.set('address');

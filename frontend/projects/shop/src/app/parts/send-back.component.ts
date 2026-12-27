@@ -50,7 +50,7 @@ import { QuantityComponent } from './quantity.component';
       <textarea #more class="form-control" id="more" rows="2" maxlength="500"></textarea>
     </div>
     <p>{{ kind() === 'RETURN' ? 'Wait for the seller to agree before you send it. You get your money back once it has arrived.' : 'The seller sets the new size aside for you and sends it as soon as yours has arrived. You pay nothing.' }}</p>
-    @if (kind() === 'RETURN' && worth()) { <p class="worth"><span>You get back</span><b class="price">{{ worth() | currency: order().currencyCode }}</b></p> }
+    @if (kind() === 'RETURN' && worth()) { <p class="worth"><span>You get back</span><b class="price">{{ worth() | currency: order().currencyCode : 'symbol' : '1.0-2' }}</b></p> }
     @if (error()) { <div class="notice notice-danger" role="alert">{{ error() }}</div> }
     <div class="act">
       <button type="button" class="btn btn-primary btn-lg" [disabled]="busy()" (click)="send(more.value)">{{ kind() === 'RETURN' ? 'Ask to send it back' : 'Ask for the new size' }}</button>

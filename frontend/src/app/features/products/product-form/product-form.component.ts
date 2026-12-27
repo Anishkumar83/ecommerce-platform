@@ -9,7 +9,7 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
 import { SkeletonComponent } from '../../../shared/components/skeleton/skeleton.component';
 import { CategoryPickerComponent } from '../category-picker.component';
 import { ChipPickerComponent } from '../chip-picker.component';
-import { AUDIENCES, sizeChips, CURRENCIES } from '../product-labels';
+import { AUDIENCES, sizeChips } from '../product-labels';
 
 /** Adds a product, or edits one when the address names it. */
 @Component({
@@ -196,7 +196,7 @@ import { AUDIENCES, sizeChips, CURRENCIES } from '../product-labels';
                 </div>
               }
               <div class="form-group">
-                <label for="price" class="form-label">Price<span class="required">*</span></label>
+                <label for="price" class="form-label">Price in ₹<span class="required">*</span></label>
                 <input
                   id="price"
                   formControlName="price"
@@ -211,21 +211,6 @@ import { AUDIENCES, sizeChips, CURRENCIES } from '../product-labels';
                 @if (invalid('price')) {
                   <span id="price-note" class="form-error">Enter a price above zero, with at most two decimals.</span>
                 }
-              </div>
-              <div class="form-group">
-                <label for="currency" class="form-label">Currency<span class="required">*</span></label>
-                <select
-                  id="currency"
-                  formControlName="currencyCode"
-                  [class.is-invalid]="invalid('currencyCode')"
-                  [attr.aria-invalid]="invalid('currencyCode')"
-                  aria-describedby="currency-note"
-                  class="form-control form-select"
-                >
-                  @for (c of currencies; track c) {
-                    <option [value]="c">{{ c }}</option>
-                  }
-                </select>
               </div>
               <div class="form-group">
                 <label for="low" class="form-label">Warn when stock falls to<span class="required">*</span></label>
@@ -275,7 +260,6 @@ export class ProductFormComponent implements OnInit {
   private readonly router = inject(Router);
 
   readonly refId = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
-  readonly currencies = CURRENCIES;
   readonly product = signal<Product | null>(null);
   readonly sellers = signal<ProductSeller[]>([]);
   readonly categories = signal<ProductCategory[]>([]);
@@ -329,7 +313,7 @@ export class ProductFormComponent implements OnInit {
       null as number | null,
       [Validators.required, Validators.min(0.01), Validators.max(9999999999), Validators.pattern(/^\d+(\.\d{1,2})?$/)],
     ],
-    currencyCode: ['USD'],
+    currencyCode: ['INR'],
     lowStockThreshold: [
       5,
       [Validators.required, Validators.min(0), Validators.max(1000000), Validators.pattern(/^\d+$/)],

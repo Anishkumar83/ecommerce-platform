@@ -12,7 +12,7 @@ public final class ActivityQueries {
                    o.seller_party_reference_id AS organization_ref, o.seller_name AS organization_name, o.reference_id AS subject_ref,
                    (SELECT MIN(l.product_name) || CASE WHEN COUNT(*) > 1 THEN ' and ' || COUNT(*) - 1 || ' more' ELSE '' END
                     FROM orders.order_line l WHERE l.order_id = o.id) AS subject_name,
-                   CASE WHEN o.exchange THEN e.note ELSE CONCAT_WS(', ', o.total_amount || ' ' || o.currency_code, e.note) END AS detail
+                   CASE WHEN o.exchange THEN e.note ELSE CONCAT_WS(', ', '₹' || o.total_amount, e.note) END AS detail
             FROM orders.order_event e JOIN orders.customer_order o ON o.id = e.order_id
             UNION ALL
             SELECT 'R' || LPAD(e.id::text, 12, '0'), e.created_at, 'RETURN', r.kind_code || '_' || e.status_code,

@@ -20,13 +20,13 @@ public record CheckoutRequest(
 
     public record Address(
             @NotBlank(message = "Enter the name of the person receiving it") @Size(max = 150, message = "The name is too long") String recipientName,
-            @NotBlank(message = "Enter a phone number") @Size(max = 40, message = "The phone number is too long") String phone,
+            @NotBlank(message = "Enter a phone number") @Pattern(regexp = "\\s*((\\+91|0)[ -]?)?[6-9][0-9]{4}[ -]?[0-9]{5}\\s*", message = "Enter an Indian mobile number with 10 digits") String phone,
             @NotBlank(message = "Enter the street and number") @Size(max = 200, message = "The address is too long") String line1,
             @Size(max = 200, message = "The address is too long") String line2,
             @NotBlank(message = "Enter the city") @Size(max = 100, message = "The city is too long") String city,
-            @Size(max = 100, message = "The state is too long") String state,
-            @NotBlank(message = "Enter the postal code") @Size(max = 20, message = "The postal code is too long") String postalCode,
-            @NotBlank(message = "Enter the country") @Pattern(regexp = "[A-Z]{2,3}", message = "Enter the country as 2 or 3 letters") String countryCode) {
+            @NotBlank(message = "Choose the state") @Size(max = 100, message = "The state is too long") String state,
+            @NotBlank(message = "Enter the PIN code") @Pattern(regexp = "[1-9][0-9]{5}", message = "A PIN code has 6 digits") String postalCode,
+            @NotBlank(message = "We deliver within India") @Pattern(regexp = "IN", message = "We deliver within India") String countryCode) {
     }
 
     /**

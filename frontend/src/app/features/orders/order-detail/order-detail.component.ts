@@ -62,11 +62,11 @@ import { sizeLabel } from '../../products/product-labels';
                       <app-product-thumb [image]="line.imageReferenceId" [size]="48" />
                       <span><a class="cell-main" [routerLink]="['/product/list', line.productReferenceId]">{{ line.productName }}</a><span class="cell-sub ref">{{ line.sku }}</span>@if (line.sizeCode) { <span class="tag">Size {{ size(line.sizeCode) }}</span> }</span>
                     </span>
-                    <span class="amount"><b>{{ line.unitPrice * line.quantity | currency: o.currencyCode }}</b><span class="cell-sub">{{ line.quantity }} × {{ line.unitPrice | currency: o.currencyCode }}</span></span>
+                    <span class="amount"><b>{{ line.unitPrice * line.quantity | currency: o.currencyCode : 'symbol' : '1.0-2' }}</b><span class="cell-sub">{{ line.quantity }} × {{ line.unitPrice | currency: o.currencyCode : 'symbol' : '1.0-2' }}</span></span>
                   </li>
                 }
               </ul>
-              <div class="panel-foot total"><span>{{ o.exchange ? 'Replaces what the customer sent back. Nothing to collect.' : 'To collect on delivery' }}</span>@if (!o.exchange) { <b>{{ o.totalAmount | currency: o.currencyCode }}</b> }</div>
+              <div class="panel-foot total"><span>{{ o.exchange ? 'Replaces what the customer sent back. Nothing to collect.' : 'To collect on delivery' }}</span>@if (!o.exchange) { <b>{{ o.totalAmount | currency: o.currencyCode : 'symbol' : '1.0-2' }}</b> }</div>
             </section>
             @if (o.returns?.length) {
               <section class="panel">
@@ -99,8 +99,8 @@ import { sizeLabel } from '../../products/product-labels';
               <address>
                 <b>{{ o.address.recipientName }}</b><br />{{ o.address.line1 }}<br />
                 @if (o.address.line2) { {{ o.address.line2 }}<br /> }
-                {{ o.address.postalCode }} {{ o.address.city }}<br />
-                @if (o.address.state) { {{ o.address.state }}, }{{ o.address.countryCode }}
+                {{ o.address.city }} {{ o.address.postalCode }}<br />
+                {{ o.address.state }}
               </address>
               <dl class="facts">
                 <div><dt>Phone</dt><dd>{{ o.address.phone }}</dd></div>

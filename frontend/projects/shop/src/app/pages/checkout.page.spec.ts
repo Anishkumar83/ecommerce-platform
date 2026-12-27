@@ -5,7 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { CartService } from '../core/cart.service';
 import { CheckoutPage } from './checkout.page';
 
-const PRODUCT = { referenceId: 'A', name: 'Lamp', price: 10, currencyCode: 'USD', sellerPartyReferenceId: 'S', sellerName: 'Shop', inStock: true, maxQuantity: 5, imageReferences: [] };
+const PRODUCT = { referenceId: 'A', name: 'Lamp', price: 10, currencyCode: 'INR', sellerPartyReferenceId: 'S', sellerName: 'Shop', inStock: true, maxQuantity: 5, imageReferences: [] };
 
 describe('CheckoutPage', () => {
   function open(book: object[] | null = []) {
@@ -25,7 +25,7 @@ describe('CheckoutPage', () => {
     };
     return { cart, http, page, press };
   }
-  const address = { recipientName: 'Ann', line1: '1 Road', postalCode: '1000', city: 'Town', phone: '555' };
+  const address = { recipientName: 'Ann', line1: '1 Road', postalCode: '560034', city: 'Bengaluru', state: 'Karnataka', phone: '98765 43210' };
 
   it('sends nothing until the address is complete', () => {
     const { http, page } = open();
@@ -64,7 +64,7 @@ describe('CheckoutPage', () => {
     http.expectOne('/api/v1/shop/products/list');
   });
 
-  const saved = { referenceId: 'ADR1', version: 1, preferred: true, address: { recipientName: 'Ann', line1: '9 Elm', line2: null, postalCode: '1', city: 'Bern', state: null, phone: '5', countryCode: 'CH' } };
+  const saved = { referenceId: 'ADR1', version: 1, preferred: true, address: { recipientName: 'Ann', line1: '9 Elm', line2: null, postalCode: '600001', city: 'Chennai', state: 'Tamil Nadu', phone: '9876543210', countryCode: 'IN' } };
 
   it('sends it to the preferred saved address, and does not save that again', () => {
     const { http, press } = open([saved]);
@@ -73,6 +73,19 @@ describe('CheckoutPage', () => {
     expect(order.request.body.address).toEqual(saved.address);
     order.flush({ data: [{ referenceId: 'O1' }] });
     http.expectNone('/api/v1/order/mine/address/save');
+  });
+
+  it('does not order what cannot be delivered to the chosen address', () => {
+    const { http, page, cart } = open([saved]);
+    TestBed.tick();
+    const check = http.expectOne('/api/v1/shop/delivery');
+    expect(check.request.body).toEqual({ pincode: '600001', productReferenceIds: ['A'] });
+    check.flush({ data: { pincode: '600001', city: 'Chennai', state: 'Tamil Nadu', undeliverable: ['A'] } });
+    expect(page.stuck()).toEqual(['A']);
+    page.place();
+    http.expectNone('/api/v1/order/checkout');
+    page.data.dropRefused();
+    expect(cart.count()).toBe(0);
   });
 
   it('keeps a typed address once the order is placed, unless the customer says no', () => {

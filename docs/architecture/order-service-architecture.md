@@ -7,8 +7,8 @@ Port 8085, schema `orders`. Turns a cart into orders and follows them until they
 Stock lives in product-service, so one purchase spans two databases.
 
 1. Save a `checkout` as `PENDING`. The browser's request id is unique per customer, so sending it again returns the first result.
-2. Ask product-service to reserve the stock. It checks price, stock and seller, and takes everything or nothing.
-3. In one transaction, mark the checkout `COMPLETED` and create one order per seller and currency.
+2. Ask product-service to reserve the stock. It checks price, stock, seller and whether the seller delivers to the PIN code of the address, and takes everything or nothing.
+3. In one transaction, mark the checkout `COMPLETED` and create one order per seller.
 
 If step 2 or 3 fails, the checkout moves to `UNDOING`, the stock is released, and it becomes `FAILED`. A job runs every minute and does the same for checkouts stuck for more than five minutes. It also retries stock of cancelled orders. Releasing twice changes nothing, so the job may run on several instances at once.
 
@@ -45,7 +45,7 @@ Within 30 days of delivery, customers send goods back for their money or for ano
 
 ## Addresses
 
-A customer keeps up to 10 addresses, one of them preferred. Changes for one customer run one after the other (advisory lock), so there is never more than one. Checkout still sends the whole address, and the order keeps its own copy.
+A customer keeps up to 10 addresses, one of them preferred. Changes for one customer run one after the other (advisory lock), so there is never more than one. Checkout still sends the whole address, and the order keeps its own copy. Addresses are in India: a PIN code of 6 digits, a state and an Indian mobile number.
 
 ## Rules
 

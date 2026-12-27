@@ -97,7 +97,7 @@ import { StockDialogComponent } from '../stock-dialog/stock-dialog.component';
                 }
               }
               @case ('price') {
-                <span class="nowrap">{{ val | currency: row.currencyCode }}</span>
+                <span class="nowrap">{{ val | currency: row.currencyCode : 'symbol' : '1.0-2' }}</span>
               }
               @case ('stockQuantity') {
                 @if (inventory) {

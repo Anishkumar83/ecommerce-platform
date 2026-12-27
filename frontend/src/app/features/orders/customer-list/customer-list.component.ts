@@ -77,7 +77,7 @@ interface Customer extends UserResponse { summary?: CustomerSummary }
                 @if (row.summary?.returns) { <span class="cell-sub">{{ row.summary.returns }} sent back</span> }
               }
               @case ('spent') {
-                @for (s of row.summary?.spent ?? []; track s.currencyCode) { <span class="nowrap">{{ s.amount | currency: s.currencyCode }}</span> } @empty { <span class="text-muted">–</span> }
+                @for (s of row.summary?.spent ?? []; track s.currencyCode) { <span class="nowrap">{{ s.amount | currency: s.currencyCode : 'symbol' : '1.0-2' }}</span> } @empty { <span class="text-muted">–</span> }
               }
               @case ('last') {
                 @if (row.summary) { <span class="nowrap">{{ row.summary.lastOrderAt | date: 'd MMM y' }}</span> } @else { <span class="text-muted">–</span> }

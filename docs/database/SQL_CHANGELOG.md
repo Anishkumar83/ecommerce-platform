@@ -620,6 +620,17 @@ Schema: `product`.
 - Creates `home_section` (the front page of the shop, filled with what it showed before) and `shop_image`.
 - `product` gets `deal_price`, `deal_starts_at` and `deal_ends_at`. All null for existing products.
 
+## V7 — Sell in India
+
+**File:** `V7__sell_in_india.sql`
+- **Changes data:** prices and deal prices become rupees at round rates (USD 85, EUR 92, GBP 108), ending in 9. `chk_product_currency` allows only `INR` from now on.
+- Creates `pincode`, `seller_delivery` and `seller_delivery_rule`.
+
+## V8 — Load PIN Codes
+
+**File:** `V8__load_pincodes.sql`
+- Fills `pincode` with 19,299 PIN codes from the All India Pincode Directory (data.gov.in, June 2024). Generated.
+
 ---
 
 # Order Service — SQL Changelog
@@ -645,3 +656,9 @@ Schema: `orders`.
 
 **File:** `V4__add_customer_address.sql`
 - Creates `customer_address`, the address book of customers. Everybody who has ordered starts with the address of their latest order.
+
+## V5 — Sell in India
+
+**File:** `V5__sell_in_india.sql`
+- **Changes data:** amounts of orders and returns become rupees by the same sum as product V7. `chk_order_currency` allows only `INR` from now on.
+- **Deletes data:** saved addresses outside India. Orders keep the address they went to. `customer_address.state` becomes mandatory and `chk_address_india` checks country and PIN code.

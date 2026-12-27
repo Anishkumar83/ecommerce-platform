@@ -1,5 +1,7 @@
 package com.ecommerce.platform.product.seed;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.time.Instant;
 import java.time.Duration;
@@ -137,9 +139,9 @@ public class ProductDemoSeeder implements CommandLineRunner {
         home.sections().forEach(s -> homeRepository.save(HomeSection.builder().referenceId(ReferenceIdGenerator.generate(ReferenceIdPrefix.HOME_SECTION)).kindCode(s.kind())
                 .title(s.title()).subtitle(s.subtitle()).content(s.content() == null ? EMPTY : s.content()).activeCode("ACTV").updatedBy("SYSTEM").build()));
         Instant now = Instant.now();
-        home.deals().forEach((reference, price) -> productRepository.findByReferenceId(reference)
-                .filter(p -> p.getDealPrice() == null && price.compareTo(p.getPrice()) < 0).ifPresent(p -> {
-                    p.setDealPrice(price);
+        home.deals().forEach((reference, dollars) -> productRepository.findByReferenceId(reference)
+                .filter(p -> p.getDealPrice() == null && rupees(dollars).compareTo(p.getPrice()) < 0).ifPresent(p -> {
+                    p.setDealPrice(rupees(dollars));
                     p.setDealStartsAt(now);
                     p.setDealEndsAt(now.plus(Duration.ofDays(7)));
                     productRepository.updateDeal(p, "SYSTEM", p.getVersion());
@@ -218,7 +220,7 @@ public class ProductDemoSeeder implements CommandLineRunner {
         }
         Product product = productRepository.save(Product.builder().referenceId(wanted.reference()).sellerPartyReferenceId(wanted.seller())
                 .sellerName(wanted.sellerName()).categoryId(shelf.getId()).sku(wanted.sku()).name(wanted.name()).description(wanted.description())
-                .price(wanted.price()).currencyCode("USD").lowStockThreshold(wanted.lowStock()).statusCode(wanted.status()).audienceCode(wanted.audience())
+                .price(rupees(wanted.price())).currencyCode("INR").lowStockThreshold(wanted.lowStock()).statusCode(wanted.status()).audienceCode(wanted.audience())
                 .createdBy("SYSTEM").updatedBy("SYSTEM").build());
         attributeRepository.replaceProductOptions(product.getId(), options);
         if (wanted.stock() > 0) {
@@ -226,6 +228,11 @@ public class ProductDemoSeeder implements CommandLineRunner {
         }
         addImage(product, wanted.reference());
         log.info("Seeded demo product {}", wanted.reference());
+    }
+
+    /** The demo catalogue was priced in dollars. The same sum as in V7. */
+    private static BigDecimal rupees(BigDecimal dollars) {
+        return dollars.multiply(new BigDecimal("8.5")).setScale(0, RoundingMode.HALF_UP).multiply(BigDecimal.TEN).subtract(BigDecimal.ONE);
     }
 
     private void stock(Long productId, Map<String, Integer> sizes, int units) {

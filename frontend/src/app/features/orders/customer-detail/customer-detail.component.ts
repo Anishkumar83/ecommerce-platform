@@ -31,7 +31,7 @@ const FEW = 10;
         </app-page-header>
 
         <dl class="figures">
-          <div class="panel"><dt>Spent</dt><dd>@for (s of summary()?.spent ?? []; track s.currencyCode) { <span>{{ s.amount | currency: s.currencyCode }}</span> } @empty { 0 }</dd></div>
+          <div class="panel"><dt>Spent</dt><dd>@for (s of summary()?.spent ?? []; track s.currencyCode) { <span>{{ s.amount | currency: s.currencyCode : 'symbol' : '1.0-2' }}</span> } @empty { 0 }</dd></div>
           <div class="panel"><dt>Orders</dt><dd>{{ summary()?.orders ?? 0 }}</dd></div>
           <div class="panel"><dt>Cancelled</dt><dd [class.many]="many(summary()?.cancelled)">{{ summary()?.cancelled ?? 0 }}</dd></div>
           <div class="panel"><dt>Sent back</dt><dd [class.many]="many(summary()?.returns)">{{ summary()?.returns ?? 0 }}</dd></div>
@@ -48,7 +48,7 @@ const FEW = 10;
                       <app-product-thumb [image]="o.lines[0].imageReferenceId" [size]="44" />
                       <span><span class="cell-main">{{ o.lines[0].productName }}{{ o.lines.length > 1 ? ' and ' + (o.lines.length - 1) + ' more' : '' }}</span><span class="cell-sub">{{ o.createdAt | date: 'd MMM y' }}, {{ o.sellerName }}</span></span>
                     </span>
-                    <span class="side"><b>{{ o.exchange ? 'Exchange' : (o.totalAmount | currency: o.currencyCode) }}</b><app-status-badge [status]="orderStatus(o.statusCode).badge" [customLabel]="orderStatus(o.statusCode).label" /></span>
+                    <span class="side"><b>{{ o.exchange ? 'Exchange' : (o.totalAmount | currency: o.currencyCode : 'symbol' : '1.0-2') }}</b><app-status-badge [status]="orderStatus(o.statusCode).badge" [customLabel]="orderStatus(o.statusCode).label" /></span>
                   </a>
                 } @empty {
                   <p class="none">No orders yet.</p>
@@ -62,7 +62,7 @@ const FEW = 10;
                   @for (r of returns(); track r.referenceId) {
                     <a [routerLink]="['/order/returns', r.referenceId]">
                       <span><span class="cell-main">{{ r.lines[0].productName }}</span><span class="cell-sub">{{ reason(r.reasonCode) }}, {{ r.createdAt | date: 'd MMM y' }}</span></span>
-                      <span class="side"><b>{{ r.kindCode === 'EXCHANGE' ? 'Another size' : (r.refundAmount | currency: r.currencyCode) }}</b><app-status-badge [status]="returnStatus(r.statusCode).badge" [customLabel]="returnStatus(r.statusCode).label" /></span>
+                      <span class="side"><b>{{ r.kindCode === 'EXCHANGE' ? 'Another size' : (r.refundAmount | currency: r.currencyCode : 'symbol' : '1.0-2') }}</b><app-status-badge [status]="returnStatus(r.statusCode).badge" [customLabel]="returnStatus(r.statusCode).label" /></span>
                     </a>
                   }
                 </div>
@@ -77,7 +77,7 @@ const FEW = 10;
                 <div><dt>Email</dt><dd><a [href]="'mailto:' + u.email">{{ u.email }}</a><span class="cell-sub">{{ u.emailVerified ? 'Confirmed' : 'Not confirmed' }}</span></dd></div>
                 @if (summary()?.address; as a) {
                   <div><dt>Phone</dt><dd>{{ a.phone }}</dd></div>
-                  <div><dt>Latest delivery address</dt><dd>{{ a.recipientName }}<br />{{ a.line1 }}<br />@if (a.line2) { {{ a.line2 }}<br /> }{{ a.postalCode }} {{ a.city }}, {{ a.countryCode }}</dd></div>
+                  <div><dt>Latest delivery address</dt><dd>{{ a.recipientName }}<br />{{ a.line1 }}<br />@if (a.line2) { {{ a.line2 }}<br /> }{{ a.city }} {{ a.postalCode }}@if (a.state) {<br />{{ a.state }}}</dd></div>
                 }
                 <div><dt>Last signed in</dt><dd>{{ u.lastLoginAt ? (u.lastLoginAt | date: 'd MMM y, HH:mm') : 'Never' }}</dd></div>
               </dl>

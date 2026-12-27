@@ -24,9 +24,9 @@ describe('CustomerListComponent', () => {
   it('shows everybody, also those who never ordered', () => {
     const { summary, text } = open();
     expect(summary.request.body.userReferenceIds).toEqual(['U1', 'U2']);
-    summary.flush({ data: [{ userReferenceId: 'U1', name: 'Ann Lee', orders: 3, returns: 1, spent: [{ currencyCode: 'USD', amount: 120 }], lastOrderAt: '2026-12-01T10:00:00Z' }] });
+    summary.flush({ data: [{ userReferenceId: 'U1', name: 'Ann Lee', orders: 3, returns: 1, spent: [{ currencyCode: 'INR', amount: 120 }], lastOrderAt: '2026-12-01T10:00:00Z' }] });
     expect(text()).toContain('Ann Lee');
-    expect(text()).toContain('$120.00');
+    expect(text()).toContain('₹120');
     expect(text()).toContain('new@example.com');
     expect(text()).toContain('No orders yet');
   });

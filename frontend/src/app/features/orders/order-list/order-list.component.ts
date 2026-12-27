@@ -69,7 +69,7 @@ import { ORDER_STATUSES, orderStatus } from '../order-labels';
                 <span class="cell-sub">{{ units(row) }} {{ units(row) === 1 ? 'item' : 'items' }}{{ val.length > 1 ? ', ' + val.length + ' products' : '' }}</span>
               }
               @case ('totalAmount') {
-                <span class="nowrap">{{ row.exchange ? 'Exchange' : (val | currency: row.currencyCode) }}</span>
+                <span class="nowrap">{{ row.exchange ? 'Exchange' : (val | currency: row.currencyCode : 'symbol' : '1.0-2') }}</span>
               }
               @case ('statusCode') {
                 <app-status-badge [status]="orderStatus(val).badge" [customLabel]="orderStatus(val).label" />

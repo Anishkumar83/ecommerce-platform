@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { ApiResponse, PageDto } from '../models/api-response.model';
 import {
   Attribute, CategoryAttribute, HomeSection, Product, ProductCategory, ProductSearchRequest, ProductSeller, ProductStats, SaveAttributeRequest, SaveHomeSection,
-  SaveCategoryRequest, SaveProductRequest, StockMovement,
+  SaveCategoryRequest, SaveProductRequest, SellerDelivery, StockMovement,
 } from '../models/product.models';
 
 /** Pictures are public, so an <img> can load them without a token. */
@@ -108,6 +108,14 @@ export class ProductService {
     const form = new FormData();
     form.set('file', file, 'picture');
     return this.post<string>('home/image', form);
+  }
+
+  getDelivery(sellerPartyReferenceId: string) {
+    return this.post<SellerDelivery>('delivery/detail', { sellerPartyReferenceId });
+  }
+
+  saveDelivery(delivery: SellerDelivery) {
+    return this.post<SellerDelivery>('delivery/save', delivery);
   }
 
   getDeals() {

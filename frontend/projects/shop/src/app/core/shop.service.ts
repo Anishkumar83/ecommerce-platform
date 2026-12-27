@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { catchError, map, Observable, of, shareReplay, tap, throwError } from 'rxjs';
-import { Address, ApiResponse, Category, Facets, HomeSection, NewReturn, Order, Page, Product, ProductFilter, ProductSearch, Return, SavedAddress } from './models';
+import { Address, ApiResponse, Category, DeliveryAnswer, Facets, HomeSection, NewReturn, Order, Page, Place, Product, ProductFilter, ProductSearch, Return, SavedAddress } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ShopService {
@@ -88,6 +88,15 @@ export class ShopService {
   /** Products that are no longer for sale are missing from the answer. */
   products(referenceIds: string[]) {
     return this.post<Product[]>('shop/products/list', { referenceIds });
+  }
+
+  /** Fails with 404 when the PIN code does not exist. */
+  pincode(pincode: string) {
+    return this.post<Place>('shop/pincode', { pincode });
+  }
+
+  delivery(pincode: string, productReferenceIds: string[]) {
+    return this.post<DeliveryAnswer>('shop/delivery', { pincode, productReferenceIds });
   }
 
   /** `requestId` names this purchase. Sending it twice buys once. */

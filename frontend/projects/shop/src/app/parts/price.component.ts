@@ -9,11 +9,11 @@ import { Product } from '../core/models';
   imports: [CurrencyPipe],
   template: `
     @if (product().ordinaryPrice; as ordinary) {
-      <span class="sr-only">Deal price </span><b>{{ product().price | currency: product().currencyCode }}</b>
-      <span class="sr-only">, otherwise </span><s>{{ ordinary | currency: product().currencyCode }}</s>
+      <span class="sr-only">Deal price </span><b>{{ product().price | currency: product().currencyCode : 'symbol' : '1.0-2' }}</b>
+      <span class="sr-only">, otherwise </span><s>{{ ordinary | currency: product().currencyCode : 'symbol' : '1.0-2' }}</s>
       @if (off() > 0) { <i>{{ off() }}% off</i> }
     } @else {
-      {{ product().price | currency: product().currencyCode }}
+      {{ product().price | currency: product().currencyCode : 'symbol' : '1.0-2' }}
     }
   `,
   styles: [`

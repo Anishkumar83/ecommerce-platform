@@ -73,9 +73,9 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
         bob = "BOB-" + id;
         speaker = "P1-" + id;
         when(partyClient.findOwnSellers()).thenReturn(Set.of("S1-" + id));
-        when(productClient.reserve(any(), any())).thenReturn(List.of(
-                new ReservedLine(speaker, "Speaker", "SP", new BigDecimal("10.50"), "USD", 2, "S1-" + id, "Shop One", "IMG-1", "M"),
-                new ReservedLine("P2-" + id, "Lamp", "LA", new BigDecimal("5.00"), "USD", 1, "S2-" + id, "Shop Two", null, null)));
+        when(productClient.reserve(any(), any(), any())).thenReturn(List.of(
+                new ReservedLine(speaker, "Speaker", "SP", new BigDecimal("10.50"), "INR", 2, "S1-" + id, "Shop One", "IMG-1", "M"),
+                new ReservedLine("P2-" + id, "Lamp", "LA", new BigDecimal("5.00"), "INR", 1, "S2-" + id, "Shop Two", null, null)));
     }
 
     private ResultActions call(String path, String body, String user, String... permissions) throws Exception {
@@ -87,7 +87,7 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
 
     private ResultActions buy(String user) throws Exception {
         return call("/checkout", """
-                {"requestId":"R1","address":{"recipientName":"Ann Lee","phone":"555","line1":"1 Road","city":"Town","postalCode":"1000","countryCode":"US"},
+                {"requestId":"R1","address":{"recipientName":"Ann Lee","phone":"98765 43210","line1":"1 Road","city":"Bengaluru","state":"Karnataka","postalCode":"560034","countryCode":"IN"},
                  "lines":[{"productReferenceId":"P1","quantity":2,"expectedPrice":10.50},{"productReferenceId":"P2","quantity":1,"expectedPrice":5}]}""", user, "ORDER_PLACE");
     }
 
@@ -127,7 +127,7 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
         String first = buy(ann).andReturn().getResponse().getContentAsString();
         String second = buy(ann).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertEquals((String) JsonPath.read(first, "$.data[0].referenceId"), JsonPath.read(second, "$.data[0].referenceId"));
-        verify(productClient, times(1)).reserve(any(), any());
+        verify(productClient, times(1)).reserve(any(), any(), any());
         // The same id from somebody else is their own purchase, not a view of this one.
         buy(bob).andExpect(status().isOk());
         mine(bob).andExpect(jsonPath("$.data.totalElements").value(2));
@@ -136,7 +136,7 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void whenStockIsRefusedNothingIsBoughtAndTheReasonIsShown() throws Exception {
-        when(productClient.reserve(any(), any())).thenThrow(OrderException.conflict("There are not enough units of Lamp left."));
+        when(productClient.reserve(any(), any(), any())).thenThrow(OrderException.conflict("There are not enough units of Lamp left."));
         buy(ann).andExpect(status().isConflict()).andExpect(jsonPath("$.message").value("There are not enough units of Lamp left."));
         verify(productClient).release(any(), isNull());
         assertEquals("FAILED", checkoutStatus());
@@ -145,7 +145,7 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void stockIsGivenBackLaterWhenProductServiceIsDown() throws Exception {
-        when(productClient.reserve(any(), any())).thenThrow(OrderException.unavailable("Down", null));
+        when(productClient.reserve(any(), any(), any())).thenThrow(OrderException.unavailable("Down", null));
         doThrow(OrderException.unavailable("Down", null)).when(productClient).release(any(), any());
         buy(ann).andExpect(status().isBadGateway());
         assertEquals("UNDOING", checkoutStatus());

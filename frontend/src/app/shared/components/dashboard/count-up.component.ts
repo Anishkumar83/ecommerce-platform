@@ -3,7 +3,7 @@ import { Component, DestroyRef, effect, inject, input, signal, untracked } from 
 const DURATION_MS = 700;
 
 /** Counts from the last value to the new one. Shows the number at once for people who prefer less motion. */
-@Component({ selector: 'app-count-up', standalone: true, template: `{{ shown().toLocaleString('en-US') }}{{ suffix() }}` })
+@Component({ selector: 'app-count-up', standalone: true, template: `{{ shown().toLocaleString('en-IN') }}{{ suffix() }}` })
 export class CountUpComponent {
   readonly value = input.required<number>();
   readonly suffix = input<string>('');

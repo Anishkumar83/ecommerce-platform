@@ -38,7 +38,8 @@ import { QuantityComponent } from '../parts/quantity.component';
                       <div class="what">
                         <a class="name" [routerLink]="['/product', line.product.referenceId]">{{ line.product.name }}</a>
                         @if (line.sizeCode) { <span>Size {{ size(line.sizeCode) }}</span> }
-                        <span class="each">{{ line.product.price | currency: line.product.currencyCode }} each</span>
+                        <span class="each">{{ line.product.price | currency: line.product.currencyCode : 'symbol' : '1.0-2' }} each</span>
+                        @if (data.refused().includes(line.product.referenceId)) { <span class="gone">Not deliverable to {{ data.answer()?.city }} {{ data.answer()?.pincode }}</span> }
                         @if (!line.limit && !line.sizeCode && line.product.sizes?.length) {
                           <span class="gone">It comes in sizes now. Remove it and <a [routerLink]="['/product', line.product.referenceId]">choose yours</a>.</span>
                         } @else if (!line.limit) {
@@ -52,7 +53,7 @@ import { QuantityComponent } from '../parts/quantity.component';
                         @if (line.limit) { <shop-quantity [value]="line.quantity" [max]="line.limit" [of]="line.product.name" (changed)="cart.set(line.product.referenceId, $event, line.sizeCode)" /> }
                         <button type="button" class="link" [attr.aria-label]="'Remove ' + line.product.name + (line.sizeCode ? ', ' + size(line.sizeCode) : '')" (click)="cart.remove(line.product.referenceId, line.sizeCode)">Remove</button>
                       </div>
-                      <span class="price">{{ line.amount | currency: line.product.currencyCode }}</span>
+                      <span class="price">{{ line.amount | currency: line.product.currencyCode : 'symbol' : '1.0-2' }}</span>
                     </li>
                   }
                 </ul>
@@ -61,8 +62,9 @@ import { QuantityComponent } from '../parts/quantity.component';
           </div>
           <aside class="sum">
             <h2>Total</h2>
-            @for (t of c.totals; track t.currencyCode) { <p class="price">{{ t.amount | currency: t.currencyCode }}</p> }
+            @for (t of c.totals; track t.currencyCode) { <p class="price">{{ t.amount | currency: t.currencyCode : 'symbol' : '1.0-2' }}</p> }
             <p>You pay when it arrives.{{ c.parcels.length > 1 ? ' Your things come from ' + c.parcels.length + ' sellers, so expect ' + c.parcels.length + ' parcels.' : '' }}</p>
+            @if (data.refused().length) { <p class="gone">Some things do not go to {{ data.answer()?.pincode }}. Remove them, or choose another address at checkout.</p> }
             @if (data.ready()) {
               <a routerLink="/checkout" class="btn btn-primary btn-lg">Check out</a>
             } @else {

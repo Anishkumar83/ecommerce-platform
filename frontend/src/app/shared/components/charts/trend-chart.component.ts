@@ -24,7 +24,7 @@ const RANGES = [7, 14, 30];
         <h2>{{ title() }}</h2>
         <ul class="legend">
           @for (s of visible(); track s.name) {
-            <li><i [style.background]="s.color"></i>{{ s.name }} <b>{{ s.total.toLocaleString('en-US') }}</b></li>
+            <li><i [style.background]="s.color"></i>{{ s.name }} <b>{{ s.total.toLocaleString('en-IN') }}</b></li>
           }
         </ul>
       </div>

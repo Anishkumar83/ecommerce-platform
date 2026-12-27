@@ -1,8 +1,11 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { CartProducts } from '../core/cart-products';
+import { PINCODE } from '../../../../../src/app/shared/india';
 import { CartService } from '../core/cart.service';
+import { DeliveryService } from '../core/delivery.service';
 import { problem, SavedAddress, sizeName } from '../core/models';
 import { ShopService } from '../core/shop.service';
 import { AddressComponent } from '../parts/address.component';
@@ -47,14 +50,17 @@ import { PictureComponent } from '../parts/product-picture.component';
             <ul class="lines">
               @for (parcel of c.parcels; track $index) {
                 @for (line of parcel.lines; track line.key) {
-                  <li><shop-picture [image]="line.product.imageReferences[0]" /><span>{{ line.product.name }}@if (line.sizeCode) {, {{ size(line.sizeCode) }}}@if (line.quantity > 1) { × {{ line.quantity }} }</span><span class="price">{{ line.amount | currency: line.product.currencyCode }}</span></li>
+                  <li><shop-picture [image]="line.product.imageReferences[0]" /><span>{{ line.product.name }}@if (line.sizeCode) {, {{ size(line.sizeCode) }}}@if (line.quantity > 1) { × {{ line.quantity }} }@if (stuck().includes(line.product.referenceId)) { <small class="gone">Not deliverable here</small> }</span><span class="price">{{ line.amount | currency: line.product.currencyCode : 'symbol' : '1.0-2' }}</span></li>
                 }
               }
             </ul>
-            @for (t of c.totals; track t.currencyCode) { <p class="total"><span>Pay on delivery</span><span class="price">{{ t.amount | currency: t.currencyCode }}</span></p> }
+            @for (t of c.totals; track t.currencyCode) { <p class="total"><span>Pay on delivery</span><span class="price">{{ t.amount | currency: t.currencyCode : 'symbol' : '1.0-2' }}</span></p> }
+            @if (stuck().length) {
+              <div class="notice notice-danger" role="alert"><span>{{ stuck().length === 1 ? 'One product cannot' : stuck().length + ' products cannot' }} be delivered to {{ data.answer()?.city }} {{ data.answer()?.pincode }}. Choose another address, or <button type="button" class="link" (click)="data.dropRefused()">remove {{ stuck().length === 1 ? 'it' : 'them' }} from your bag</button>.</span></div>
+            }
             @if (error()) { <div class="notice notice-danger" role="alert">{{ error() }}</div> }
             @if (data.ready()) {
-              <button type="submit" class="btn btn-primary btn-lg place" [class.busy]="placing()" [disabled]="placing() || !book()">{{ placing() ? 'Placing your order' : 'Place order' }}</button>
+              <button type="submit" class="btn btn-primary btn-lg place" [class.busy]="placing()" [disabled]="placing() || !book() || !!stuck().length">{{ placing() ? 'Placing your order' : 'Place order' }}</button>
             } @else {
               <p class="gone">Something in your bag has changed.</p><a routerLink="/cart" class="btn btn-primary btn-lg">Check your bag</a>
             }
@@ -74,6 +80,7 @@ import { PictureComponent } from '../parts/product-picture.component';
       .keep { display: flex; gap: var(--space-3); margin-top: var(--space-4); cursor: pointer; }
       .sum { position: sticky; top: calc(var(--header) + 24px); display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-6); background: var(--bg-inset); }
       .sum li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; }
+      .sum small { display: block; } .notice .link { display: inline; }
       .total { display: flex; align-items: baseline; justify-content: space-between; max-width: none; padding-top: var(--space-4); border-top: 1px solid var(--border-default); }
       .total .price { font: 400 1.75rem/1.1 var(--font-display); }
       /* While the order is on its way, the button fills like a ribbon being pulled. */
@@ -101,11 +108,19 @@ export class CheckoutPage {
   readonly chosen = signal<SavedAddress | null>(null);
   readonly keep = signal(true);
   readonly canKeep = signal(false);
+  private readonly delivery = inject(DeliveryService);
+  private readonly typed = toSignal(this.form.controls.postalCode.valueChanges, { initialValue: '' });
+  private readonly pincode = computed(() => this.chosen()?.address.postalCode ?? this.typed());
+  /** Products that do not go to the address chosen here. */
+  readonly stuck = computed(() => (this.data.answer()?.pincode === this.pincode() ? this.data.refused() : []));
 
   /** True after an attempt that got no clear answer. */
   private unsure = false;
 
   constructor() {
+    effect(() => {
+      if (PINCODE.test(this.pincode())) this.delivery.pincode.set(this.pincode());
+    });
     this.shop.addresses().subscribe({
       next: (book) => {
         this.chosen.set(book[0] ?? null);
@@ -128,7 +143,7 @@ export class CheckoutPage {
   }
 
   place(): void {
-    if (this.placing() || !this.book()) return;
+    if (this.placing() || !this.book() || this.stuck().length) return;
     if (!this.chosen() && this.form.invalid) {
       showMissing(this.form);
       return;

@@ -58,7 +58,7 @@ The options chosen for a product. Replaced as a whole when the product is saved,
 | `sku` | VARCHAR(64) | Unique per seller, ignoring case |
 | `name`, `description` | VARCHAR(200), TEXT | |
 | `price` | NUMERIC(12,2) | More than zero |
-| `currency_code` | CHAR(3) | |
+| `currency_code` | CHAR(3) | Always `INR` |
 | `stock_quantity` | INTEGER | Never below zero. For a product with sizes, always the sum of `product_size` |
 | `deal_price`, `deal_starts_at`, `deal_ends_at` | NUMERIC(12,2), TIMESTAMPTZ | What customers pay between the two times. Lower than `price`; all three or none |
 | `audience_code` | VARCHAR(10) | `WOMEN`, `MEN`, `UNISEX`, or null when it does not matter |
@@ -113,3 +113,15 @@ One part of the front page of the shop, in `sort_order`. `kind_code` is `BANNERS
 ## `shop_image`
 
 Pictures of the front page. A picture that no section mentions is deleted a day after its upload, at the next change of the page.
+
+## `pincode`
+
+The master of all PIN codes: `pincode` (CHAR(6), key), `city`, `state`, `areas` (names of the post offices, separated by `|`) and `checked_at`, when India Post last confirmed it (null for what came with the directory).
+
+## `seller_delivery`
+
+Where a seller delivers, at most one row per `seller_party_reference_id`, with `version`. A seller without a row delivers all over India. `all_india` is what goes for places without a rule.
+
+## `seller_delivery_rule`
+
+Exceptions to that: `kind_code` is `STATE` or `PIN`, `place` the name of the state or the first 2 to 6 digits of PIN codes, `allowed` whether the seller delivers there. The longest matching PIN wins, then the state. Replaced as a whole when the settings are saved, guarded by the version of `seller_delivery`.

@@ -41,7 +41,7 @@ const FAR_ENOUGH = 110;
               <span class="stamp yes" [style.opacity]="x() / 90">Saved</span>
               <span class="stamp no" [style.opacity]="-x() / 90">Not for me</span>
             }
-            <p><b>{{ p.name }}</b><span>{{ p.price | currency: p.currencyCode }}</span></p>
+            <p><b>{{ p.name }}</b><span>{{ p.price | currency: p.currencyCode : 'symbol' : '1.0-2' }}</span></p>
           </div>
         }
       </div>

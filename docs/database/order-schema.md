@@ -15,7 +15,7 @@ One press of "Place order". It is saved before any stock is taken, so a crash le
 
 ## `customer_order`
 
-What one customer bought from one seller in one currency. A checkout can make several.
+What one customer bought from one seller. A checkout can make several.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -23,7 +23,7 @@ What one customer bought from one seller in one currency. A checkout can make se
 | `checkout_id` | BIGINT | → `checkout` |
 | `customer_user_reference_id`, `customer_login` | VARCHAR | Who bought it. The login is a copy |
 | `seller_party_reference_id`, `seller_name` | VARCHAR | Who sold it. The name is a copy |
-| `currency_code`, `total_amount` | CHAR(3), NUMERIC(14,2) | |
+| `currency_code`, `total_amount` | CHAR(3), NUMERIC(14,2) | The currency is always `INR` |
 | `payment_method` | VARCHAR(30) | Only `ON_DELIVERY` |
 | `status_code` | VARCHAR(30) | `PLACED` → `PACKED` → `SHIPPED` → `DELIVERED`; `CANCELLED` from the first two |
 | `recipient_name`, `phone`, `address_*`, `city`, `state`, `postal_code`, `country_code` | VARCHAR | The address as it was typed for this order |
@@ -57,4 +57,4 @@ Append-only history: `status_code`, `note` (shown to the customer), `created_at`
 
 ## `customer_address`
 
-The address book of a customer: `reference_id` (`ADR...`), `customer_user_reference_id` and the same address columns as `customer_order`. At most one per customer is `preferred` (partial unique index), and checkout starts with it. Orders do not point here: they keep their own copy, so an address can be changed or deleted freely.
+The address book of a customer: `reference_id` (`ADR...`), `customer_user_reference_id` and the same address columns as `customer_order`, here only for India: a `state`, a PIN code of 6 digits and `country_code` `IN`. At most one per customer is `preferred` (partial unique index), and checkout starts with it. Orders do not point here: they keep their own copy, so an address can be changed or deleted freely.

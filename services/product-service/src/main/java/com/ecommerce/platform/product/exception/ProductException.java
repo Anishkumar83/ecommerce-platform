@@ -28,6 +28,10 @@ public class ProductException extends RuntimeException {
         return new ProductException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", message, null);
     }
 
+    public static ProductException unavailable(String message, Throwable cause) {
+        return new ProductException(HttpStatus.BAD_GATEWAY, "SERVICE_UNAVAILABLE", message, cause);
+    }
+
     public static ProductException partyServiceFailed(Throwable cause) {
         return new ProductException(HttpStatus.BAD_GATEWAY, "PARTY_SERVICE_UNAVAILABLE",
                 "The seller could not be checked. Try again in a moment.", cause);

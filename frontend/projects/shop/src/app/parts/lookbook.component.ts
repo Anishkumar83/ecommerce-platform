@@ -21,7 +21,7 @@ const TURN = 6500;
         <div class="words">
           <h1><a routerLink="/search" [queryParams]="{ category: s.category.referenceId }"><span>{{ s.category.name }}</span></a></h1>
           <p class="name">{{ s.product.name }}</p>
-          <p class="price">{{ s.product.price | currency: s.product.currencyCode }}</p>
+          <p class="price">{{ s.product.price | currency: s.product.currencyCode : 'symbol' : '1.0-2' }}</p>
           <div class="act">
             <a class="btn btn-signal btn-lg" [routerLink]="['/product', s.product.referenceId]" (click)="motion.travel(big($event))">See it</a>
             <a class="all" routerLink="/search" [queryParams]="{ category: s.category.referenceId }">All {{ s.category.name.toLowerCase() }}<app-icon name="arrow-right" [size]="18" /></a>

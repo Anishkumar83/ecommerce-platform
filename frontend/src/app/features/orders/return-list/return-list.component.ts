@@ -70,7 +70,7 @@ import { sizeLabel } from '../../products/product-labels';
                 @if (val[0].newSizeCode) { <span class="cell-sub">{{ sizeName(val[0].sizeCode) }} for {{ sizeName(val[0].newSizeCode) }}</span> }
               }
               @case ('kindCode') {
-                @if (val === 'EXCHANGE') { Another size } @else { <span class="nowrap">{{ row.refundAmount | currency: row.currencyCode }} back</span> }
+                @if (val === 'EXCHANGE') { Another size } @else { <span class="nowrap">{{ row.refundAmount | currency: row.currencyCode : 'symbol' : '1.0-2' }} back</span> }
               }
               @case ('statusCode') {
                 <app-status-badge [status]="returnStatus(val).badge" [customLabel]="returnStatus(val).label" />

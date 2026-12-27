@@ -263,7 +263,7 @@ export class SearchPage {
 
   private priceWords(): string {
     const code = this.facets()?.currencyCode;
-    const words = (price: number) => (code ? formatCurrency(price, 'en-US', getCurrencySymbol(code, 'wide'), code, '1.0-2') : String(price));
+    const words = (price: number) => (code ? formatCurrency(price, 'en-IN', getCurrencySymbol(code, 'wide'), code, '1.0-2') : String(price));
     const [low, high] = [this.lowest(), this.highest()];
     if (low === undefined) return `Up to ${words(high!)}`;
     return high === undefined ? `From ${words(low)}` : `${words(low)} to ${words(high)}`;

@@ -4,7 +4,7 @@ import { Product } from '../core/models';
 import { SavedService } from '../core/saved.service';
 import { DeckComponent } from './deck.component';
 
-const product = (referenceId: string) => ({ referenceId, name: referenceId, price: 1, currencyCode: 'USD', imageReferences: [] }) as unknown as Product;
+const product = (referenceId: string) => ({ referenceId, name: referenceId, price: 1, currencyCode: 'INR', imageReferences: [] }) as unknown as Product;
 
 describe('DeckComponent', () => {
   function open() {

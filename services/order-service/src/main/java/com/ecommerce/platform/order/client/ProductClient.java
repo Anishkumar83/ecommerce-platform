@@ -12,8 +12,8 @@ public interface ProductClient {
                         String sellerPartyReferenceId, String sellerName, String imageReferenceId, String sizeCode) {
     }
 
-    /** Takes the stock for a checkout: all of it, or none. */
-    List<ReservedLine> reserve(String checkoutReference, List<CheckoutRequest.Line> lines);
+    /** Takes the stock for a checkout: all of it, or none. Also none when something is not delivered to this PIN code. */
+    List<ReservedLine> reserve(String checkoutReference, String pincode, List<CheckoutRequest.Line> lines);
 
     /** One product of an exchange or return. */
     record Goods(String productReferenceId, String sizeCode, int quantity) {
