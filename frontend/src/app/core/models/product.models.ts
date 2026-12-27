@@ -30,6 +30,10 @@ export interface Product {
   audienceCode?: Audience | null;
   /** Smallest first. Empty for a product without sizes; otherwise their stock adds up to stockQuantity. */
   sizes?: { sizeCode: string; stockQuantity: number }[];
+  /** What customers pay between the two times. Null without a deal. */
+  dealPrice?: number | null;
+  dealStartsAt?: string | null;
+  dealEndsAt?: string | null;
 }
 
 export type Audience = 'WOMEN' | 'MEN' | 'UNISEX';
@@ -184,3 +188,55 @@ export interface ProductStats {
   /** The last 30 days, oldest first. */
   dailyStock: { day: string; stockIn: number; stockOut: number }[];
 }
+
+export type SectionKind = 'BANNERS' | 'TILES' | 'PRODUCTS' | 'CATEGORIES' | 'STORIES' | 'PROMISES' | 'COLOURS' | 'GLANCE';
+export type Side = 'LEFT' | 'CENTER' | 'RIGHT';
+export type LinkType = 'CATEGORY' | 'OPTION' | 'PRODUCT' | 'SEARCH' | 'DEALS';
+
+export interface BannerCard {
+  imageReferenceId: string;
+  alt?: string;
+  headline?: string;
+  text?: string;
+  button?: string;
+  align?: Side;
+  ink?: 'LIGHT' | 'DARK';
+  /** The side of the picture that stays visible on phones. */
+  focus?: Side;
+  linkType?: LinkType;
+  linkTarget?: string;
+}
+
+/** Which of these matter depends on the kind of the section. */
+export interface HomeContent {
+  width?: 'FULL' | 'PAGE';
+  height?: number;
+  perView?: number;
+  autoplay?: boolean;
+  seconds?: number;
+  effect?: 'SLIDE' | 'FADE';
+  source?: 'NEWEST' | 'TRENDING' | 'DEALS' | 'CATEGORY' | 'OPTION' | 'PICKED';
+  categoryReferenceId?: string;
+  optionReferenceId?: string;
+  productReferenceIds?: string[];
+  count?: number;
+  layout?: 'RAIL' | 'GRID';
+  categoryReferenceIds?: string[];
+  cards?: BannerCard[];
+}
+
+/** One part of the front page of the shop. */
+export interface HomeSection {
+  referenceId: string;
+  kindCode: SectionKind;
+  title: string | null;
+  subtitle: string | null;
+  content: HomeContent;
+  activeCode: string;
+  startsAt: string | null;
+  endsAt: string | null;
+  version: number;
+  updatedAt: string;
+  updatedBy: string;
+}
+export type SaveHomeSection = Pick<HomeSection, 'kindCode' | 'content'> & Partial<HomeSection>;

@@ -16,7 +16,7 @@ import { PictureComponent } from './product-picture.component';
   imports: [CurrencyPipe, RouterLink, IconComponent, PictureComponent],
   template: `
     <form role="search" class="wrap" (submit)="go($event, box.value)">
-      <app-icon name="search" [size]="26" />
+      <app-icon name="search" [size]="19" />
       <input #box type="search" aria-label="Search products" placeholder="Silk, leather, a lamp" maxlength="100" (input)="text.set(box.value); typed.next(box.value)" />
       <button type="submit" class="btn btn-primary btn-lg">Search</button>
     </form>
@@ -38,23 +38,23 @@ import { PictureComponent } from './product-picture.component';
   `,
   styles: [
     `
-      :host { display: block; padding-block: var(--space-8) var(--space-10); }
-      form { padding-right: 88px !important; display: flex; align-items: center; gap: var(--space-4); }
-      input { flex: 1; min-width: 0; height: 72px; border: 0; border-bottom: 1px solid var(--text-primary); background: none; color: var(--text-primary); font: 400 clamp(1.5rem, 1rem + 2vw, 2.6rem) var(--font-display); outline: none; transition: box-shadow 260ms; }
+      :host { display: block; padding-block: var(--space-4) var(--space-6); }
+      form { padding-right: 88px !important; display: flex; align-items: center; gap: var(--space-3); }
+      input { flex: 1; min-width: 0; height: 46px; border: 0; border-bottom: 1px solid var(--text-primary); background: none; color: var(--text-primary); font: 400 1.0625rem var(--font-family); outline: none; transition: box-shadow 260ms; }
       input:focus { box-shadow: 0 2px 0 var(--color-primary); }
       input::placeholder { color: var(--text-muted); }
-      .found { min-height: 120px; padding-top: var(--space-6); }
-      .goods { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-4); }
+      .found { min-height: 60px; padding-top: var(--space-4); }
+      .goods { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: var(--space-3); font-size: var(--font-size-sm); }
       li { animation: up 460ms calc(var(--i) * 45ms) var(--swift) backwards; }
-      .aisles { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-8); margin-bottom: var(--space-6); }
-      .aisles a { display: flex; align-items: baseline; gap: var(--space-2); min-height: 44px; color: var(--color-primary); font: 400 1.6rem/44px var(--font-display); background: linear-gradient(currentColor, currentColor) 0 88% / 0 1px no-repeat; transition: background-size 420ms var(--swift); }
-      .aisles a:hover { background-size: 100% 1px; } .aisles small { color: var(--text-muted); font: 400 var(--font-size-md) var(--font-family); }
+      .aisles { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-8); margin-bottom: var(--space-3); }
+      .aisles a { display: flex; align-items: baseline; gap: var(--space-2); min-height: 36px; color: var(--color-primary); font: 550 0.9375rem/36px var(--font-family); background: linear-gradient(currentColor, currentColor) 0 88% / 0 1px no-repeat; transition: background-size 420ms var(--swift); }
+      .aisles a:hover { background-size: 100% 1px; } .aisles small { color: var(--text-muted); font: 400 var(--font-size-sm) var(--font-family); }
       .goods a { display: grid; gap: 2px; color: var(--text-primary); }
       .goods b { margin-top: var(--space-2); font-weight: 500; line-height: 1.3; }
       .goods span { color: var(--text-secondary); }
       .goods a:hover b { text-decoration: underline; text-underline-offset: 4px; }
       @keyframes up { from { opacity: 0; transform: translateY(24px); } }
-      @media (max-width: 760px) { .goods { grid-template-columns: repeat(3, minmax(0, 1fr)); } form .btn { display: none; } input { height: 60px; } }
+      @media (max-width: 760px) { .goods { grid-template-columns: repeat(3, minmax(0, 1fr)); } form .btn { display: none; }  }
     `,
   ],
 })

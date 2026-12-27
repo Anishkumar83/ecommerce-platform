@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { catchError, map, Observable, of, shareReplay, tap, throwError } from 'rxjs';
-import { Address, ApiResponse, Category, Facets, NewReturn, Order, Page, Product, ProductFilter, ProductSearch, Return } from './models';
+import { Address, ApiResponse, Category, Facets, HomeSection, NewReturn, Order, Page, Product, ProductFilter, ProductSearch, Return } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ShopService {
@@ -57,6 +57,10 @@ export class ShopService {
 
   private post<T>(path: string, body: unknown = {}): Observable<T> {
     return this.http.post<ApiResponse<T>>(`/api/v1/${path}`, body).pipe(map((res) => res.data));
+  }
+
+  home(): Observable<HomeSection[]> {
+    return this.post<HomeSection[]>('shop/home').pipe(tap((sections) => sections.forEach((s) => this.look(s.products ?? []))));
   }
 
   search(request: ProductSearch) {

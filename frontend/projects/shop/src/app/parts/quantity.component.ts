@@ -13,11 +13,12 @@ import { IconComponent } from '../../../../../src/app/shared/components/icon/ico
   styles: [
     `
       :host { display: inline-flex; align-items: center; border: 1px solid var(--border-strong); }
-      button { display: grid; place-items: center; width: 46px; height: 52px; transition: background 200ms, scale 200ms var(--swift); border: 0; background: none; color: var(--color-primary); cursor: pointer; }
+      button { display: grid; place-items: center; width: 36px; height: 42px; transition: background 200ms, scale 200ms var(--swift); border: 0; background: none; color: var(--color-primary); cursor: pointer; }
       button:hover:not(:disabled) { background: var(--color-primary-light); }
       button:active:not(:disabled) { scale: 0.85; }
       button:disabled { color: var(--border-strong); cursor: default; }
-      output { min-width: 28px; text-align: center; font-weight: 620; font-variant-numeric: tabular-nums; overflow: hidden; }
+      @media (hover: none) { button { width: 42px; height: 46px; } }
+      output { min-width: 24px; text-align: center; font-weight: 620; font-variant-numeric: tabular-nums; overflow: hidden; }
       output span { display: block; animation: roll 260ms var(--swift); }
       @keyframes roll { from { transform: translateY(80%); opacity: 0; } }
     `,

@@ -78,21 +78,21 @@ import { QuantityComponent } from '../parts/quantity.component';
   styles: [
     `
       .notice { align-items: center; justify-content: space-between; flex-wrap: wrap; }
-      .stack { display: grid; gap: var(--space-10); }
-      .seller { padding-bottom: var(--space-3); border-bottom: 1px solid var(--text-primary); font: 600 1rem var(--font-family); letter-spacing: 0; }
-      li { display: grid; grid-template-columns: 128px minmax(0, 1fr) auto 110px; gap: var(--space-6); align-items: center; padding: var(--space-5) 0; border-bottom: 1px solid var(--border-subtle); }
+      .stack { display: grid; gap: var(--space-6); }
+      .seller { padding-bottom: var(--space-3); border-bottom: 1px solid var(--text-primary); font: 600 var(--font-size-md) var(--font-family); letter-spacing: 0; }
+      li { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto 90px; gap: var(--space-5); align-items: center; padding: var(--space-3) 0; border-bottom: 1px solid var(--border-subtle); }
       li.leaving { animation: away 320ms ease-in forwards; }
       @keyframes away { to { opacity: 0; transform: translateX(-60px); } }
       li > a { overflow: hidden; } li > a shop-picture { transition: scale 700ms var(--swift); } li > a:hover shop-picture { scale: 1.06; }
-      .what { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-      .name { color: var(--text-primary); font-weight: 550; font-size: 1.12rem; }
+      .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+      .name { color: var(--text-primary); font-weight: 550; }
       .each { color: var(--text-muted); }
       .how-many { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); }
-      li > .price { text-align: right; font-size: 1.15rem; }
-      .sum { position: sticky; top: 150px; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-8); background: var(--bg-inset); }
-      .sum .price { font: 400 2.9rem/1 var(--font-display); letter-spacing: -0.02em; }
+      li > .price { text-align: right; }
+      .sum { position: sticky; top: calc(var(--header) + 24px); display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-6); background: var(--bg-inset); }
+      .sum .price { font: 400 1.75rem/1.1 var(--font-display); letter-spacing: -0.02em; }
       @media (max-width: 700px) {
-        li { grid-template-columns: 96px minmax(0, 1fr) auto; gap: var(--space-3) var(--space-4); }
+        li { grid-template-columns: 72px minmax(0, 1fr) auto; gap: var(--space-2) var(--space-4); }
         li > a { grid-row: span 2; align-self: start; }
         .what { grid-column: 2 / -1; }
         .how-many { align-items: flex-start; }

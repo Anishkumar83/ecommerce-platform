@@ -182,6 +182,20 @@ export const APPLICATION_CATALOG: Application[] = [
         route: '/product/dashboard',
       },
       {
+        code: 'prod-home',
+        label: 'Shop front page',
+        icon: 'image',
+        route: '/product/home',
+        requiredPermission: 'PRODUCT_ALL',
+      },
+      {
+        code: 'prod-deals',
+        label: 'Deals',
+        icon: 'discounts',
+        route: '/product/deals',
+        requiredPermission: 'PRODUCT_ALL',
+      },
+      {
         code: 'prod-list',
         label: 'Products',
         icon: 'package',

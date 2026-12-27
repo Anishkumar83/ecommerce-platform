@@ -1,0 +1,147 @@
+{
+  "sections": [
+    {
+      "kind": "BANNERS",
+      "title": null,
+      "content": {
+        "width": "FULL",
+        "height": 600,
+        "perView": 1,
+        "autoplay": true,
+        "seconds": 6,
+        "effect": "SLIDE",
+        "cards": [
+          {
+            "imageReferenceId": "HIMG-DEMO-colour",
+            "headline": "Colour for every day",
+            "text": "Blouses, knits and dresses that do the talking.",
+            "button": "Shop women",
+            "align": "LEFT",
+            "ink": "LIGHT",
+            "focus": "RIGHT",
+            "linkType": "CATEGORY",
+            "linkTarget": "PCAT-WOMEN"
+          },
+          {
+            "imageReferenceId": "HIMG-DEMO-office",
+            "headline": "Dressed for the week",
+            "text": "Suits, shirts and shoes for the office.",
+            "button": "Shop office wear",
+            "align": "LEFT",
+            "ink": "LIGHT",
+            "focus": "CENTER",
+            "linkType": "OPTION",
+            "linkTarget": "POPT-OCCASION-OFFICE"
+          },
+          {
+            "imageReferenceId": "HIMG-DEMO-festival",
+            "headline": "For the days that matter",
+            "text": "Sarees, jewellery and heels for the festival season.",
+            "button": "Shop festival",
+            "align": "LEFT",
+            "ink": "LIGHT",
+            "focus": "CENTER",
+            "linkType": "OPTION",
+            "linkTarget": "POPT-OCCASION-FESTIVAL"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "PROMISES"
+    },
+    {
+      "kind": "PRODUCTS",
+      "title": "Deals of the day",
+      "subtitle": "Lower prices for a short time.",
+      "content": {
+        "source": "DEALS",
+        "count": 8,
+        "layout": "RAIL"
+      }
+    },
+    {
+      "kind": "TILES",
+      "title": "Shop by occasion",
+      "content": {
+        "perView": 4,
+        "cards": [
+          {
+            "imageReferenceId": "HIMG-DEMO-tile-sports",
+            "headline": "Sports",
+            "ink": "LIGHT",
+            "focus": "CENTER",
+            "linkType": "OPTION",
+            "linkTarget": "POPT-OCCASION-SPORTS"
+          },
+          {
+            "imageReferenceId": "HIMG-DEMO-tile-office",
+            "headline": "Office",
+            "ink": "LIGHT",
+            "focus": "CENTER",
+            "linkType": "OPTION",
+            "linkTarget": "POPT-OCCASION-OFFICE"
+          },
+          {
+            "imageReferenceId": "HIMG-DEMO-tile-ethnic",
+            "headline": "Ethnic",
+            "ink": "LIGHT",
+            "focus": "CENTER",
+            "linkType": "OPTION",
+            "linkTarget": "POPT-OCCASION-ETHNIC"
+          },
+          {
+            "imageReferenceId": "HIMG-DEMO-tile-festival",
+            "headline": "Festival",
+            "ink": "LIGHT",
+            "focus": "RIGHT",
+            "linkType": "OPTION",
+            "linkTarget": "POPT-OCCASION-FESTIVAL"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "PRODUCTS",
+      "title": "Trending now",
+      "subtitle": "What customers bought most in the last 30 days.",
+      "content": {
+        "source": "TRENDING",
+        "count": 8,
+        "layout": "RAIL"
+      }
+    },
+    {
+      "kind": "CATEGORIES",
+      "title": "Explore the shop",
+      "content": {}
+    },
+    {
+      "kind": "PRODUCTS",
+      "title": "New in the shop",
+      "content": {
+        "source": "NEWEST",
+        "count": 8,
+        "layout": "GRID"
+      }
+    },
+    {
+      "kind": "COLOURS",
+      "title": "What colour are you in the mood for?",
+      "content": {}
+    },
+    {
+      "kind": "GLANCE"
+    }
+  ],
+  "deals": {
+    "PRD-DEMO-42": "54.00",
+    "PRD-DEMO-61": "59.00",
+    "PRD-DEMO-91": "139.00",
+    "PRD-DEMO-85": "29.00",
+    "PRD-DEMO-96": "54.00",
+    "PRD-DEMO-94": "111.00",
+    "PRD-DEMO-58": "52.00",
+    "PRD-DEMO-66": "59.00"
+  }
+}

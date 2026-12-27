@@ -15,23 +15,16 @@ import { PictureComponent } from './product-picture.component';
       }
     </nav>
   `,
-  styles: [
-    `
-      nav { display: flex; gap: var(--space-2); height: clamp(260px, 25vw, 360px); }
-      a { position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; color: #fff; transition: flex-grow 700ms var(--swift); animation: draw 900ms calc(var(--i) * 70ms) var(--drape) backwards; }
-      a:hover, a:focus-visible { flex-grow: 1.7; color: #fff; }
-      a:focus-visible { outline-offset: -4px; outline-color: #fff; }
-      shop-picture { position: absolute; inset: 0; aspect-ratio: auto; background: var(--wine-line); }
-      shop-picture ::ng-deep img { object-position: 50% 25%; }
-      a:hover shop-picture ::ng-deep img { scale: 1.05; }
-      b { position: absolute; inset: auto 0 0; padding: 90px var(--space-4) var(--space-4); background: linear-gradient(transparent, rgba(42, 7, 22, 0.8)); font: 400 clamp(1.3rem, 0.9rem + 1vw, 1.9rem)/1.1 var(--font-display); }
-      @keyframes draw { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
-      @media (max-width: 860px) {
-        nav { height: 220px; margin-inline: calc(-1 * var(--space-4)); padding-inline: var(--space-4); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--space-4); scrollbar-width: none; }
-        a, a:hover { flex: 1 0 42%; scroll-snap-align: start; }
-      }
-    `,
-  ],
+  styles: [`
+    /* Small pictures beside their names, so the products start high on the page. */
+    nav { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: var(--space-2); }
+    a { display: flex; align-items: center; gap: var(--space-3); min-width: 0; background: var(--bg-inset); color: var(--text-primary); transition: background 220ms, color 220ms; animation: come 420ms calc(var(--i) * 35ms) var(--swift) backwards; }
+    a:hover { background: var(--bg-surface-active); color: var(--color-primary); }
+    shop-picture { flex: none; width: 52px; aspect-ratio: 1; background: var(--border-subtle); } shop-picture ::ng-deep img { object-position: 50% 25%; }
+    b { padding-right: var(--space-2); font-size: var(--font-size-sm); font-weight: 550; line-height: 1.25; }
+    @keyframes come { from { opacity: 0; transform: translateY(10px); } }
+    @media (max-width: 860px) { nav { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 158px; margin-inline: calc(-1 * var(--space-4)); padding-inline: var(--space-4); overflow-x: auto; scrollbar-width: none; } }
+  `],
 })
 export class AisleTilesComponent {
   private readonly shop = inject(ShopService);

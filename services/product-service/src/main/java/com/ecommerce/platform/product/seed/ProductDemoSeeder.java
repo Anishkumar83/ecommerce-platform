@@ -1,10 +1,16 @@
 package com.ecommerce.platform.product.seed;
 
+import java.util.ArrayList;
+import java.time.Instant;
+import java.time.Duration;
+import com.ecommerce.platform.product.domain.HomeSection;
+import com.ecommerce.platform.product.domain.HomeContent;
 import com.ecommerce.platform.product.domain.Attribute;
 import com.ecommerce.platform.product.domain.AttributeOption;
 import com.ecommerce.platform.product.domain.Category;
 import com.ecommerce.platform.product.domain.CategoryAttribute;
 import com.ecommerce.platform.product.domain.Product;
+import com.ecommerce.platform.product.repository.HomeRepository;
 import com.ecommerce.platform.product.repository.AttributeRepository;
 import com.ecommerce.platform.product.repository.CategoryRepository;
 import com.ecommerce.platform.product.repository.ProductImageRepository;
@@ -40,11 +46,16 @@ import java.util.stream.Collectors;
 @NoArgsConstructor
 public class ProductDemoSeeder implements CommandLineRunner {
 
+    private static final String OCCASION = "PATT-OCCASION";
+    private static final HomeContent EMPTY = new HomeContent(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+
+
     private boolean enabled;
     private CategoryRepository categoryRepository;
     private AttributeRepository attributeRepository;
     private ProductRepository productRepository;
     private ProductImageRepository productImageRepository;
+    private HomeRepository homeRepository;
 
     @Override
     @Transactional
@@ -59,11 +70,81 @@ public class ProductDemoSeeder implements CommandLineRunner {
             log.error("Demo products were not added: {}", ex.getMessage());
             return;
         }
+        // The front page belongs to whoever edits it, so it is only filled once, together with the occasions it links to.
+        boolean first = attributeRepository.findAll().stream().noneMatch(a -> OCCASION.equals(a.getReferenceId()));
         seedAttributes(catalogue.attributes());
         seedCategories(catalogue.categories());
         Map<String, Long> options = attributeRepository.findAll().stream().flatMap(a -> a.getOptions().stream())
                 .collect(Collectors.toMap(AttributeOption::getReferenceId, AttributeOption::getId));
         catalogue.products().forEach(p -> seedProduct(p, p.optionReferences().stream().map(options::get).filter(Objects::nonNull).toList()));
+        if (first) {
+            addOccasions(catalogue, options);
+            seedHome();
+        }
+    }
+
+    /** For products and categories from before there were occasions. */
+    private void addOccasions(DemoCatalogue catalogue, Map<String, Long> options) {
+        Long occasion = attributeRepository.findAll().stream().filter(a -> OCCASION.equals(a.getReferenceId())).findFirst().orElseThrow().getId();
+        List<CategoryAttribute> links = attributeRepository.findCategoryAttributes();
+        for (DemoCategory wanted : catalogue.categories()) {
+            Category category = categoryRepository.findByReferenceId("PCAT-" + wanted.code()).orElse(null);
+            boolean asks = wanted.attributes().stream().anyMatch(a -> OCCASION.equals("PATT-" + a.code()));
+            if (category == null || !asks) {
+                continue;
+            }
+            List<CategoryAttribute> own = new ArrayList<>(links.stream().filter(l -> l.categoryId().equals(category.getId())).toList());
+            if (own.stream().noneMatch(l -> l.attributeId().equals(occasion))) {
+                own.add(new CategoryAttribute(category.getId(), occasion, OCCASION, false));
+                attributeRepository.replaceCategoryAttributes(category.getId(), own);
+            }
+        }
+        for (DemoProduct wanted : catalogue.products()) {
+            List<Long> occasions = wanted.optionReferences().stream().filter(o -> o.startsWith("POPT-OCCASION-")).map(options::get).filter(Objects::nonNull).toList();
+            productRepository.findByReferenceId(wanted.reference()).ifPresent(product -> {
+                Set<Long> all = attributeRepository.findDetails(List.of(product.getId())).getOrDefault(product.getId(), List.of()).stream()
+                        .flatMap(d -> d.options().stream()).map(o -> options.get(o.referenceId())).filter(Objects::nonNull).collect(Collectors.toSet());
+                if (all.addAll(occasions)) {
+                    attributeRepository.replaceProductOptions(product.getId(), all);
+                }
+            });
+        }
+    }
+
+    /** Replaces the plain front page of a new installation. Sections that staff added stay. */
+    private void seedHome() {
+        DemoHome home;
+        try {
+            home = DemoHome.load();
+            Set<String> pictures = home.sections().stream().filter(s -> s.content() != null && s.content().cards() != null)
+                    .flatMap(s -> s.content().cards().stream()).map(HomeContent.Card::imageReferenceId).collect(Collectors.toSet());
+            for (String picture : pictures) {
+                if (homeRepository.findImage(picture).isPresent()) {
+                    continue;
+                }
+                try (InputStream file = getClass().getResourceAsStream("/demo-images/banners/" + picture.substring(DemoHome.PICTURE.length()) + ".webp")) {
+                    if (file == null) {
+                        throw new IOException("The picture " + picture + " is missing");
+                    }
+                    homeRepository.addImage(picture, "image/webp", file.readAllBytes(), "SYSTEM");
+                }
+            }
+        } catch (IOException ex) {
+            log.error("The demo front page was not added: {}", ex.getMessage());
+            return;
+        }
+        homeRepository.findAll().stream().filter(s -> s.getReferenceId().startsWith("HOME-START-") && s.getVersion() == 0).forEach(s -> homeRepository.delete(s.getId()));
+        home.sections().forEach(s -> homeRepository.save(HomeSection.builder().referenceId(ReferenceIdGenerator.generate(ReferenceIdPrefix.HOME_SECTION)).kindCode(s.kind())
+                .title(s.title()).subtitle(s.subtitle()).content(s.content() == null ? EMPTY : s.content()).activeCode("ACTV").updatedBy("SYSTEM").build()));
+        Instant now = Instant.now();
+        home.deals().forEach((reference, price) -> productRepository.findByReferenceId(reference)
+                .filter(p -> p.getDealPrice() == null && price.compareTo(p.getPrice()) < 0).ifPresent(p -> {
+                    p.setDealPrice(price);
+                    p.setDealStartsAt(now);
+                    p.setDealEndsAt(now.plus(Duration.ofDays(7)));
+                    productRepository.updateDeal(p, "SYSTEM", p.getVersion());
+                }));
+        log.info("Seeded the front page of the shop");
     }
 
     private void seedAttributes(List<DemoAttribute> attributes) {

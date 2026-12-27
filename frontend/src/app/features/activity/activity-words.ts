@@ -17,7 +17,7 @@ const WORDS: Record<string, string> = {
   RETURN_REQUESTED: 'wants to send back', RETURN_APPROVED: 'agreed to take back', RETURN_RECEIVED: 'got back', RETURN_COMPLETED: 'paid the customer back for',
   RETURN_REJECTED: 'refused to take back', RETURN_CANCELLED: 'decided to keep',
   EXCHANGE_REQUESTED: 'wants another size of', EXCHANGE_APPROVED: 'agreed to exchange', EXCHANGE_COMPLETED: 'exchanged', EXCHANGE_REJECTED: 'refused to exchange', EXCHANGE_CANCELLED: 'decided to keep',
-  CREATED: 'added', UPDATED: 'edited', PRICE_CHANGED: 'changed the price of', PUT_ON_SALE: 'put on sale', TAKEN_OFF_SALE: 'took off sale', ARCHIVED: 'archived', RESTORED: 'restored',
+  CREATED: 'added', UPDATED: 'edited', PRICE_CHANGED: 'changed the price of', DEAL_SET: 'made a deal of', DEAL_REMOVED: 'ended the deal of', PUT_ON_SALE: 'put on sale', TAKEN_OFF_SALE: 'took off sale', ARCHIVED: 'archived', RESTORED: 'restored',
   PICTURE_ADDED: 'added a picture to', PICTURE_REMOVED: 'removed a picture from',
   STOCK_RECEIVED: 'received stock of', STOCK_SOLD: 'recorded a sale of', STOCK_RETURNED: 'took back stock of', STOCK_DAMAGED: 'wrote off damaged stock of', STOCK_CORRECTION: 'corrected the stock of',
   PARTY_CREATED: 'added', PARTY_ONBOARDED: 'added', PARTY_UPDATED: 'renamed', PARTY_STATUS_CHANGED: 'changed the status of',

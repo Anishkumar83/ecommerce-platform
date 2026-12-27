@@ -6,7 +6,7 @@ export type Change = Record<string, string | number | null>;
 /** One chosen filter, and the change to the address that takes it away. */
 export interface Chip { key: string; label: string; group: string; colorHex: string | null; without: Change }
 
-export const SORTS: Record<Sort, string> = { NEWEST: 'Newest first', PRICE_LOW: 'Lowest price first', PRICE_HIGH: 'Highest price first' };
+export const SORTS: Record<Sort, string> = { NEWEST: 'Newest first', TRENDING: 'Most bought lately', PRICE_LOW: 'Lowest price first', PRICE_HIGH: 'Highest price first' };
 
 export const readOptions = (text?: string): string[] => [...new Set((text ?? '').split(',').map((ref) => ref.trim()).filter(Boolean))];
 

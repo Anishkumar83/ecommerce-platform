@@ -1,4 +1,3 @@
-import { CurrencyPipe } from '@angular/common';
 import { Component, computed, ElementRef, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IconComponent } from '../../../../../src/app/shared/components/icon/icon.component';
@@ -6,12 +5,13 @@ import { CartService } from '../core/cart.service';
 import { imageUrl, Product } from '../core/models';
 import { MotionService } from '../core/motion.service';
 import { HeartComponent } from './heart.component';
+import { PriceComponent } from './price.component';
 import { PictureComponent } from './product-picture.component';
 
 /** The first picture shows the product. Pointing at it opens the second one, a closer look. */
 @Component({
   selector: 'shop-product-card',
-  imports: [CurrencyPipe, RouterLink, HeartComponent, IconComponent, PictureComponent],
+  imports: [PriceComponent, RouterLink, HeartComponent, IconComponent, PictureComponent],
   template: `
     <div class="frame" [class.out]="!product().inStock">
       <shop-picture [image]="product().imageReferences[0]" />
@@ -32,7 +32,7 @@ import { PictureComponent } from './product-picture.component';
     </div>
     <h3><a [routerLink]="['/product', product().referenceId]" (click)="motion.travel(picture())">{{ product().name }}</a></h3>
     <p class="foot">
-      <span class="price">{{ product().price | currency: product().currencyCode }}</span>
+      <shop-price class="price" [product]="product()" />
       @if (!product().inStock) {
         <span class="gone">Sold out</span>
       } @else if (product().onlyLeft) {
@@ -43,25 +43,27 @@ import { PictureComponent } from './product-picture.component';
   styles: [
     `
       :host { position: relative; display: flex; flex-direction: column; min-width: 0; }
-      .frame { position: relative; margin-bottom: var(--space-3); overflow: hidden; }
+      .frame { position: relative; margin-bottom: var(--space-2); overflow: hidden; }
       .frame.out shop-picture, .frame.out .closer { filter: grayscale(0.9) opacity(0.55); }
       /* The close-up opens like a blind, from the bottom. */
       .closer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; clip-path: inset(100% 0 0 0); scale: 1.12; transition: clip-path 620ms var(--drape), scale 900ms var(--swift); }
-      h3 { font-size: 1rem; font-weight: 500; line-height: 1.35; letter-spacing: 0; }
+      h3 { font-size: var(--font-size-sm); font-weight: 500; line-height: 1.4; letter-spacing: 0; }
       h3 a { color: var(--text-primary); background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size 420ms var(--swift); }
       /* The whole card opens the product; the buttons sit above it. */
       h3 a::after { content: ''; position: absolute; inset: 0; }
-      .foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); margin-top: 2px; }
-      shop-heart { position: absolute; top: var(--space-3); right: var(--space-3); z-index: 1; }
-      .add { position: absolute; inset: auto 0 0; z-index: 1; height: 50px; font-size: var(--font-size-md); font-weight: 600; }
+      .foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); margin-top: 1px; font-size: var(--font-size-sm); }
+      shop-heart { position: absolute; top: 6px; right: 6px; z-index: 1; }
+      .add { position: absolute; inset: auto 0 0; z-index: 1; height: 38px; font-size: var(--font-size-sm); font-weight: 600; }
       /* Pointing at the card offers its sizes: one press and it is in the bag. */
-      .quick { position: absolute; inset: auto 0 0; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; padding: 6px; background: var(--bg-surface); }
-      .quick button { flex: 1 0 40px; min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--text-primary); font: 550 var(--font-size-md) var(--font-family); font-variant-numeric: tabular-nums; cursor: pointer; transition: background 220ms, color 220ms; }
+      .quick { position: absolute; inset: auto 0 0; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; padding: 3px; background: var(--bg-surface); }
+      .quick button { flex: 1 0 28px; min-height: 32px; padding: 0 4px; border: 0; background: none; color: var(--text-primary); font: 550 0.75rem var(--font-family); font-variant-numeric: tabular-nums; cursor: pointer; transition: background 220ms, color 220ms; }
       .quick button:hover:not(:disabled) { background: var(--color-primary); color: var(--on-primary); }
       .quick .has { box-shadow: inset 0 -2px 0 var(--color-primary); }
       .quick button:disabled { color: var(--border-strong); text-decoration: line-through; cursor: default; }
       .touch { display: none; }
+      shop-heart ::ng-deep .round { width: 30px; height: 30px; border-color: transparent; }
       @media (hover: hover) {
+        shop-heart:not(:has([aria-pressed='true'])) { opacity: 0; transition: opacity 200ms; } :host(:hover) shop-heart, shop-heart:focus-within { opacity: 1 !important; }
         .quick { transform: translateY(101%); transition: transform 420ms var(--swift); } :host(:hover) .quick, .quick:focus-within { transform: none; }
         :host(:hover) .closer { clip-path: inset(0); scale: 1; }
         :host(:hover) h3 a { background-size: 100% 1px; }
@@ -69,10 +71,11 @@ import { PictureComponent } from './product-picture.component';
         :host(:hover) .add, .add:focus-visible { transform: none; }
       }
       @media (hover: none) {
+        shop-heart ::ng-deep .round { width: 40px; height: 40px; }
         .quick { display: none; } .touch { display: grid; place-items: center; }
-        .add { inset: auto var(--space-2) var(--space-2) auto; width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+        .add { inset: auto var(--space-2) var(--space-2) auto; width: 40px; height: 40px; padding: 0; border-radius: 50%; }
         .add span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-        shop-heart { top: var(--space-2); right: var(--space-2); }
+        
       }
     `,
   ],

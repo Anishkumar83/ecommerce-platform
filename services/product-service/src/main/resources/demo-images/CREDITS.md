@@ -101,3 +101,10 @@ Development data only. Photographs from Unsplash, used under the Unsplash licenc
 | PRD-DEMO-96 | images.unsplash.com/photo-1581605405669-fcdf81165afa |
 | PRD-DEMO-97 | images.unsplash.com/photo-1627123424574-724758594e93 |
 | PRD-DEMO-98 | images.unsplash.com/photo-1624222247344-550fb60583dc |
+| banners/colour | images.unsplash.com/photo-1532453288672-3a27e9be9efd |
+| banners/office | images.unsplash.com/photo-1507679799987-c73779587ccf |
+| banners/festival | images.unsplash.com/photo-1610030469983-98e550d6193c |
+| banners/tile-sports | images.unsplash.com/photo-1517836357463-d25dfeac3438 |
+| banners/tile-office | images.unsplash.com/photo-1594938298603-c8148c4dae35 |
+| banners/tile-ethnic | images.unsplash.com/photo-1571908599407-cdb918ed83bf |
+| banners/tile-festival | images.unsplash.com/photo-1532453288672-3a27e9be9efd |

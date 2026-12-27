@@ -614,6 +614,12 @@ Schema: `product`.
 **File:** `V5__add_product_event.sql`
 - Creates `product_event`, the append-only history of changes to products.
 
+## V6 — Add Home Page and Deals
+
+**File:** `V6__add_home_page_and_deals.sql`
+- Creates `home_section` (the front page of the shop, filled with what it showed before) and `shop_image`.
+- `product` gets `deal_price`, `deal_starts_at` and `deal_ends_at`. All null for existing products.
+
 ---
 
 # Order Service — SQL Changelog

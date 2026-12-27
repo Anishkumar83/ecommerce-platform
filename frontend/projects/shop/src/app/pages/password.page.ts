@@ -32,7 +32,7 @@ import { STRONG } from './sign-in.page';
       }
     </div>
   `,
-  styles: [`.page { max-width: 520px; margin-inline: auto; gap: var(--space-6); } form { display: flex; flex-direction: column; gap: var(--space-5); }`],
+  styles: [`.page { max-width: 400px; margin-inline: auto; gap: var(--space-4); } form { display: flex; flex-direction: column; gap: var(--space-4); }`],
 })
 export class PasswordPage {
   private readonly account = inject(AccountService);

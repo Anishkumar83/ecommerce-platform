@@ -52,6 +52,14 @@ In development, `ProductDemoSeeder` adds what is missing from `demo-catalogue.js
 - Released stock goes back to the size it came from. If the seller has dropped that size since, it goes to the smallest one left, so that no unit gets lost.
 - In shop searches, audience and size travel in `optionReferenceIds` like any other choice: `AUDIENCE-MEN`, `SIZE-M`. Choosing women or men includes unisex.
 
+## Front page and deals
+
+- Staff put the front page together (`/home/*`, needs `PRODUCT_ALL`). `/api/v1/shop/home` returns only what customers see right now, with the products filled in. A section of products without any is left out.
+- Banners link within the shop only: a kind and a target, never an address.
+- "Trending" counts units bought in the last 30 days, less those that came back, from `stock_movement`. A product nobody bought never shows as trending.
+- A deal is a second price with a start and an end. `Product.getCurrentPrice` and `CURRENT_PRICE` in the repository are the same rule; sorting, filtering, the shop and stock reservation all use it. So an order at the deal price is refused once the deal is over, and the customer is asked to look again.
+- The ordinary price cannot drop to the deal price or below while a deal is set.
+
 ## Not included
 
 Variants by colour, a price or SKU per size, reviews, several warehouses, tiered prices, and per-field change history.

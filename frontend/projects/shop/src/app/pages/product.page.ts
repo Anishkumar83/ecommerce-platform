@@ -1,4 +1,3 @@
-import { CurrencyPipe } from '@angular/common';
 import { Component, computed, effect, ElementRef, inject, input, signal, untracked } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
@@ -9,6 +8,8 @@ import { IconComponent } from '../../../../../src/app/shared/components/icon/ico
 import { MotionService } from '../core/motion.service';
 import { Panels } from '../core/panels';
 import { CrumbsComponent } from '../parts/crumbs.component';
+import { CountdownComponent } from '../parts/countdown.component';
+import { PriceComponent } from '../parts/price.component';
 import { HeartComponent } from '../parts/heart.component';
 import { MessageComponent } from '../parts/message.component';
 import { ProductCardComponent } from '../parts/product-card.component';
@@ -18,7 +19,7 @@ import { QuantityComponent } from '../parts/quantity.component';
 
 @Component({
   selector: 'shop-product',
-  imports: [CurrencyPipe, RouterLink, CrumbsComponent, HeartComponent, IconComponent, MessageComponent, PictureComponent, ProductCardComponent, QuantityComponent, SizesComponent],
+  imports: [CountdownComponent, PriceComponent, RouterLink, CrumbsComponent, HeartComponent, IconComponent, MessageComponent, PictureComponent, ProductCardComponent, QuantityComponent, SizesComponent],
   template: `
     @if (problem() === 'gone') {
       <shop-message title="This product is no longer for sale" text="The seller may have run out or taken it down."><a routerLink="/search" class="btn btn-primary btn-lg">See everything</a></shop-message>
@@ -44,7 +45,8 @@ import { QuantityComponent } from '../parts/quantity.component';
           <div class="buy">
             <shop-crumbs [path]="path()" [linked]="true" />
             <h1>{{ p.name }}</h1>
-            <p class="price">{{ p.price | currency: p.currencyCode }}</p>
+            <p class="price"><shop-price [product]="p" /></p>
+            @if (p.dealEndsAt) { <shop-countdown [until]="p.dealEndsAt" (over)="load(id())" /> }
             @if (p.description) { <p class="about">{{ p.description }}</p> }
             @if (p.inStock) {
               @if (p.sizes?.length) { <shop-sizes [sizes]="p.sizes!" [chosen]="size()" [asked]="asked()" (picked)="pick($event)" /> }
@@ -66,33 +68,33 @@ import { QuantityComponent } from '../parts/quantity.component';
               <div class="act"><p class="gone">Sold out</p><shop-heart [id]="p.referenceId" [name]="p.name" /></div>
             }
             <div class="note" aria-live="polite">@if (inCart()) { <button type="button" class="link" (click)="panels.open.set('bag')">{{ inCart() }} in your bag. Open it</button> }</div>
-            <div class="know">
-              @if (p.details?.length || p.audienceCode) {
-                <details class="fold" open>
-                  <summary>Details<app-icon name="plus" [size]="18" /></summary>
-                  <table>
-                    <tbody>
-                      @if (p.audienceCode; as who) {
-                        <tr><th scope="row">Made for</th><td><a routerLink="/search" [queryParams]="{ category: p.categoryReferenceId, options: 'AUDIENCE-' + who }" [attr.aria-label]="audiences[who] + ', see more like this'">{{ audiences[who] }}</a></td></tr>
-                      }
-                      @for (d of p.details; track d.attributeReferenceId) {
-                        <tr>
-                          <th scope="row">{{ d.name }}</th>
-                          <td>
-                            @for (o of d.options; track o.referenceId) {
-                              <a routerLink="/search" [queryParams]="{ category: p.categoryReferenceId, options: o.referenceId }" [attr.aria-label]="o.name + ', see more like this'">@if (o.colorHex) { <i [style.--shade]="o.colorHex"></i> }{{ o.name }}</a>
-                            }
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </details>
-              }
-              <details class="fold" open><summary>Who sends it<app-icon name="plus" [size]="18" /></summary><p>{{ p.sellerName }} packs it and hands it to the carrier. You get the tracking number as soon as it leaves.</p></details>
-              <details class="fold"><summary>How you pay<app-icon name="plus" [size]="18" /></summary><p>When it arrives, to the carrier. You do not enter a card here.</p></details>
-              <details class="fold"><summary>If you change your mind<app-icon name="plus" [size]="18" /></summary><p>Cancel the order yourself until the seller has packed it. After it has arrived, you have 30 days to send it back, for your money or for another size.</p></details>
-            </div>
+          </div>
+          <div class="know">
+            @if (p.details?.length || p.audienceCode) {
+              <details class="fold" open>
+                <summary>Details<app-icon name="plus" [size]="14" /></summary>
+                <table>
+                  <tbody>
+                    @if (p.audienceCode; as who) {
+                      <tr><th scope="row">Made for</th><td><a routerLink="/search" [queryParams]="{ category: p.categoryReferenceId, options: 'AUDIENCE-' + who }" [attr.aria-label]="audiences[who] + ', see more like this'">{{ audiences[who] }}</a></td></tr>
+                    }
+                    @for (d of p.details; track d.attributeReferenceId) {
+                      <tr>
+                        <th scope="row">{{ d.name }}</th>
+                        <td>
+                          @for (o of d.options; track o.referenceId) {
+                            <a routerLink="/search" [queryParams]="{ category: p.categoryReferenceId, options: o.referenceId }" [attr.aria-label]="o.name + ', see more like this'">@if (o.colorHex) { <i [style.--shade]="o.colorHex"></i> }{{ o.name }}</a>
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </details>
+            }
+            <details class="fold" open><summary>Who sends it<app-icon name="plus" [size]="14" /></summary><p>{{ p.sellerName }} packs it and hands it to the carrier. You get the tracking number as soon as it leaves.</p></details>
+            <details class="fold"><summary>How you pay<app-icon name="plus" [size]="14" /></summary><p>When it arrives, to the carrier. You do not enter a card here.</p></details>
+            <details class="fold"><summary>If you change your mind<app-icon name="plus" [size]="14" /></summary><p>Cancel the order yourself until the seller has packed it. After it has arrived, you have 30 days to send it back, for your money or for another size.</p></details>
           </div>
         </div>
         @if (similar().length) {
@@ -108,51 +110,51 @@ import { QuantityComponent } from '../parts/quantity.component';
   `,
   styles: [
     `
-      .show { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 72px; align-items: start; }
-      .pictures { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: var(--space-4); }
+      .show { display: grid; grid-template-columns: minmax(0, 500px) minmax(0, 1fr) minmax(0, 290px); gap: var(--space-10); align-items: start; }
+      .pictures { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: var(--space-3); }
       .stage { grid-column: 2; grid-row: 1; overflow: hidden; background: var(--bg-inset); cursor: zoom-in; }
       .pictures:not(:has(.strip)) .stage { grid-column: 1 / -1; }
-      .stage-picture { max-height: 82vh; width: 100%; view-transition-name: chosen; }
+      .stage-picture { max-height: calc(100vh - var(--header) - 60px); width: 100%; view-transition-name: chosen; }
       .stage-picture.turned { animation: draw 620ms var(--drape); }
       .stage-picture ::ng-deep img { transform-origin: var(--at, 50% 50%); }
       .stage-picture.near ::ng-deep img { transform: scale(2); }
       @keyframes draw { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
-      .strip { display: grid; align-content: start; gap: var(--space-3); }
+      .strip { display: grid; align-content: start; gap: var(--space-2); }
       .strip button { padding: 0; border: 0; background: none; opacity: 0.55; cursor: pointer; transition: opacity 260ms, box-shadow 260ms; }
       .strip button:hover, .strip button[aria-pressed='true'] { opacity: 1; }
       .strip button[aria-pressed='true'] { box-shadow: 0 5px 0 -2px var(--color-primary); }
-      .buy { position: sticky; top: 150px; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); }
+      .buy { position: sticky; top: calc(var(--header) + 24px); display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
       .buy > * { animation: up 620ms var(--swift) backwards; }
       .buy > :nth-child(2) { animation-delay: 60ms; } .buy > :nth-child(3) { animation-delay: 120ms; } .buy > :nth-child(4) { animation-delay: 180ms; } .buy > :nth-child(n + 5) { animation-delay: 240ms; }
-      @keyframes up { from { opacity: 0; transform: translateY(26px); } }
-      h1 { font-size: clamp(2.3rem, 1.4rem + 2.6vw, 3.9rem); }
-      .price { font-size: 1.6rem; font-weight: 500; }
-      .about { max-width: 46ch; font-size: 1.1rem; line-height: 1.6; white-space: pre-line; }
+      @keyframes up { from { opacity: 0; transform: translateY(14px); } }
+      .price { font-size: 1.125rem; font-weight: 550; }
+      .about { max-width: 46ch; color: var(--text-secondary); line-height: 1.6; white-space: pre-line; }
       .stock { display: flex; align-items: center; gap: var(--space-2); font-size: var(--font-size-md); }
       .stock i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; color: var(--color-success); }
       .stock.low i { color: var(--color-warning); }
       .act { display: flex; align-items: center; gap: var(--space-3); width: 100%; }
-      .act > p { flex: 1; } .act ::ng-deep .round { width: 54px; height: 54px; }
+      .act > p { flex: 1; } .act ::ng-deep .round { width: 44px; height: 44px; }
       .add { flex: 1; min-width: 0; padding: 0 var(--space-3); }
       /* The label rolls over to a tick once the product is in the bag. */
       .swap { display: grid; height: 24px; overflow: hidden; line-height: 24px; }
       .swap > span { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); height: 24px; transition: transform 460ms var(--drape); }
       .added .swap > span { transform: translateY(-24px); }
       .note:empty { display: none; }
-      .know { width: 100%; border-top: 1px solid var(--border-default); }
-      .know p { padding-bottom: var(--space-5); }
+      .know { min-width: 0; border-top: 1px solid var(--border-default); font-size: var(--font-size-sm); }
+      .know p { padding-bottom: var(--space-4); color: var(--text-secondary); }
       table { width: 100%; margin-bottom: var(--space-4); border-collapse: collapse; }
-      th, td { padding: 9px 0; border-top: 1px solid var(--border-subtle); text-align: left; vertical-align: baseline; }
+      th, td { padding: 5px 0; border-top: 1px solid var(--border-subtle); text-align: left; vertical-align: baseline; }
       th { width: 38%; padding-right: var(--space-4); color: var(--text-muted); font-weight: 400; }
       td a { display: inline-flex; align-items: center; gap: var(--space-2); padding-block: 3px; color: var(--text-primary); text-decoration: underline; text-decoration-color: var(--border-strong); text-decoration-thickness: 1px; text-underline-offset: 5px; transition: color 200ms, text-decoration-color 200ms; }
       td a:hover { color: var(--color-primary); text-decoration-color: currentColor; }
       td a + a { margin-left: var(--space-4); }
-      td i { width: 14px; height: 14px; border: 1px solid var(--border-default); background: var(--shade); transition: scale 300ms var(--swift); } td a:hover i { scale: 1.35; }
-      .ghost { aspect-ratio: 3 / 4; max-height: 82vh; } .ghost + .ghost { aspect-ratio: auto; height: 320px; }
-      @media (max-width: 900px) {
+      td i { width: 12px; height: 12px; border: 1px solid var(--border-default); background: var(--shade); transition: scale 300ms var(--swift); } td a:hover i { scale: 1.35; }
+      .ghost { aspect-ratio: 3 / 4; max-height: 640px; } .ghost + .ghost { aspect-ratio: auto; height: 320px; }
+      @media (max-width: 1180px) { .show { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .pictures { grid-row: span 2; } .buy { position: static; } }
+      @media (max-width: 760px) {
         .show { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
         .pictures { grid-template-columns: minmax(0, 1fr); margin-inline: calc(-1 * var(--space-4)); } .stage { grid-column: 1; grid-row: auto; }
-        .strip { grid-auto-flow: column; justify-content: start; padding-inline: var(--space-4); } .strip button { width: 64px; }
+        .strip { grid-auto-flow: column; justify-content: start; padding-inline: var(--space-4); } .strip button { width: 52px; } .pictures { grid-row: auto; } .stage-picture { max-height: 62vh; } td a { padding-block: 8px; }
         .buy { position: static; }
         .page { padding-top: 0; }
       }
@@ -224,8 +226,8 @@ export class ProductPage {
         this.product.set(product);
         this.presetSize();
         this.title.setTitle(product.name);
-        this.shop.search({ categoryReferenceId: product.categoryReferenceId, size: 5 }).subscribe({
-          next: (page) => id === this.id() && this.similar.set(page.items.filter((p) => p.referenceId !== id).slice(0, 4)),
+        this.shop.search({ categoryReferenceId: product.categoryReferenceId, size: 7 }).subscribe({
+          next: (page) => id === this.id() && this.similar.set(page.items.filter((p) => p.referenceId !== id).slice(0, 6)),
           error: () => undefined, // The page works without suggestions.
         });
       },

@@ -20,41 +20,52 @@ import { SearchPanelComponent } from './parts/search-panel.component';
 @Component({
   selector: 'shop-root',
   imports: [RouterLink, RouterOutlet, AislePanelComponent, BagDrawerComponent, IconComponent, MenuComponent, SearchPanelComponent],
-  host: { '(window:scroll)': 'scrolled()' },
+  host: { '(document:pointerdown)': 'pressed($event)' },
   template: `
     <a class="skip" href="#main" (click)="skip($event)">Skip to content</a>
     @if (travelling()) { <div class="progress" aria-hidden="true"></div> }
-    <header [class.tucked]="tucked()" (pointerleave)="hide()" (focusout)="left($event)" (keydown.escape)="hide(true)">
+    <header (pointerleave)="hide()" (focusout)="left($event)" (keydown.escape)="hide(true)">
       <div class="wrap bar">
-        <div class="start">
-          <button type="button" class="phone-only" aria-label="Categories" (click)="panels.open.set('menu')"><app-icon name="menu" [size]="23" /></button>
-          <button type="button" class="seek" aria-label="Search" (click)="panels.open.set('search')"><app-icon name="search" [size]="21" /><span>Search</span></button>
-        </div>
+        <button type="button" class="menu" aria-label="Categories" (click)="panels.open.set('menu')"><app-icon name="menu" [size]="20" /></button>
         <a routerLink="/" class="mark" [attr.aria-label]="brand + ', home'">{{ brand }}</a>
-        <nav aria-label="Your account">
-          @if (account.signedIn()) {
-            <a routerLink="/orders" aria-label="Your orders"><app-icon name="package" [size]="21" /></a>
-            <button type="button" class="wide-only" aria-label="Sign out" (click)="signOut()"><app-icon name="logout" [size]="21" /></button>
-          } @else {
-            <a routerLink="/sign-in" aria-label="Sign in"><app-icon name="user" [size]="21" /></a>
+        <nav class="aisles" aria-label="Categories">
+          <a routerLink="/search" [class.here]="place() === 'all'" (pointerenter)="hide()">Everything</a>
+          @for (c of categories(); track c.referenceId) {
+            <span class="aisle">
+              <a routerLink="/search" [queryParams]="{ category: c.referenceId }" [class.here]="place() === c.referenceId" (pointerenter)="point($event, c)">{{ c.name }}</a>
+              @if (c.children.length) {
+                <button type="button" [attr.aria-label]="'More in ' + c.name" [attr.aria-expanded]="peek()?.category === c" (click)="unfold(c)"><app-icon name="chevron-down" [size]="16" /></button>
+              }
+            </span>
           }
-          <a routerLink="/saved" [attr.aria-label]="'Saved, ' + saved.count()"><app-icon name="heart" [size]="21" />@for (n of saved.count() ? [saved.count()] : []; track n) { <b class="soft">{{ n }}</b> }</a>
+        </nav>
+        <button type="button" class="seek" aria-label="Search" (click)="panels.open.set('search')"><app-icon name="search" [size]="17" /><span>Search</span></button>
+        <nav class="mine" aria-label="Your account">
+          <div class="profile" (focusout)="leftProfile($event)" (keydown.escape)="closeProfile()">
+            <button type="button" id="profile-button" [class.in]="account.signedIn()" [attr.aria-label]="account.signedIn() ? 'Profile, ' + account.email() : 'Profile'" [attr.aria-expanded]="profile()" aria-controls="profile-menu" (click)="profile.set(!profile())">
+              @if (account.signedIn()) { <i aria-hidden="true">{{ account.initial() }}</i> } @else { <app-icon name="user" [size]="19" /> }<span>Profile</span>
+            </button>
+            @if (profile()) {
+              <div class="card" id="profile-menu" animate.leave="closing">
+                @if (account.signedIn()) {
+                  <p>Signed in as<b>{{ account.email() }}</b></p>
+                  <a routerLink="/profile" (click)="profile.set(false)"><app-icon name="user" [size]="17" />Your profile</a>
+                  <a routerLink="/orders" (click)="profile.set(false)"><app-icon name="package" [size]="17" />Your orders</a>
+                  <a routerLink="/saved" (click)="profile.set(false)"><app-icon name="heart" [size]="17" />Saved</a>
+                  <button type="button" class="out" (click)="profile.set(false); signOut()"><app-icon name="logout" [size]="17" />Sign out</button>
+                } @else {
+                  <p>Sign in to follow your orders and send things back.</p>
+                  <a class="btn btn-primary" routerLink="/sign-in" [queryParams]="{ next: '/profile' }" (click)="profile.set(false)">Sign in or create an account</a>
+                }
+              </div>
+            }
+          </div>
+          <a routerLink="/saved" [attr.aria-label]="'Saved, ' + saved.count()"><app-icon name="heart" [size]="19" />@for (n of saved.count() ? [saved.count()] : []; track n) { <b class="soft">{{ n }}</b> }</a>
           <button type="button" id="bag-button" [attr.aria-label]="'Bag, ' + cart.count() + (cart.count() === 1 ? ' item' : ' items')" (click)="panels.open.set('bag')">
-            @for (n of [cart.count()]; track n) { <app-icon [class.nod]="n" name="bag" [size]="22" />@if (n) { <b>{{ n }}</b> } }
+            @for (n of [cart.count()]; track n) { <app-icon [class.nod]="n" name="bag" [size]="19" />@if (n) { <b>{{ n }}</b> } }
           </button>
         </nav>
       </div>
-      <nav class="wrap aisles" aria-label="Categories">
-        <a routerLink="/search" [class.here]="place() === 'all'" (pointerenter)="hide()">Everything</a>
-        @for (c of categories(); track c.referenceId) {
-          <span class="aisle">
-            <a routerLink="/search" [queryParams]="{ category: c.referenceId }" [class.here]="place() === c.referenceId" (pointerenter)="point($event, c)">{{ c.name }}</a>
-            @if (c.children.length) {
-              <button type="button" [attr.aria-label]="'More in ' + c.name" [attr.aria-expanded]="peek()?.category === c" (click)="unfold(c)"><app-icon name="chevron-down" [size]="16" /></button>
-            }
-          </span>
-        }
-      </nav>
       @if (peek(); as p) {
         <div class="peek" animate.leave="closing" (pointerenter)="stay()">
           <div class="wrap">
@@ -66,12 +77,11 @@ import { SearchPanelComponent } from './parts/search-panel.component';
     <main id="main" tabindex="-1"><div [class.wrap]="!home()"><router-outlet /></div></main>
     <footer>
       <div class="wrap">
-        <p class="promise">You pay when it arrives. If it does not fit, send it back within 30 days.</p>
+        <div><span class="mark">{{ brand }}</span><p>You pay when it arrives. If it does not fit, send it back within 30 days.</p></div>
         <nav aria-label="More">
-          <div>@for (c of categories(); track c.referenceId) { <a routerLink="/search" [queryParams]="{ category: c.referenceId }">{{ c.name }}</a> }</div>
-          <div><a routerLink="/orders">Your orders</a><a routerLink="/saved">Saved</a><a routerLink="/cart">Your bag</a>@if (account.signedIn()) { <button type="button" (click)="signOut()">Sign out</button> }</div>
+          <div class="many">@for (c of categories(); track c.referenceId) { <a routerLink="/search" [queryParams]="{ category: c.referenceId }">{{ c.name }}</a> }</div>
+          <div><a routerLink="/profile">Your profile</a><a routerLink="/orders">Your orders</a><a routerLink="/saved">Saved</a><a routerLink="/cart">Your bag</a>@if (account.signedIn()) { <button type="button" (click)="signOut()">Sign out</button> }</div>
         </nav>
-        <span class="giant" aria-hidden="true">{{ brand }}</span>
       </div>
     </footer>
 
@@ -94,71 +104,72 @@ import { SearchPanelComponent } from './parts/search-panel.component';
       }
     </dialog>
   `,
-  styles: [
-    `
-      :host { display: flex; flex-direction: column; min-height: 100vh; }
-      main { flex: 1; outline: none; }
-      .skip { position: absolute; left: -999px; }
-      .skip:focus { left: var(--space-4); top: var(--space-4); z-index: 20; padding: var(--space-3); background: var(--bg-surface); }
-      .progress { position: fixed; inset: 0 0 auto; z-index: 30; height: 3px; background: var(--color-primary); transform-origin: left; animation: load 8s cubic-bezier(0, 0.9, 0.2, 1) 120ms backwards; }
-      @keyframes load { from { transform: scaleX(0); } to { transform: scaleX(0.95); } }
+  styles: [`
+    :host { display: flex; flex-direction: column; min-height: 100vh; }
+    main { flex: 1; outline: none; }
+    .skip { position: absolute; left: -999px; }
+    .skip:focus { left: var(--space-4); top: var(--space-4); z-index: 20; padding: var(--space-3); background: var(--bg-surface); }
+    .progress { position: fixed; inset: 0 0 auto; z-index: 30; height: 2px; background: var(--color-primary); transform-origin: left; animation: load 8s cubic-bezier(0, 0.9, 0.2, 1) 120ms backwards; }
+    @keyframes load { from { transform: scaleX(0); } to { transform: scaleX(0.95); } }
 
-      header { position: sticky; top: 0; z-index: 10; view-transition-name: site-header; border-bottom: 1px solid var(--border-subtle); background: var(--bg-surface); transition: transform 420ms var(--swift); }
-      header.tucked { transform: translateY(-46px); }
-      header.tucked .bar { transform: translateY(46px); }
-      .bar { position: relative; z-index: 2; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 76px; background: var(--bg-surface); transition: transform 420ms var(--swift); }
-      .mark { color: var(--color-primary); font: 500 2.1rem/1 var(--font-display); letter-spacing: 0.01em; transition: letter-spacing 500ms var(--swift); }
-      .mark:hover { letter-spacing: 0.07em; }
-      .bar nav { justify-self: end; display: flex; gap: var(--space-1); }
-      .start { justify-self: start; display: flex; }
-      .bar nav > *, .start > * { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-width: 46px; height: 46px; padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; cursor: pointer; transition: color 200ms, transform 260ms var(--swift); }
-      .bar nav > *:hover, .start > *:hover { color: var(--color-primary); transform: translateY(-2px); }
-      .phone-only { display: none !important; }
-      .bar b { position: absolute; top: 3px; right: 1px; min-width: 19px; padding: 0 5px; border-radius: 10px; background: var(--color-primary); color: var(--on-primary); font-size: 0.72rem; line-height: 19px; text-align: center; animation: pop 420ms var(--swift); }
-      .bar b.soft { background: var(--powder); color: var(--on-powder); }
-      .nod { transform-origin: 50% 0; animation: nod 620ms var(--swift); }
-      @keyframes pop { from { scale: 0; } 60% { scale: 1.3; } }
-      @keyframes nod { 25% { rotate: -16deg; } 55% { rotate: 11deg; } 80% { rotate: -5deg; } }
+    /* One row: name, categories, search, your things. */
+    header { position: sticky; top: 0; z-index: 10; view-transition-name: site-header; border-bottom: 1px solid var(--border-subtle); background: var(--bg-surface); }
+    .bar { display: flex; align-items: center; gap: var(--space-5); height: var(--header); }
+    .mark { flex: none; color: var(--color-primary); font: 500 1.5rem/1 var(--font-display); letter-spacing: 0.01em; }
+    .bar button { padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; cursor: pointer; }
+    .aisles { flex: 1; min-width: 0; align-self: stretch; display: flex; justify-content: safe center; gap: clamp(12px, 1.4vw, 22px); overflow-x: auto; scrollbar-width: none; }
+    .aisle { position: relative; flex: none; display: grid; }
+    /* The way into the panel for people who use the keyboard. The pointer opens it anyway. */
+    .aisle button { position: absolute; inset: 14px -22px 14px auto; width: 22px; display: grid; place-items: center; background: var(--bg-surface); color: var(--color-primary); opacity: 0; pointer-events: none; }
+    .aisle button:focus-visible { opacity: 1; }
+    .aisles a { position: relative; flex: none; display: grid; place-items: center; color: var(--text-secondary); font-size: var(--font-size-sm); transition: color 200ms; }
+    .aisles a::after { content: ''; position: absolute; inset: auto 0 0; height: 2px; background: var(--color-primary); transform: scaleX(0); transform-origin: right; transition: transform 320ms var(--swift); }
+    .aisles a:hover, .aisles a.here { color: var(--color-primary); }
+    .aisles a:hover::after, .aisles a.here::after { transform: none; transform-origin: left; }
+    .bar .seek { flex: none; display: flex; align-items: center; gap: var(--space-2); width: 150px; height: 34px; padding-inline: 10px; background: var(--bg-inset); color: var(--text-muted); font-size: var(--font-size-sm); transition: background 200ms, color 200ms; }
+    .bar .seek:hover { background: var(--bg-surface-active); color: var(--color-primary); }
+    .bar .menu { display: none; }
+    .mine { flex: none; display: flex; }
+    .mine > :not(.profile) { position: relative; display: grid; place-items: center; width: 38px; height: 40px; color: var(--text-primary); transition: color 200ms; }
+    .mine > :hover:not(.profile) { color: var(--color-primary); }
+    .profile { position: relative; }
+    #profile-button { display: flex; align-items: center; gap: 6px; height: 40px; padding-inline: 8px; font-size: var(--font-size-sm); transition: color 200ms; } #profile-button:hover, #profile-button[aria-expanded='true'] { color: var(--color-primary); }
+    .profile i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--color-primary); color: var(--on-primary); font-size: 0.75rem; font-style: normal; font-weight: 600; }
+    .card { position: absolute; top: calc(100% + 6px); right: 0; z-index: 3; display: grid; width: 250px; padding: var(--space-2); border: 1px solid var(--border-default); background: var(--bg-surface); box-shadow: var(--shadow-xl); transform-origin: 100% 0; animation: open 220ms var(--swift); } .card.closing { animation: open 140ms ease-in reverse forwards; }
+    @keyframes open { from { opacity: 0; transform: translateY(-8px) scale(0.97); } }
+    .card p { padding: var(--space-2) var(--space-3) var(--space-3); color: var(--text-muted); font-size: var(--font-size-sm); } .card p b { display: block; overflow-wrap: anywhere; color: var(--text-primary); font-weight: 600; }
+    .card > a:not(.btn), .card .out { display: flex; align-items: center; gap: var(--space-3); min-height: 38px; padding-inline: var(--space-3); color: var(--text-primary); text-align: left; transition: background 180ms, color 180ms; } .card > a:not(.btn):hover, .card .out:hover { background: var(--bg-surface-active); color: var(--color-primary); }
+    .card .out { margin-top: var(--space-1); border-top: 1px solid var(--border-subtle); } .card .btn { height: 40px; margin: 0 var(--space-2) var(--space-2); } .card .btn, .card .btn:hover { color: var(--on-primary); }
+    .mine > * > b { position: absolute; top: 2px; right: 1px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--color-primary); color: var(--on-primary); font-size: 0.6875rem; line-height: 16px; text-align: center; animation: pop 420ms var(--swift); }
+    .mine > * > b.soft { background: var(--powder); color: var(--on-powder); }
+    .nod { transform-origin: 50% 0; animation: nod 620ms var(--swift); }
+    @keyframes pop { from { scale: 0; } 60% { scale: 1.3; } }
+    @keyframes nod { 25% { rotate: -16deg; } 55% { rotate: 11deg; } 80% { rotate: -5deg; } }
 
-      .aisles { position: relative; z-index: 1; display: flex; justify-content: safe center; gap: var(--space-8); height: 46px; overflow-x: auto; scrollbar-width: none; }
-      .aisle { position: relative; flex: none; display: grid; }
-      /* The way into the panel for people who use the keyboard. The pointer opens it anyway. */
-      .aisle button { position: absolute; inset: 8px -28px 8px auto; width: 28px; display: grid; place-items: center; padding: 0; border: 0; background: var(--bg-surface); color: var(--color-primary); opacity: 0; pointer-events: none; }
-      .aisle button:focus-visible { opacity: 1; }
-      .aisles a { position: relative; flex: none; display: grid; place-items: center; color: var(--text-secondary); font-size: var(--font-size-md); transition: color 200ms; }
-      .aisles a::after { content: ''; position: absolute; inset: auto 0 6px; height: 2px; background: var(--color-primary); transform: scaleX(0); transform-origin: right; transition: transform 380ms var(--swift); }
-      .aisles a:hover, .aisles a.here { color: var(--color-primary); }
-      .aisles a:hover::after, .aisles a.here::after { transform: none; transform-origin: left; }
+    .peek { position: absolute; inset: 100% 0 auto; border-bottom: 1px solid var(--border-default); background: var(--bg-surface); box-shadow: 0 30px 40px -30px rgba(42, 7, 22, 0.3); animation: unroll 340ms var(--swift); }
+    .peek.closing { animation: unroll 180ms ease-in reverse forwards; }
+    .peek .wrap { padding-block: var(--space-5); }
+    @keyframes unroll { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0 0 -60px); } }
 
-      .peek { position: absolute; inset: 100% 0 auto; border-bottom: 1px solid var(--border-default); background: var(--bg-surface); box-shadow: 0 40px 50px -30px rgba(42, 7, 22, 0.3); animation: unroll 420ms var(--swift); }
-      .peek.closing { animation: unroll 200ms ease-in reverse forwards; }
-      .peek .wrap { padding-block: var(--space-6); }
-      @keyframes unroll { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0 0 -60px); } }
+    footer { background: var(--wine); color: var(--wine-text); font-size: var(--font-size-sm); }
+    footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-8) var(--space-16); padding-block: var(--space-10); }
+    footer .mark { color: #fff; } footer p { max-width: 36ch; margin-top: var(--space-3); color: inherit; }
+    footer nav { display: flex; gap: var(--space-12); }
+    footer nav div { display: grid; align-content: start; gap: 2px var(--space-10); } footer .many { grid-template-columns: auto auto; }
+    footer button { padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+    footer a, footer button { padding-block: 4px; color: var(--wine-text); transition: color 200ms; }
+    footer a:hover, footer button:hover { color: #fff; }
+    footer :focus-visible { outline-color: var(--powder); }
 
-      footer { overflow: hidden; background: var(--wine); color: var(--wine-text); }
-      footer .wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-10) var(--space-16); padding-top: var(--space-16); }
-      .promise { max-width: 24ch; color: #fff; font: 400 clamp(1.5rem, 1.1rem + 1.2vw, 2.2rem)/1.2 var(--font-display); }
-      footer nav { display: flex; gap: var(--space-16); }
-      footer nav div { display: grid; align-content: start; gap: var(--space-2); }
-      footer button { padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
-      footer a, footer button { color: var(--wine-text); transition: color 200ms, translate 300ms var(--swift); }
-      footer a:hover, footer button:hover { color: #fff; translate: 5px; }
-      footer :focus-visible { outline-color: var(--powder); }
-      .giant { grid-column: 1 / -1; margin-bottom: -0.13em; color: var(--wine-line); font: 400 min(25vw, 23rem)/1 var(--font-display); letter-spacing: -0.03em; text-align: center; }
+    .close { position: absolute; top: var(--space-3); right: var(--space-4); z-index: 1; }
 
-      .close { position: absolute; top: var(--space-3); right: var(--space-4); z-index: 1; }
-
-      @media (max-width: 760px) {
-        .bar { height: 62px; padding-inline: var(--space-2) !important; }
-        .bar nav { gap: 0; } .bar nav > * { min-width: 38px; }
-        .wide-only { display: none !important; } .mark { font-size: 1.6rem; }
-        .phone-only { display: inline-flex !important; } .start > * { min-width: 40px; } .seek span { display: none; }
-        /* The menu button takes over, so there is no second row to tuck away. */
-        .aisles, .peek { display: none; } header.tucked, header.tucked .bar { transform: none; }
-        footer .wrap { grid-template-columns: minmax(0, 1fr); }
-      }
-    `,
-  ],
+    @media (max-width: 1320px) { .bar .seek { width: 38px; padding: 0; justify-content: center; background: none; color: var(--text-primary); } .seek span, #profile-button span { display: none; } }
+    @media (max-width: 1180px) {
+      .bar { gap: 0; } .bar .menu { display: grid; place-items: center; width: 40px; height: 44px; margin-left: -10px; } .bar .mark { margin-inline: var(--space-1) auto; }
+      .aisles, .peek { display: none; } .bar .seek, .mine > :not(.profile) { width: 42px; height: 44px; } #profile-button { height: 44px; } .card > a:not(.btn), .card .out { min-height: 44px; }
+    }
+    @media (max-width: 480px) { .card { position: fixed; top: calc(var(--header) + 4px); right: var(--space-3); } footer nav { gap: var(--space-8); } footer a, footer button { padding-block: 8px; } }
+  `],
 })
 export class AppComponent {
   private readonly router = inject(Router);
@@ -177,11 +188,10 @@ export class AppComponent {
   private readonly injector = inject(Injector);
 
   readonly travelling = signal(false);
-  readonly tucked = signal(false);
+  readonly profile = signal(false);
   readonly peek = signal<{ category: Category; products: Product[] } | null>(null);
   private wanted: Category | null = null;
   private pause?: ReturnType<typeof setTimeout>;
-  private lastScroll = 0;
 
   private readonly url = toSignal(
     this.router.events.pipe(filter((e) => e instanceof NavigationEnd), map(() => this.router.parseUrl(this.router.url))),
@@ -236,14 +246,6 @@ export class AppComponent {
     }, known ? 0 : Math.max(0, 1250 - performance.now()));
   }
 
-  scrolled(): void {
-    const y = window.scrollY;
-    if (Math.abs(y - this.lastScroll) < 8) return;
-    this.tucked.set(y > 220 && y > this.lastScroll);
-    if (this.tucked()) this.hide();
-    this.lastScroll = y;
-  }
-
   /** With a panel open, the pointer has to rest on another category: on its way into the panel it crosses a few. */
   point(event: PointerEvent, category: Category): void {
     if (event.pointerType !== 'mouse') return;
@@ -286,6 +288,23 @@ export class AppComponent {
   left(event: FocusEvent): void {
     const to = event.relatedTarget as Node | null;
     if (to && !(event.currentTarget as Element).contains(to)) this.hide();
+  }
+
+  /** Back to the button, so the keyboard does not lose its place. */
+  closeProfile(): void {
+    if (!this.profile()) return;
+    this.profile.set(false);
+    document.getElementById('profile-button')?.focus();
+  }
+
+  leftProfile(event: FocusEvent): void {
+    const to = event.relatedTarget as Node | null;
+    if (to && !(event.currentTarget as Element).contains(to)) this.profile.set(false);
+  }
+
+  /** A press anywhere else closes the menu. */
+  pressed(event: Event): void {
+    if (this.profile() && !(event.target as Element).closest('.profile')) this.profile.set(false);
   }
 
   closed(panel: 'bag' | 'search' | 'menu'): void {

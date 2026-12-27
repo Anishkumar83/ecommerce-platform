@@ -48,13 +48,13 @@ const TURN = 6500;
     `
       :host { position: relative; display: block; overflow: hidden; background: var(--wine); color: var(--wine-text); }
       :host ::ng-deep :focus-visible { outline-color: var(--powder); }
-      .stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); min-height: min(720px, calc(100vh - 210px)); }
+      .stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); min-height: min(400px, 52vh); }
       .words { position: relative; z-index: 3; align-self: center; grid-area: 1 / 1; padding-block: var(--space-10); }
-      h1 { width: max-content; max-width: min(70vw, 900px); margin-bottom: var(--space-6); overflow: hidden; font-size: clamp(3.4rem, 1.4rem + 7.4vw, 8.4rem); line-height: 1; }
+      h1 { width: max-content; max-width: min(70vw, 900px); margin-bottom: var(--space-3); overflow: hidden; font-size: clamp(2rem, 1.4rem + 2.4vw, 3.4rem); line-height: 1; }
       h1 a { color: #fff; } h1 span { display: block; padding-bottom: 0.12em; animation: letters 900ms var(--swift) backwards; }
-      .name { color: #fff; font-size: 1.25rem; animation: rise-in 700ms 160ms var(--swift) backwards; }
-      .price { color: var(--wine-text); font-size: 1.25rem; font-weight: 400; animation: rise-in 700ms 220ms var(--swift) backwards; }
-      .act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); margin-top: var(--space-8); animation: rise-in 700ms 280ms var(--swift) backwards; }
+      .name { color: #fff; font-size: 1rem; animation: rise-in 700ms 160ms var(--swift) backwards; }
+      .price { color: var(--wine-text); font-size: 1rem; font-weight: 400; animation: rise-in 700ms 220ms var(--swift) backwards; }
+      .act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); margin-top: var(--space-5); animation: rise-in 700ms 280ms var(--swift) backwards; }
       .all { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; color: #fff; text-decoration: underline; text-decoration-color: var(--wine-line); text-underline-offset: 6px; }
       .all app-icon { transition: translate 300ms var(--swift); } .all:hover { color: var(--powder); } .all:hover app-icon { translate: 6px; }
       .pictures { position: relative; grid-area: 1 / 2; }
@@ -64,7 +64,7 @@ const TURN = 6500;
       .big { inset: 0 0 0 24%; } .small { left: 0; bottom: 9%; width: 34%; aspect-ratio: 3 / 4 !important; box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.6); }
       .now .big { animation: draw 1100ms var(--drape); } .now .small { animation: draw-up 1000ms 180ms var(--drape) backwards; }
       .now .big ::ng-deep img { animation: drift calc(var(--turn) + 1.5s) ease-out; }
-      .index { position: relative; z-index: 3; display: flex; gap: var(--space-5); padding-block: var(--space-5); }
+      .index { position: relative; z-index: 3; display: flex; gap: var(--space-5); padding-block: var(--space-3); }
       .index button { position: relative; flex: 1; min-height: 44px; padding: var(--space-3) 0 0; border: 0; background: none; color: var(--wine-text); font: inherit; font-size: var(--font-size-md); text-align: left; cursor: pointer; transition: color 200ms; }
       .index button:hover, .index .now { color: #fff; }
       .index button:not(.pause)::before, .index i { content: ''; position: absolute; inset: 0 0 auto; height: 2px; background: var(--wine-line); }
@@ -79,7 +79,7 @@ const TURN = 6500;
       @keyframes fill { from { transform: scaleX(0); } }
       @media (max-width: 860px) {
         .stage { grid-template-columns: minmax(0, 1fr); min-height: 0; padding-inline: 0; }
-        .pictures { grid-area: 1 / 1; height: 118vw; max-height: 68vh; } .big { inset: 0; } .small { display: none; }
+        .pictures { grid-area: 1 / 1; height: 50vh; } .big { inset: 0; } .small { display: none; }
         .words { grid-area: 1 / 1; align-self: end; width: 100%; padding: 90px var(--space-4) var(--space-5); background: linear-gradient(transparent, rgba(42, 7, 22, 0.82) 42%, var(--wine)); }
         h1 { margin-bottom: var(--space-3); max-width: 100%; } .act { margin-top: var(--space-4); }
         .index { gap: var(--space-2); } .index button:not(.pause) { font-size: 0; }

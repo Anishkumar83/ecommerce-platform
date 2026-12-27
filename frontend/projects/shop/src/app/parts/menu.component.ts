@@ -25,7 +25,7 @@ import { PictureComponent } from './product-picture.component';
         <li [style.--i]="categories().length"><a routerLink="/search">Everything</a></li>
       </ul>
       <p>
-        @if (!account.signedIn()) { <a routerLink="/sign-in">Sign in</a> }
+        @if (account.signedIn()) { <a routerLink="/profile">Profile</a> } @else { <a routerLink="/sign-in">Sign in</a> }
         <a routerLink="/orders">Your orders</a><a routerLink="/saved">Saved</a>
       </p>
     </div>
@@ -54,13 +54,13 @@ import { PictureComponent } from './product-picture.component';
       .behind { transform: translateX(-28%); opacity: 0.3; }
       .next { transform: translateX(101%); } .next.in { transform: none; }
       li { border-bottom: 1px solid var(--border-subtle); }
-      li a, li button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 62px; padding: 0; border: 0; background: none; color: var(--text-primary); font: 400 1.9rem/1.15 var(--font-display); text-align: left; cursor: pointer; animation: rise 560ms calc(80ms + var(--i) * 40ms) var(--swift) backwards; }
+      li a, li button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: var(--text-primary); font: 500 1rem/1.3 var(--font-family); text-align: left; cursor: pointer; animation: rise 560ms calc(80ms + var(--i) * 40ms) var(--swift) backwards; }
       li app-icon { color: var(--color-primary); }
-      .small a { justify-content: flex-start; gap: var(--space-4); padding-block: var(--space-2); font-size: 1.45rem; }
-      .small shop-picture { flex: none; width: 54px; }
+      .small a { justify-content: flex-start; gap: var(--space-4); padding-block: 6px; }
+      .small shop-picture { flex: none; width: 40px; aspect-ratio: 1; }
       p { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin-top: var(--space-6); } p a { padding-block: 10px; color: var(--text-secondary); }
       .back { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 48px; padding: 0; border: 0; background: none; color: var(--color-primary); font: inherit; cursor: pointer; }
-      h3 { margin-block: var(--space-2) var(--space-3); font: 400 3rem/1.05 var(--font-display); }
+      h3 { margin-block: var(--space-2) var(--space-3); font: 400 1.5rem/1.2 var(--font-display); }
       @keyframes rise { from { opacity: 0; transform: translateY(30px); } }
     `,
   ],

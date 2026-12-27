@@ -19,8 +19,8 @@ import { RouterLink } from '@angular/router';
   `,
   styles: [
     `
-      ol { list-style: none; display: flex; flex-wrap: wrap; margin: 0; padding: 0; font-size: var(--font-size-md); }
-      li + li::before { content: ''; display: inline-block; width: 18px; height: 1px; margin-inline: var(--space-3); background: var(--border-strong); vertical-align: middle; }
+      ol { list-style: none; display: flex; flex-wrap: wrap; margin: 0; padding: 0; font-size: 0.75rem; }
+      li + li::before { content: ''; display: inline-block; width: 10px; height: 1px; margin-inline: var(--space-2); background: var(--border-strong); vertical-align: middle; }
       a { display: inline-block; padding-block: 6px; color: var(--text-secondary); background: linear-gradient(currentColor, currentColor) 0 calc(100% - 4px) / 0 1px no-repeat; transition: background-size 420ms var(--swift), color 200ms; }
       a:hover { color: var(--color-primary); background-size: 100% 1px; }
       span { display: inline-block; padding-block: 6px; color: var(--text-primary); font-weight: 550; }

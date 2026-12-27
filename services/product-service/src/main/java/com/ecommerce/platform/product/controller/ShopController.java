@@ -1,5 +1,7 @@
 package com.ecommerce.platform.product.controller;
 
+import com.ecommerce.platform.product.dto.response.ShopHomeSectionResponse;
+import com.ecommerce.platform.product.service.HomeService;
 import com.ecommerce.platform.product.domain.ProductImage;
 import com.ecommerce.platform.product.dto.request.ProductListRequest;
 import com.ecommerce.platform.product.dto.request.ProductReferenceRequest;
@@ -35,6 +37,13 @@ import java.util.List;
 public class ShopController {
 
     private ShopService shopService;
+    private HomeService homeService;
+
+    @PostMapping("/home")
+    @PublicEndpoint
+    public ApiResponse<List<ShopHomeSectionResponse>> home() {
+        return ApiResponse.success(homeService.show(), "Front page retrieved");
+    }
 
     @PostMapping("/products/search")
     @PublicEndpoint
@@ -70,7 +79,7 @@ public class ShopController {
     @GetMapping("/images/{referenceId}")
     @PublicEndpoint
     public ResponseEntity<byte[]> image(@PathVariable("referenceId") String referenceId) {
-        ProductImage image = shopService.getImage(referenceId);
+        ProductImage image = homeService.findImage(referenceId).orElseGet(() -> shopService.getImage(referenceId));
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(image.contentType()))
                 .cacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable())

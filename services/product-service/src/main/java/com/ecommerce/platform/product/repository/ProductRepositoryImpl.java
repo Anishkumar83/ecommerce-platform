@@ -1,5 +1,6 @@
 package com.ecommerce.platform.product.repository;
 
+import java.sql.Timestamp;
 import java.util.function.Function;
 import com.ecommerce.platform.product.dto.response.ProductSizeResponse;
 import com.ecommerce.platform.product.constants.SizeScale;
@@ -43,6 +44,12 @@ public class ProductRepositoryImpl implements ProductRepository {
             + "parent.reference_id AS parent_category_reference_id, parent.name AS parent_category_name" + FROM;
     private static final String IS_LOW = "p.stock_quantity > 0 AND p.stock_quantity <= p.low_stock_threshold";
 
+    private static final String ON_DEAL = "(p.deal_price IS NOT NULL AND p.deal_starts_at <= CURRENT_TIMESTAMP AND p.deal_ends_at > CURRENT_TIMESTAMP)";
+    /** The same as Product.getCurrentPrice. */
+    private static final String CURRENT_PRICE = "(CASE WHEN " + ON_DEAL + " THEN p.deal_price ELSE p.price END)";
+    /** Units that customers bought and kept in the last 30 days. */
+    private static final String SOLD_LATELY = "(SELECT COALESCE(-SUM(m.quantity_change), 0) FROM product.stock_movement m WHERE m.product_id = p.id "
+            + "AND m.source_reference IS NOT NULL AND m.created_at > CURRENT_TIMESTAMP - INTERVAL '30 days')";
     private static final String ATTRIBUTE = "ATTRIBUTE";
     private static final String AUDIENCE = "AUDIENCE";
     private static final String SIZE = "SIZE";
@@ -68,6 +75,9 @@ public class ProductRepositoryImpl implements ProductRepository {
             .description(rs.getString("description"))
             .price(rs.getBigDecimal("price"))
             .currencyCode(rs.getString("currency_code"))
+            .dealPrice(rs.getBigDecimal("deal_price"))
+            .dealStartsAt(rs.getTimestamp("deal_starts_at") == null ? null : rs.getTimestamp("deal_starts_at").toInstant())
+            .dealEndsAt(rs.getTimestamp("deal_ends_at") == null ? null : rs.getTimestamp("deal_ends_at").toInstant())
             .stockQuantity(rs.getInt("stock_quantity"))
             .lowStockThreshold(rs.getInt("low_stock_threshold"))
             .statusCode(rs.getString("status_code"))
@@ -102,6 +112,19 @@ public class ProductRepositoryImpl implements ProductRepository {
         OptimisticLockException.requireUpdated(jdbcUpdateExecutor.update(
                 "UPDATE product.product SET status_code = ?, updated_by = ?, updated_at = CURRENT_TIMESTAMP, version = version + 1 WHERE id = ? AND version = ?",
                 statusCode, updatedBy, id, expectedVersion), "product", id);
+    }
+
+    @Override
+    public void updateDeal(Product p, String updatedBy, Long expectedVersion) {
+        OptimisticLockException.requireUpdated(jdbcUpdateExecutor.update("UPDATE product.product SET deal_price = ?, deal_starts_at = ?, deal_ends_at = ?, updated_by = ?, "
+                        + "updated_at = CURRENT_TIMESTAMP, version = version + 1 WHERE id = ? AND version = ?",
+                p.getDealPrice(), p.getDealStartsAt() == null ? null : Timestamp.from(p.getDealStartsAt()), p.getDealEndsAt() == null ? null : Timestamp.from(p.getDealEndsAt()),
+                updatedBy, p.getId(), expectedVersion), "product", p.getId());
+    }
+
+    @Override
+    public List<Product> findDeals() {
+        return jdbcQueryExecutor.queryForList(SELECT + " AND p.deal_price IS NOT NULL ORDER BY p.deal_ends_at < CURRENT_TIMESTAMP, p.deal_ends_at, p.id LIMIT 200", ROW_MAPPER);
     }
 
     @Override
@@ -224,8 +247,10 @@ public class ProductRepositoryImpl implements ProductRepository {
         addShopConditions(request, sellers, findChosenOptions(request), null, sql, params);
         addPriceLimits(request, sql, params);
         sql.append(switch (request.getSort() == null ? "" : request.getSort()) {
-            case "PRICE_LOW" -> " ORDER BY p.price, p.id DESC";
-            case "PRICE_HIGH" -> " ORDER BY p.price DESC, p.id DESC";
+            case "PRICE_LOW" -> " ORDER BY " + CURRENT_PRICE + ", p.id DESC";
+            case "PRICE_HIGH" -> " ORDER BY " + CURRENT_PRICE + " DESC, p.id DESC";
+            case "TRENDING" -> " ORDER BY " + SOLD_LATELY + " DESC, p.id DESC";
+            case "DEALS" -> " ORDER BY 1 - " + CURRENT_PRICE + " / p.price DESC, p.id DESC";
             default -> " ORDER BY p.id DESC";
         });
         return paginationExecutor.paginate(sql.toString(), PageRequest.of(request.getPage(), request.getSize()), ROW_MAPPER, params.toArray());
@@ -238,7 +263,7 @@ public class ProductRepositoryImpl implements ProductRepository {
         filters.addAll(findAudiences(request, sellers, chosen));
         filters.addAll(findSizeFilter(request, sellers, chosen));
         filters.addAll(findFilters(request, sellers, chosen));
-        StringBuilder sql = new StringBuilder("SELECT MIN(p.price) AS lowest, MAX(p.price) AS highest, MIN(p.currency_code) AS currency, "
+        StringBuilder sql = new StringBuilder("SELECT MIN(" + CURRENT_PRICE + ") AS lowest, MAX(" + CURRENT_PRICE + ") AS highest, MIN(p.currency_code) AS currency, "
                 + "COUNT(DISTINCT p.currency_code) AS currencies" + FROM);
         List<Object> params = new ArrayList<>();
         addShopConditions(request, sellers, chosen, null, sql, params);
@@ -292,6 +317,12 @@ public class ProductRepositoryImpl implements ProductRepository {
         addCategory(request.getCategoryReferenceId(), sql, params);
         if (Boolean.TRUE.equals(request.getInStockOnly())) {
             sql.append(" AND p.stock_quantity > 0");
+        }
+        if (Boolean.TRUE.equals(request.getDealsOnly())) {
+            sql.append(" AND ").append(ON_DEAL);
+        }
+        if (Boolean.TRUE.equals(request.getSoldOnly())) {
+            sql.append(" AND ").append(SOLD_LATELY).append(" > 0");
         }
         List<String> audiences = chosenBuiltIn(request, AUDIENCE);
         if (!audiences.isEmpty() && !AUDIENCE.equals(counting)) {
@@ -357,11 +388,11 @@ public class ProductRepositoryImpl implements ProductRepository {
 
     private static void addPriceLimits(ShopSearchRequest request, StringBuilder sql, List<Object> params) {
         if (request.getMinPrice() != null) {
-            sql.append(" AND p.price >= ?");
+            sql.append(" AND ").append(CURRENT_PRICE).append(" >= ?");
             params.add(request.getMinPrice());
         }
         if (request.getMaxPrice() != null) {
-            sql.append(" AND p.price <= ?");
+            sql.append(" AND ").append(CURRENT_PRICE).append(" <= ?");
             params.add(request.getMaxPrice());
         }
     }

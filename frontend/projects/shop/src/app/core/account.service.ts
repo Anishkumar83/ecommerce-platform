@@ -18,6 +18,9 @@ export class AccountService {
   readonly signedIn = computed(() => !!this.session());
   readonly email = computed(() => this.session()?.email ?? '');
 
+  /** Stands for the customer where there is no room for more. */
+  readonly initial = computed(() => this.email().charAt(0).toUpperCase());
+
   get accessToken(): string | null {
     return this.session()?.accessToken ?? null;
   }

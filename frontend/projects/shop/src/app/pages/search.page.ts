@@ -24,16 +24,17 @@ import { ProductCardComponent } from '../parts/product-card.component';
         <div>
           @if (path().length) { <shop-crumbs [path]="path()" /> }
           <h1>{{ title() }}</h1>
-          <p aria-live="polite">{{ result() ? result()!.totalElements + (result()!.totalElements === 1 ? ' product' : ' products') : ' ' }}</p>
+          <p class="count" aria-live="polite">{{ result() ? result()!.totalElements + (result()!.totalElements === 1 ? ' product' : ' products') : ' ' }}</p>
         </div>
         <div class="tools">
           @if (offered()) {
-            <button type="button" class="btn btn-secondary btn-lg opener" (click)="openTray()"><app-icon name="filter" [size]="18" />Filter{{ chosen() ? ' (' + chosen() + ')' : '' }}</button>
+            <button type="button" class="btn btn-secondary opener" (click)="openTray()"><app-icon name="filter" [size]="16" />Filter{{ chosen() ? ' (' + chosen() + ')' : '' }}</button>
           }
           <label class="check"><input type="checkbox" [checked]="stock() === '1'" (change)="go({ stock: stock() === '1' ? null : '1' })" />In stock only</label>
+          <label class="check"><input type="checkbox" [checked]="deals() === '1'" (change)="go({ deals: deals() === '1' ? null : '1' })" />Deals only</label>
           <div class="segmented" role="group" aria-label="Picture size">
-            <button type="button" aria-label="Small pictures" [attr.aria-pressed]="!large()" (click)="large.set(false)"><app-icon name="grid" [size]="18" /></button>
-            <button type="button" aria-label="Large pictures" [attr.aria-pressed]="large()" (click)="large.set(true)"><app-icon name="image" [size]="18" /></button>
+            <button type="button" aria-label="Small pictures" [attr.aria-pressed]="!large()" (click)="large.set(false)"><app-icon name="grid" [size]="15" /></button>
+            <button type="button" aria-label="Large pictures" [attr.aria-pressed]="large()" (click)="large.set(true)"><app-icon name="image" [size]="15" /></button>
           </div>
           <select class="form-control form-select" aria-label="Sort by" (change)="go({ sort: $any($event.target).value })">
             @for (s of sorts; track s[0]) { <option [value]="s[0]" [selected]="s[0] === (sort() ?? 'NEWEST')">{{ s[1] }}</option> }
@@ -81,13 +82,13 @@ import { ProductCardComponent } from '../parts/product-card.component';
               </div>
               @if (r.totalPages > 1) {
                 <nav class="pages" aria-label="Pages">
-                  <button type="button" class="btn btn-secondary btn-lg" [disabled]="pageNumber() === 0" (click)="go({ page: pageNumber() - 1 || null }, true)">Previous</button>
+                  <button type="button" class="btn btn-secondary" [disabled]="pageNumber() === 0" (click)="go({ page: pageNumber() - 1 || null }, true)">Previous</button>
                   <span>Page {{ pageNumber() + 1 }} of {{ r.totalPages }}</span>
-                  <button type="button" class="btn btn-secondary btn-lg" [disabled]="pageNumber() + 1 >= r.totalPages" (click)="go({ page: pageNumber() + 1 }, true)">Next</button>
+                  <button type="button" class="btn btn-secondary" [disabled]="pageNumber() + 1 >= r.totalPages" (click)="go({ page: pageNumber() + 1 }, true)">Next</button>
                 </nav>
               }
             } @else {
-              <p>{{ chosen() ? 'Nothing fits all of these together. Take one away to see more.' : stock() === '1' ? 'Nothing here is in stock right now. Try without the stock filter.' : 'Check the spelling, or try a shorter word.' }}</p>
+              <p>{{ chosen() ? 'Nothing fits all of these together. Take one away to see more.' : deals() === '1' ? 'There are no deals here right now.' : stock() === '1' ? 'Nothing here is in stock right now. Try without the stock filter.' : 'Check the spelling, or try a shorter word.' }}</p>
               <div>
                 @if (chosen()) { <button type="button" class="btn btn-primary btn-lg" (click)="go(none)">Clear all filters</button> } @else { <a routerLink="/search" class="btn btn-primary btn-lg">See everything</a> }
               </div>
@@ -111,43 +112,45 @@ import { ProductCardComponent } from '../parts/product-card.component';
   `,
   styles: [
     `
-      .top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-5) var(--space-8); }
-      h1 { font-size: clamp(2.8rem, 1.6rem + 4.6vw, 5.8rem); }
-      .top p { margin-top: var(--space-2); color: var(--text-muted); }
-      .tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); }
-      .check { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 48px; cursor: pointer; }
-      .check input { width: 20px; height: 20px; accent-color: var(--color-primary); }
-      .segmented button { display: grid; place-items: center; width: 50px; height: 48px; padding: 0; }
-      select { width: auto; min-width: 210px; }
-      .beside { display: flex; gap: var(--space-8); overflow-x: auto; border-bottom: 1px solid var(--border-default); scrollbar-width: none; }
-      .beside a { position: relative; flex: none; padding-block: var(--space-3); color: var(--text-secondary); font: 400 1.4rem/1.3 var(--font-display); transition: color 200ms; }
+      .top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3) var(--space-8); }
+      h1 { display: inline-block; margin-right: var(--space-3); }
+      .count { display: inline; color: var(--text-muted); }
+      .tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); font-size: var(--font-size-sm); }
+      .check { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 36px; cursor: pointer; }
+      .check input { width: 16px; height: 16px; accent-color: var(--color-primary); }
+      .segmented button { display: grid; place-items: center; width: 36px; height: 34px; padding: 0; }
+      select { width: auto; min-width: 170px; height: 36px; font-size: var(--font-size-sm); }
+      .beside { display: flex; gap: var(--space-6); overflow-x: auto; border-bottom: 1px solid var(--border-default); scrollbar-width: none; }
+      .beside a { position: relative; flex: none; padding-block: var(--space-2); color: var(--text-secondary); transition: color 200ms; }
       .beside a::after { content: ''; position: absolute; inset: auto 0 0; height: 2px; background: var(--color-primary); transform: scaleX(0); transform-origin: right; transition: transform 380ms var(--swift); }
       .beside a:hover, .beside .here { color: var(--color-primary); } .beside a:hover::after, .beside .here::after { transform: none; transform-origin: left; }
       .opener { display: none; }
-      .floor { display: grid; gap: var(--space-12); align-items: start; }
-      .parted { grid-template-columns: 290px minmax(0, 1fr); }
-      aside { position: sticky; top: 90px; max-height: calc(100vh - 100px); overflow-y: auto; scrollbar-width: thin; padding-right: var(--space-3); }
+      .floor { display: grid; gap: var(--space-8); align-items: start; }
+      .parted { grid-template-columns: 208px minmax(0, 1fr); }
+      aside { position: sticky; top: calc(var(--header) + 12px); max-height: calc(100vh - var(--header) - 24px); overflow-y: auto; scrollbar-width: thin; padding-right: var(--space-3); }
       aside .skeleton-box { height: 60vh; }
-      .results { display: grid; gap: var(--space-8); min-width: 0; outline: none; }
-      .parted .shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .results { display: grid; gap: var(--space-4); min-width: 0; outline: none; }
+      .parted .shelf { grid-template-columns: repeat(5, minmax(0, 1fr)); }
       .chips { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; padding: 0; }
       .chips li { animation: chip 380ms var(--swift); } .chips .leaving { animation: chip 200ms ease-in reverse forwards; }
-      .chips button:not(.link) { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 14px; border: 0; background: var(--powder); color: var(--on-powder); font: inherit; font-size: var(--font-size-md); cursor: pointer; }
+      .chips button:not(.link) { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 32px; padding: 0 10px; border: 0; background: var(--powder); color: var(--on-powder); font: inherit; font-size: var(--font-size-md); cursor: pointer; }
       .chips app-icon { transition: rotate 360ms var(--swift); } .chips button:hover app-icon { rotate: 90deg; }
-      .chips i { width: 14px; height: 14px; border: 1px solid var(--on-powder); background: var(--shade); }
-      .chips .link { min-height: 44px; margin-left: var(--space-2); }
+      .chips i { width: 12px; height: 12px; border: 1px solid var(--on-powder); background: var(--shade); }
+      .chips .link { min-height: 32px; margin-left: var(--space-2); }
       @keyframes chip { from { opacity: 0; clip-path: inset(0 100% 0 0); transform: translateX(-10px); } to { clip-path: inset(0); } }
       .choices { flex: 1; min-height: 0; overflow-y: auto; padding-inline: var(--space-5); }
       .foot { display: flex; gap: var(--space-3); padding: var(--space-4) var(--space-5); border-top: 1px solid var(--border-default); } .foot :last-child { flex: 1; }
       .shelf { transition: opacity 300ms; }
-      .shelf.large, .parted .shelf.large { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .shelf.large, .parted .shelf.large { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .stale { opacity: 0.4; }
-      shop-product-card { animation: up 640ms calc(var(--i) * 45ms) var(--swift) backwards; }
-      @keyframes up { from { opacity: 0; transform: translateY(44px); } }
+      shop-product-card { animation: up 640ms calc(var(--i) * 25ms) var(--swift) backwards; }
+      @keyframes up { from { opacity: 0; transform: translateY(18px); } }
       .pages { display: flex; align-items: center; justify-content: center; gap: var(--space-5); }
       .ghost { aspect-ratio: 3 / 4; }
+      @media (max-width: 1240px) { .parted .shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
       @media (max-width: 1000px) { .opener { display: inline-flex; } aside { display: none; } .parted { grid-template-columns: minmax(0, 1fr); } }
-      @media (max-width: 760px) { .parted .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); } .shelf.large, .parted .shelf.large { grid-template-columns: minmax(0, 1fr); } .tools { width: 100%; justify-content: space-between; } select { flex: 1 0 100%; order: -1; } .tools { gap: var(--space-3); } .opener { padding-inline: 12px; } .segmented button { width: 44px; } }
+      @media (max-width: 760px) { .parted .shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); } .shelf.large, .parted .shelf.large { grid-template-columns: repeat(2, minmax(0, 1fr)); } .chips button:not(.link) { min-height: 40px; } .tools { width: 100%; justify-content: space-between; } select { flex: 1 0 60%; order: -2; } .segmented { order: -1; } .tools { gap: var(--space-3); } .opener { padding-inline: 12px; } .segmented button { width: 44px; height: 42px; } .check { min-height: 44px; } }
+      @media (max-width: 480px) { .parted .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); } .shelf.large, .parted .shelf.large { grid-template-columns: minmax(0, 1fr); } }
     `,
   ],
 })
@@ -162,6 +165,7 @@ export class SearchPage {
   readonly sort = input<Sort>();
   readonly stock = input<string>();
   readonly page = input<string>();
+  readonly deals = input<string>();
   readonly options = input<string>();
   readonly min = input<string>();
   readonly max = input<string>();
@@ -202,11 +206,11 @@ export class SearchPage {
   private readonly categories = toSignal(this.shop.categories.pipe(catchError(() => of([]))), { initialValue: [] });
   readonly path = computed(() => pathTo(this.categories(), this.category()));
   readonly here = computed(() => this.path().at(-1));
-  readonly title = computed(() => (this.q() ? `Results for “${this.q()}”` : (this.here()?.name ?? 'Everything')));
+  readonly title = computed(() => (this.q() ? `Results for “${this.q()}”` : (this.here()?.name ?? (this.deals() === '1' ? 'Deals' : 'Everything'))));
 
   /** What is being looked for. The filters depend on this, but not on the order or the page. */
   private readonly wanted = computed(() => ({
-    query: this.q(), categoryReferenceId: this.category(), inStockOnly: this.stock() === '1',
+    query: this.q(), categoryReferenceId: this.category(), inStockOnly: this.stock() === '1', dealsOnly: this.deals() === '1' || undefined,
     optionReferenceIds: this.chosenOptions().length ? this.chosenOptions() : undefined, minPrice: this.lowest(), maxPrice: this.highest(),
   }));
   private latest = 0;

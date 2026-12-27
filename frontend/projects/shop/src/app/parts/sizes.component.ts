@@ -22,8 +22,8 @@ import { ProductSize, sizeName } from '../core/models';
     `
       fieldset { margin: 0; padding: 0; border: 0; }
       legend { padding: 0; color: var(--text-secondary); } legend b { margin-left: var(--space-2); color: var(--text-primary); font-weight: 600; }
-      div { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
-      label { position: relative; display: grid; place-items: center; min-width: 54px; height: 54px; padding-inline: var(--space-3); overflow: hidden; border: 1px solid var(--border-strong); font-weight: 550; font-variant-numeric: tabular-nums; cursor: pointer; isolation: isolate; transition: color 240ms, border-color 240ms, scale 240ms var(--swift); }
+      div { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+      label { position: relative; display: grid; place-items: center; min-width: 42px; height: 40px; padding-inline: var(--space-3); overflow: hidden; border: 1px solid var(--border-strong); font-size: var(--font-size-sm); font-weight: 550; font-variant-numeric: tabular-nums; cursor: pointer; isolation: isolate; transition: color 240ms, border-color 240ms, scale 240ms var(--swift); }
       /* The chosen one fills from below, like the buttons. */
       label::before { content: ''; position: absolute; inset: -1px; z-index: -1; background: var(--text-primary); transform: translateY(102%); transition: transform 380ms var(--swift); }
       label:hover:not(.out) { border-color: var(--text-primary); } label:active:not(.out) { scale: 0.94; }
@@ -32,6 +32,7 @@ import { ProductSize, sizeName } from '../core/models';
       input { position: absolute; inset: 0; opacity: 0; cursor: inherit; }
       label:has(:focus-visible) { outline: 2px solid var(--border-focus); outline-offset: 3px; }
       p { min-height: 1.5em; margin-top: var(--space-2); color: var(--color-danger); font-size: var(--font-size-md); } p:empty { min-height: 0; margin: 0; }
+      @media (hover: none) { label { min-width: 48px; height: 46px; } }
       .asked div { animation: ask 460ms var(--swift); } .asked label:not(.out) { border-color: var(--color-danger); }
       @keyframes ask { 20% { transform: translateX(-9px); } 45% { transform: translateX(7px); } 70% { transform: translateX(-4px); } }
     `,

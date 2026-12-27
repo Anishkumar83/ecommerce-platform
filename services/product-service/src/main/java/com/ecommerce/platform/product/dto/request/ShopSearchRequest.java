@@ -24,7 +24,11 @@ public class ShopSearchRequest {
     private List<String> optionReferenceIds;
     private BigDecimal minPrice;
     private BigDecimal maxPrice;
-    /** NEWEST (the default), PRICE_LOW or PRICE_HIGH. */
+    /** Only products with a deal right now. */
+    private Boolean dealsOnly;
+    /** Only products somebody bought in the last 30 days. */
+    private Boolean soldOnly;
+    /** NEWEST (the default), TRENDING (most sold in 30 days), PRICE_LOW, PRICE_HIGH, or DEALS (largest saving). */
     private String sort;
     private Integer page;
     private Integer size;

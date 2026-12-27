@@ -65,15 +65,15 @@ const text = (max: number) => ['', [Validators.required, Validators.pattern(/\S/
   `,
   styles: [
     `
-      .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6) var(--space-5); }
+      .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
       .wide { grid-column: 1 / -1; }
       .required { color: var(--color-danger); margin-left: 2px; }
       .form-error { animation: tell 360ms var(--swift); }
       @keyframes tell { from { opacity: 0; transform: translateX(-10px); } }
-      .sum { position: sticky; top: 150px; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-8); background: var(--bg-inset); }
-      .sum li { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: var(--space-4); padding: var(--space-2) 0; }
-      .total { display: flex; align-items: baseline; justify-content: space-between; max-width: none; padding-top: var(--space-5); border-top: 1px solid var(--border-default); }
-      .total .price { font: 400 2.5rem/1 var(--font-display); }
+      .sum { position: sticky; top: calc(var(--header) + 24px); display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-6); background: var(--bg-inset); }
+      .sum li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; }
+      .total { display: flex; align-items: baseline; justify-content: space-between; max-width: none; padding-top: var(--space-4); border-top: 1px solid var(--border-default); }
+      .total .price { font: 400 1.75rem/1.1 var(--font-display); }
       /* While the order is on its way, the button fills like a ribbon being pulled. */
       .place.busy { opacity: 1; background: var(--color-primary-active); color: var(--on-primary); }
       .place.busy::before { background: var(--color-primary); transform: translateX(-100%); animation: pull 1.3s var(--drape) infinite; }

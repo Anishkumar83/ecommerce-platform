@@ -63,6 +63,7 @@
 
     <bean id="shopController" class="com.ecommerce.platform.product.controller.ShopController">
         <property name="shopService" ref="shopService"/>
+        <property name="homeService" ref="homeService"/>
     </bean>
 
     <bean id="productController" class="com.ecommerce.platform.product.controller.ProductController">
@@ -70,6 +71,21 @@
         <property name="categoryService" ref="categoryService"/>
         <property name="attributeService" ref="attributeService"/>
         <property name="shopService" ref="shopService"/>
+    </bean>
+
+    <bean id="homeRepository" class="com.ecommerce.platform.product.repository.HomeRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+    </bean>
+
+    <bean id="homeService" class="com.ecommerce.platform.product.service.HomeServiceImpl">
+        <property name="homeRepository" ref="homeRepository"/>
+        <property name="shopService" ref="shopService"/>
+    </bean>
+
+    <bean id="homeController" class="com.ecommerce.platform.product.controller.HomeController">
+        <property name="homeService" ref="homeService"/>
+        <property name="productService" ref="productService"/>
     </bean>
 
     <bean id="activityReader" class="com.ecommerce.platform.web.activity.ActivityReader">
@@ -87,6 +103,7 @@
             <property name="attributeRepository" ref="attributeRepository"/>
             <property name="productRepository" ref="productRepository"/>
             <property name="productImageRepository" ref="productImageRepository"/>
+            <property name="homeRepository" ref="homeRepository"/>
         </bean>
     </beans>
 </beans>

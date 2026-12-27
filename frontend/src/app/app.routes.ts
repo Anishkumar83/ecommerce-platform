@@ -261,6 +261,16 @@ export const routes: Routes = [
             loadComponent: () => import('./features/products/product-categories/product-categories.component').then(m => m.ProductCategoriesComponent)
           },
           {
+            path: 'home',
+            canActivate: [permissionGuard('PRODUCT_WRITE'), permissionGuard('PRODUCT_ALL')],
+            loadComponent: () => import('./features/products/home/home-editor.component').then(m => m.HomeEditorComponent)
+          },
+          {
+            path: 'deals',
+            canActivate: [permissionGuard('PRODUCT_WRITE'), permissionGuard('PRODUCT_ALL')],
+            loadComponent: () => import('./features/products/deals/deals.component').then(m => m.DealsComponent)
+          },
+          {
             path: 'details',
             canActivate: [permissionGuard('PRODUCT_WRITE'), permissionGuard('PRODUCT_ALL')],
             loadComponent: () => import('./features/products/product-attributes/product-attributes.component').then(m => m.ProductAttributesComponent)

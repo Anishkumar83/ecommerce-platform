@@ -103,7 +103,7 @@ public class ShopServiceImpl implements ShopService {
                 if (possible.isEmpty() ? size != null : !possible.contains(size)) {
                     throw ProductException.conflict((size == null ? p.getName() + " now comes in sizes." : p.getName() + " no longer comes in size " + size + ".") + " Remove it from your bag and choose again.");
                 }
-                if (line.expectedPrice() != null && p.getPrice().compareTo(line.expectedPrice()) != 0) {
+                if (line.expectedPrice() != null && p.getCurrentPrice().compareTo(line.expectedPrice()) != 0) {
                     throw ProductException.conflict("The price of " + p.getName() + " has changed. Check your bag and try again.");
                 }
                 if (!productRepository.adjustStock(p.getId(), size, -line.quantity(), user)) {
@@ -111,7 +111,7 @@ public class ShopServiceImpl implements ShopService {
                 }
                 productRepository.addMovement(p.getId(), size, ReferenceIdGenerator.generate(ReferenceIdPrefix.STOCK_MOVEMENT), -line.quantity(),
                         "SOLD", "Bought in the shop", user, request.sourceReference());
-                reserved.add(new ReservedLineResponse(p.getReferenceId(), p.getName(), p.getSku(), p.getPrice(), p.getCurrencyCode(), line.quantity(),
+                reserved.add(new ReservedLineResponse(p.getReferenceId(), p.getName(), p.getSku(), p.getCurrentPrice(), p.getCurrencyCode(), line.quantity(),
                         p.getSellerPartyReferenceId(), p.getSellerName(), images.getOrDefault(p.getId(), List.of()).stream().findFirst().orElse(null), size));
             }
         }
@@ -177,10 +177,11 @@ public class ShopServiceImpl implements ShopService {
 
     private static ShopProductResponse toResponse(Product p, List<String> images, List<ProductDetailResponse> details, List<ProductSizeResponse> sizes) {
         int stock = p.getStockQuantity();
-        return new ShopProductResponse(p.getReferenceId(), p.getName(), p.getDescription(), p.getPrice(), p.getCurrencyCode(), p.getCategoryReferenceId(),
+        return new ShopProductResponse(p.getReferenceId(), p.getName(), p.getDescription(), p.getCurrentPrice(), p.getCurrencyCode(), p.getCategoryReferenceId(),
                 p.getCategoryName(), p.getSellerPartyReferenceId(), p.getSellerName(), stock > 0, stock > 0 && stock <= p.getLowStockThreshold() ? stock : null,
                 Math.min(stock, MAX_PER_ORDER), images, p.getParentCategoryReferenceId(), p.getParentCategoryName(), details, p.getAudienceCode(),
                 sizes.stream().map(z -> new ShopProductResponse.Size(z.sizeCode(), z.stockQuantity() > 0,
-                        z.stockQuantity() > 0 && z.stockQuantity() <= LOW_IN_ONE_SIZE ? z.stockQuantity() : null, Math.min(z.stockQuantity(), MAX_PER_ORDER))).toList());
+                        z.stockQuantity() > 0 && z.stockQuantity() <= LOW_IN_ONE_SIZE ? z.stockQuantity() : null, Math.min(z.stockQuantity(), MAX_PER_ORDER))).toList(),
+                p.isOnDeal() ? p.getPrice() : null, p.isOnDeal() ? p.getDealEndsAt() : null);
     }
 }

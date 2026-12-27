@@ -1,5 +1,8 @@
 package com.ecommerce.platform.product.service;
 
+import java.time.Instant;
+import com.ecommerce.platform.product.dto.request.SaveDealRequest;
+import com.ecommerce.platform.product.util.ImageTypes;
 import java.math.RoundingMode;
 import com.ecommerce.platform.product.dto.response.ProductSizeResponse;
 import com.ecommerce.platform.product.domain.ProductRules;
@@ -85,6 +88,7 @@ public class ProductServiceImpl implements ProductService {
         }
         String oldPrice = priceOf(product);
         Category category = apply(request, requireSeller(product.getSellerPartyReferenceId()), product);
+        requireRoomForDeal(product);
         boolean categoryChanged = !category.getReferenceId().equals(product.getCategoryReferenceId());
         product.setVersion(request.getVersion());
         productRepository.update(product);
@@ -96,6 +100,52 @@ public class ProductServiceImpl implements ProductService {
         boolean samePrice = oldPrice.equals(priceOf(product));
         remember(product, samePrice ? "UPDATED" : "PRICE_CHANGED", samePrice ? null : oldPrice + " → " + priceOf(product));
         return getDetail(product.getReferenceId());
+    }
+
+    /** A deal has to stay cheaper than the ordinary price. */
+    private static void requireRoomForDeal(Product product) {
+        if (product.getDealPrice() != null && product.getDealPrice().compareTo(product.getPrice()) >= 0) {
+            throw ProductException.conflict("This product has a deal price of " + product.getDealPrice() + ". The price has to be higher, or the deal has to end first.");
+        }
+    }
+
+    @Override
+    public List<ProductResponse> getDeals() {
+        List<Product> found = productRepository.findDeals();
+        return found.stream().map(responder(found)).toList();
+    }
+
+    @Override
+    @Transactional
+    public ProductResponse saveDeal(SaveDealRequest request) {
+        Product product = requireProduct(request.referenceId());
+        Instant starts = request.startsAt() == null ? Instant.now() : request.startsAt();
+        if (!request.endsAt().isAfter(starts) || !request.endsAt().isAfter(Instant.now())) {
+            throw ProductException.invalid("The deal has to end after it starts, and not in the past.");
+        }
+        if (request.price().compareTo(product.getPrice()) >= 0) {
+            throw ProductException.invalid("The deal price has to be lower than the ordinary price of " + priceOf(product) + ".");
+        }
+        product.setDealPrice(request.price());
+        product.setDealStartsAt(starts);
+        product.setDealEndsAt(request.endsAt());
+        productRepository.updateDeal(product, Caller.current().subject(), request.version());
+        remember(product, "DEAL_SET", request.price().setScale(2, RoundingMode.HALF_UP) + " instead of " + priceOf(product));
+        return getDetail(product.getReferenceId());
+    }
+
+    @Override
+    @Transactional
+    public ProductResponse removeDeal(String referenceId) {
+        Product product = requireProduct(referenceId);
+        if (product.getDealPrice() != null) {
+            product.setDealPrice(null);
+            product.setDealStartsAt(null);
+            product.setDealEndsAt(null);
+            productRepository.updateDeal(product, Caller.current().subject(), product.getVersion());
+            remember(product, "DEAL_REMOVED", null);
+        }
+        return getDetail(referenceId);
     }
 
     private static String priceOf(Product product) {
@@ -254,7 +304,7 @@ public class ProductServiceImpl implements ProductService {
     @Transactional
     public ProductResponse addImage(String referenceId, byte[] content) {
         Product product = requireProduct(referenceId);
-        String type = imageType(content);
+        String type = ImageTypes.of(content);
         if (type == null) {
             throw ProductException.invalid("Choose a JPEG, PNG or WebP picture.");
         }
@@ -295,21 +345,6 @@ public class ProductServiceImpl implements ProductService {
         return productImageRepository.findReferences(List.of(product.getId())).getOrDefault(product.getId(), List.of());
     }
 
-    /** Goes by the first bytes, because a file name or a declared type can claim anything. */
-    private static String imageType(byte[] b) {
-        if (b.length < 12) {
-            return null;
-        }
-        if ((b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF) {
-            return "image/jpeg";
-        }
-        if ((b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G') {
-            return "image/png";
-        }
-        boolean webp = b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F' && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P';
-        return webp ? "image/webp" : null;
-    }
-
     /** Null for staff, who see every seller. */
     private Set<String> visibleSellers() {
         return Caller.current().has(ALL_PRODUCTS) ? null
@@ -347,6 +382,7 @@ public class ProductServiceImpl implements ProductService {
         return new ProductResponse(p.getReferenceId(), p.getSellerPartyReferenceId(), p.getSellerName(), p.getCategoryReferenceId(), p.getCategoryName(),
                 p.getSku(), p.getName(), p.getDescription(), p.getPrice(), p.getCurrencyCode(), p.getStockQuantity(), p.getLowStockThreshold(), stock,
                 p.getStatusCode(), p.getVersion(), p.getCreatedAt(), p.getUpdatedAt(), p.getUpdatedBy(), images,
-                p.getParentCategoryReferenceId(), p.getParentCategoryName(), details, p.getAudienceCode(), sizes);
+                p.getParentCategoryReferenceId(), p.getParentCategoryName(), details, p.getAudienceCode(), sizes,
+                p.getDealPrice(), p.getDealStartsAt(), p.getDealEndsAt());
     }
 }

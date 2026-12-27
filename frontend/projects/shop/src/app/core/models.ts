@@ -20,6 +20,9 @@ export interface Product {
   parentCategoryReferenceId?: string | null;
   parentCategoryName?: string | null;
   details?: ProductDetail[];
+  /** What it costs without the deal. Null when there is none, like the time it ends. */
+  ordinaryPrice?: number | null;
+  dealEndsAt?: string | null;
   /** Null when it does not matter, as for a lamp. */
   audienceCode?: Audience | null;
   /** Smallest first. Without any, the product comes as it is. */
@@ -35,14 +38,43 @@ export interface ProductDetail { attributeReferenceId: string; name: string; opt
 export interface Category { referenceId: string; name: string; count: number; children: Category[]; audienceCode?: 'WOMEN' | 'MEN' | null; related?: Related[] }
 /** Another main category with something for the same people, such as shoes for men. */
 export interface Related { referenceId: string; name: string; count: number }
-export type Sort = 'NEWEST' | 'PRICE_LOW' | 'PRICE_HIGH';
-export interface ProductFilter { query?: string; categoryReferenceId?: string; inStockOnly?: boolean; optionReferenceIds?: string[]; minPrice?: number; maxPrice?: number }
+export type Sort = 'NEWEST' | 'TRENDING' | 'PRICE_LOW' | 'PRICE_HIGH';
+export interface ProductFilter { query?: string; categoryReferenceId?: string; inStockOnly?: boolean; optionReferenceIds?: string[]; minPrice?: number; maxPrice?: number; dealsOnly?: boolean }
 export interface ProductSearch extends ProductFilter { sort?: Sort; page?: number; size?: number }
 
 export interface FacetOption { referenceId: string; name: string; colorHex: string | null; count: number }
 export interface Facet { referenceId: string; name: string; options: FacetOption[] }
 /** What can be chosen, and how many products each choice gives. Prices are null when there are several currencies. */
 export interface Facets { minPrice: number | null; maxPrice: number | null; currencyCode: string | null; attributes: Facet[] }
+
+export type Side = 'LEFT' | 'CENTER' | 'RIGHT';
+export interface BannerCard {
+  imageReferenceId: string;
+  alt?: string;
+  headline?: string;
+  text?: string;
+  button?: string;
+  align?: Side;
+  ink?: 'LIGHT' | 'DARK';
+  /** The side of the picture that stays visible on narrow screens. */
+  focus?: Side;
+  linkType?: 'CATEGORY' | 'OPTION' | 'PRODUCT' | 'SEARCH' | 'DEALS';
+  linkTarget?: string;
+}
+export type SectionKind = 'BANNERS' | 'TILES' | 'PRODUCTS' | 'CATEGORIES' | 'STORIES' | 'PROMISES' | 'COLOURS' | 'GLANCE';
+/** One part of the front page, as staff have set it up. */
+export interface HomeSection {
+  referenceId: string;
+  kindCode: SectionKind;
+  title: string | null;
+  subtitle: string | null;
+  content: {
+    width?: 'FULL' | 'PAGE'; height?: number; perView?: number; autoplay?: boolean; seconds?: number; effect?: 'SLIDE' | 'FADE';
+    source?: 'NEWEST' | 'TRENDING' | 'DEALS' | 'CATEGORY' | 'OPTION' | 'PICKED'; categoryReferenceId?: string; optionReferenceId?: string;
+    layout?: 'RAIL' | 'GRID'; categoryReferenceIds?: string[]; cards?: BannerCard[];
+  };
+  products: Product[] | null;
+}
 
 export interface Address {
   recipientName: string;

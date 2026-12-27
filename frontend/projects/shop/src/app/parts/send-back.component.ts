@@ -59,19 +59,19 @@ import { QuantityComponent } from './quantity.component';
   `,
   styles: [
     `
-      :host { display: grid; gap: var(--space-5); padding: var(--space-8); background: var(--bg-inset); animation: unfold 620ms var(--drape); }
+      :host { display: grid; gap: var(--space-4); padding: var(--space-5); background: var(--bg-inset); animation: unfold 620ms var(--drape); }
       @keyframes unfold { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0); } }
-      .segmented { background: var(--bg-surface); } .segmented button { flex: 1; min-height: 50px; padding-inline: var(--space-5); font-size: 1rem; } .segmented button:disabled { color: var(--text-muted); cursor: default; }
+      .segmented { background: var(--bg-surface); } .segmented button { flex: 1; min-height: 42px; padding-inline: var(--space-4); font-size: var(--font-size-md); } .segmented button:disabled { color: var(--text-muted); cursor: default; }
       li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-6); padding: var(--space-3); border-bottom: 1px solid var(--border-default); transition: background 260ms; }
       li.on { background: var(--bg-surface); }
       li > label { display: flex; align-items: center; gap: var(--space-4); min-width: 0; flex: 1 1 260px; cursor: pointer; }
-      input[type='checkbox'] { flex: none; width: 22px; height: 22px; accent-color: var(--color-primary); }
-      shop-picture { flex: none; width: 60px; } small { display: block; color: var(--text-muted); font-size: var(--font-size-md); }
+      input[type='checkbox'] { flex: none; width: 18px; height: 18px; accent-color: var(--color-primary); }
+      shop-picture { flex: none; width: 44px; } small { display: block; color: var(--text-muted); font-size: var(--font-size-sm); }
       .how { display: flex; align-items: center; gap: var(--space-4); animation: come 380ms var(--swift); }
       @keyframes come { from { opacity: 0; transform: translateX(24px); } }
       .to { display: flex; align-items: center; gap: var(--space-3); white-space: nowrap; } .to select { width: 150px; }
       textarea { height: auto; padding-block: 12px; }
-      .worth { display: flex; align-items: baseline; justify-content: space-between; max-width: none; padding-top: var(--space-4); border-top: 1px solid var(--border-default); } .worth b { font: 400 2rem/1 var(--font-display); }
+      .worth { display: flex; align-items: baseline; justify-content: space-between; max-width: none; padding-top: var(--space-4); border-top: 1px solid var(--border-default); } .worth b { font: 400 1.4rem/1.1 var(--font-display); }
       .act { display: flex; flex-wrap: wrap; gap: var(--space-3); }
       @media (max-width: 640px) { :host { padding: var(--space-5) var(--space-4); margin-inline: calc(-1 * var(--space-4)); } .act .btn { flex: 1 1 100%; } }
     `,

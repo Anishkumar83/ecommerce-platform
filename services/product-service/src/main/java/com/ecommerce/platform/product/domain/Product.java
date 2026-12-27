@@ -30,6 +30,9 @@ public class Product {
     private String description;
     private BigDecimal price;
     private String currencyCode;
+    private BigDecimal dealPrice; // Null, like its times, when there is no deal
+    private Instant dealStartsAt;
+    private Instant dealEndsAt;
     private Integer stockQuantity;
     private Integer lowStockThreshold;
     private String statusCode; // DRAFT, ACTIVE, ARCHIVED
@@ -39,4 +42,14 @@ public class Product {
     private Instant updatedAt;
     private String createdBy;
     private String updatedBy;
+
+    public boolean isOnDeal() {
+        Instant now = Instant.now();
+        return dealPrice != null && !dealStartsAt.isAfter(now) && dealEndsAt.isAfter(now);
+    }
+
+    /** What a customer pays right now. */
+    public BigDecimal getCurrentPrice() {
+        return isOnDeal() ? dealPrice : price;
+    }
 }

@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiResponse, PageDto } from '../models/api-response.model';
 import {
-  Attribute, CategoryAttribute, Product, ProductCategory, ProductSearchRequest, ProductSeller, ProductStats, SaveAttributeRequest,
+  Attribute, CategoryAttribute, HomeSection, Product, ProductCategory, ProductSearchRequest, ProductSeller, ProductStats, SaveAttributeRequest, SaveHomeSection,
   SaveCategoryRequest, SaveProductRequest, StockMovement,
 } from '../models/product.models';
 
@@ -84,5 +84,41 @@ export class ProductService {
 
   saveAttribute(request: SaveAttributeRequest) {
     return this.post<Attribute>('attribute/save', request);
+  }
+
+  getHome() {
+    return this.post<HomeSection[]>('home/list');
+  }
+
+  saveHomeSection(section: SaveHomeSection) {
+    return this.post<HomeSection>('home/save', section);
+  }
+
+  /** Every section, from top to bottom. */
+  orderHome(referenceIds: string[]) {
+    return this.post<HomeSection[]>('home/order', { referenceIds });
+  }
+
+  deleteHomeSection(referenceId: string) {
+    return this.post<void>('home/delete', { referenceId });
+  }
+
+  /** Answers with the reference of the picture. */
+  uploadHomeImage(file: Blob) {
+    const form = new FormData();
+    form.set('file', file, 'picture');
+    return this.post<string>('home/image', form);
+  }
+
+  getDeals() {
+    return this.post<Product[]>('deal/list');
+  }
+
+  saveDeal(product: Product, price: number, startsAt: string | null, endsAt: string) {
+    return this.post<Product>('deal/save', { referenceId: product.referenceId, version: product.version, price, startsAt, endsAt });
+  }
+
+  removeDeal(referenceId: string) {
+    return this.post<Product>('deal/remove', { referenceId });
   }
 }

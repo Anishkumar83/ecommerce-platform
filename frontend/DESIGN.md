@@ -96,12 +96,13 @@ Global classes: `.page .panel .panel-head .panel-body .panel-foot .row-list .fac
 
 `projects/shop` has its own face and shares only token names, form controls and icons with the back office. Its values are in `projects/shop/src/styles.scss`.
 
-- **Colour:** bordeaux acts (buttons, links, focus). Powder blue is the calm second colour and always carries dark text. Deep wine is for the hero, the footer and the opening curtain. Everything else is white, so the pictures carry the colour.
-- **Shape:** sharp corners everywhere. Only round icon buttons (`.round`) are round. Pictures are 3:4.
+- **Colour:** bordeaux acts (buttons, links, focus). Powder blue is the calm second colour and always carries dark text. Deep wine is for the footer, the lookbook and the opening curtain. Everything else is white, so the pictures carry the colour.
+- **Size:** a catalogue, not a poster. Text is 13 to 14px, page headings at most 30px, and only a banner headline may reach 40px. Products stand six in a row, five beside the filters, two on a phone. A banner never takes more than half of the screen. Fields and buttons grow where people use fingers.
+- **Shape:** sharp corners everywhere. Only round icon buttons (`.round`) are round. Product pictures are 3:4, occasions 8:5, categories square.
 - **Type:** Bodoni Moda for headings, totals and the name of the shop. Hanken Grotesk for everything else.
 - **Motion:** each movement answers something: a press ripples, a chosen picture travels to the next page, an added product drops into the bag. All of it stops under `prefers-reduced-motion`, and nothing waits for it.
 - **Name:** in `core/brand.ts` and `index.html`.
-- **Honest:** no invented reviews, discounts, countdowns or "others are looking at this". Stock and prices are real.
+- **Honest:** no invented reviews, discounts, countdowns or "others are looking at this". Stock and prices are real. A struck-out price and a countdown only come from a deal that is set, and is charged, in the back office. "Trending" only means bought.
 
 ## Words
 

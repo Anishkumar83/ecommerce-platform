@@ -31,19 +31,19 @@ const MOST = 22;
   styles: [
     `
       :host { display: block; }
-      .skeleton-box, ul { height: clamp(380px, 46vw, 600px); }
+      .skeleton-box, ul { height: 280px; }
       ul { display: flex; gap: 3px; }
-      li { flex: 1 1 0; min-width: 0; overflow: hidden; background: var(--shade); transition: flex-grow 640ms var(--swift); animation: grow 800ms calc(var(--i) * 28ms) var(--swift) backwards; }
-      li.open { flex-grow: 9; }
+      li { flex: 1 1 0; min-width: 0; overflow: hidden; background: var(--shade); transition: flex 520ms var(--swift); animation: grow 800ms calc(var(--i) * 28ms) var(--swift) backwards; }
+      li.open { flex: 0 0 215px; }
       a { position: relative; display: block; height: 100%; }
-      shop-picture { position: absolute; inset: 0 0 14px; aspect-ratio: auto; background: var(--shade); }
-      span { position: absolute; inset: auto 0 14px; display: grid; min-width: 260px; padding: 80px var(--space-5) var(--space-4); background: linear-gradient(transparent, rgba(29, 8, 18, 0.78)); color: #fff; opacity: 0; transition: opacity 260ms; }
+      shop-picture { position: absolute; inset: 0 0 8px; aspect-ratio: auto; background: var(--shade); }
+      span { position: absolute; inset: auto 0 8px; display: grid; min-width: 200px; padding: 50px var(--space-4) var(--space-3); background: linear-gradient(transparent, rgba(29, 8, 18, 0.78)); color: #fff; opacity: 0; transition: opacity 260ms; }
       .open span { opacity: 1; transition-delay: 220ms; }
-      b { font: 400 1.5rem/1.15 var(--font-display); } small { margin-top: 4px; font-size: 1rem; }
+      b { font: 400 1.1rem/1.2 var(--font-display); } small { margin-top: 2px; font-size: var(--font-size-sm); }
       @keyframes grow { from { transform: translateY(100%); } }
       @media (max-width: 860px) {
         ul { overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--space-4)); padding-inline: var(--space-4); }
-        li { flex: none; width: 46px; transition: width 560ms var(--swift); } li.open { width: 270px; }
+        li { flex: none; width: 36px; transition: width 560ms var(--swift); } li.open { flex: none; width: 200px; }
       }
     `,
   ],

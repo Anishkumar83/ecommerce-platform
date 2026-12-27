@@ -15,6 +15,7 @@ public record ProductResponse(
         int stockQuantity, int lowStockThreshold, String stockState, String statusCode, Long version,
         Instant createdAt, Instant updatedAt, String updatedBy, List<String> imageReferences,
         String parentCategoryReferenceId, String parentCategoryName, List<ProductDetailResponse> details,
-        String audienceCode, List<ProductSizeResponse> sizes
+        String audienceCode, List<ProductSizeResponse> sizes,
+        BigDecimal dealPrice, Instant dealStartsAt, Instant dealEndsAt
 ) {
 }

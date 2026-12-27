@@ -192,4 +192,21 @@ class ShopIntegrationTest extends AbstractIntegrationTest {
         }
         assertEquals("MEN", jdbc.queryForObject("SELECT audience_code FROM product.product WHERE reference_id = 'PRD-DEMO-13'", String.class));
     }
+
+    @Test
+    void theDemoFrontPageIsFilledOnceAndThenLeftAlone() {
+        jdbc.update("DELETE FROM product.home_section");
+        jdbc.update("DELETE FROM product.product_attribute_option WHERE option_id IN (SELECT id FROM product.attribute_option WHERE reference_id LIKE 'POPT-OCCASION-%')");
+        jdbc.update("DELETE FROM product.attribute_option WHERE reference_id LIKE 'POPT-OCCASION-%'");
+        jdbc.update("DELETE FROM product.category_attribute WHERE attribute_id IN (SELECT id FROM product.attribute WHERE reference_id = 'PATT-OCCASION')");
+        jdbc.update("DELETE FROM product.attribute WHERE reference_id = 'PATT-OCCASION'");
+        seeder.run();
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM product.product_attribute_option po JOIN product.attribute_option o ON o.id = po.option_id "
+                + "JOIN product.product p ON p.id = po.product_id WHERE p.reference_id = 'PRD-DEMO-91' AND o.reference_id = 'POPT-OCCASION-OFFICE'", Integer.class));
+        assertEquals(9, jdbc.queryForObject("SELECT COUNT(*) FROM product.home_section", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM product.home_section WHERE reference_id LIKE 'HOME-START-%'", Integer.class));
+        jdbc.update("DELETE FROM product.home_section WHERE kind_code <> 'PROMISES'");
+        seeder.run();
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM product.home_section", Integer.class));
+    }
 }

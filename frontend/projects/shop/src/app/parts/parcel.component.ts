@@ -15,7 +15,7 @@ import { Component } from '@angular/core';
   `,
   styles: [
     `
-      :host { display: block; width: 190px; }
+      :host { display: block; width: 110px; }
       svg { width: 100%; overflow: visible; }
       .box { fill: var(--color-primary); } .lid { fill: var(--color-primary-hover); transform-origin: 26px 86px; animation: close 800ms 200ms var(--drape) backwards; }
       .box { animation: land 600ms var(--swift) backwards; }

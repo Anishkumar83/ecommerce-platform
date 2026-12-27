@@ -31,14 +31,14 @@ import { PictureComponent } from './product-picture.component';
   styles: [
     `
       :host { display: block; }
-      :host(.split) { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 3fr); gap: var(--space-10); min-height: 330px; }
+      :host(.split) { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 620px); gap: var(--space-10); min-height: 220px; }
       ul { align-self: start; } .long { columns: 2; }
       li { break-inside: avoid; animation: letters 520ms calc(var(--i) * 35ms) var(--swift) backwards; }
-      li a { display: block; padding-block: 5px; color: var(--text-primary); font: 400 1.65rem/1.2 var(--font-display); transition: color 200ms, padding-left 460ms var(--swift); }
-      li a:hover, li .on { padding-left: var(--space-4); color: var(--color-primary); }
-      .more a { color: var(--text-secondary); font-size: 1.25rem; } .more.first { margin-top: var(--space-3); }
-      .all { margin-top: var(--space-3); } .all a { font: 500 1rem/1.6 var(--font-family); text-decoration: underline; text-underline-offset: 5px; }
-      .pictures { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-4); align-content: start; }
+      li a { display: block; padding-block: 5px; color: var(--text-primary); font: 450 0.875rem/1.45 var(--font-family); transition: color 200ms, padding-left 460ms var(--swift); }
+      li a:hover, li .on { padding-left: var(--space-2); color: var(--color-primary); }
+      .more a { color: var(--text-muted); } .more.first { margin-top: var(--space-3); }
+      .all { margin-top: var(--space-3); } .all a { font: 550 0.8125rem/1.6 var(--font-family); text-decoration: underline; text-underline-offset: 5px; }
+      .pictures { display: grid; grid-template-columns: repeat(6, minmax(0, 150px)); gap: var(--space-3); font-size: var(--font-size-sm); align-content: start; }
       :host(.split) .pictures { grid-template-columns: repeat(4, minmax(0, 1fr)); }
       .pictures a { color: var(--text-primary); line-height: 1.3; animation: draw 620ms calc(var(--i) * 55ms) var(--drape) backwards; }
       .pictures span { display: block; margin-top: var(--space-2); }

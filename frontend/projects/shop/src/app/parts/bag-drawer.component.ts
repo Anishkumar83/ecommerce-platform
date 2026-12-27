@@ -48,8 +48,8 @@ import { QuantityComponent } from './quantity.component';
   styles: [
     `
       :host { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-      .lines { flex: 1; overflow-y: auto; padding-inline: var(--space-6); }
-      li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--space-4); padding-block: var(--space-5); border-bottom: 1px solid var(--border-subtle); animation: line-in 480ms var(--swift) backwards; }
+      .lines { flex: 1; overflow-y: auto; padding-inline: var(--space-5); }
+      li { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: var(--space-2); padding-block: var(--space-4); border-bottom: 1px solid var(--border-subtle); animation: line-in 480ms var(--swift) backwards; }
       li:nth-child(2) { animation-delay: 60ms; } li:nth-child(3) { animation-delay: 120ms; } li:nth-child(n + 4) { animation-delay: 180ms; }
       li.leaving { animation: line-out 280ms ease-in forwards; }
       li > div { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
@@ -57,11 +57,11 @@ import { QuantityComponent } from './quantity.component';
       .size { color: var(--text-secondary); font-size: var(--font-size-md); }
       .act { display: flex; align-items: center; gap: var(--space-4); margin-top: auto; }
       .act shop-quantity { zoom: 0.8; }
-      .foot { display: grid; gap: var(--space-3); padding: var(--space-5) var(--space-6) var(--space-6); border-top: 1px solid var(--border-default); }
+      .foot { display: grid; gap: var(--space-3); padding: var(--space-4) var(--space-5) var(--space-5); border-top: 1px solid var(--border-default); }
       .foot p { display: flex; align-items: baseline; justify-content: space-between; max-width: none; }
-      .foot .price { font-size: 1.5rem; }
+      .foot .price { font-size: 1.125rem; }
       .empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-5); padding: var(--space-6); }
-      @keyframes line-in { from { opacity: 0; transform: translateX(40px); } }
+      @keyframes line-in { from { opacity: 0; transform: translateX(24px); } }
       @keyframes line-out { to { opacity: 0; transform: translateX(60px); } }
     `,
   ],

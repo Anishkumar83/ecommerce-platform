@@ -24,6 +24,12 @@ public interface ProductRepository {
 
     void updateStatus(Long id, String statusCode, String updatedBy, Long expectedVersion);
 
+    /** Saves the deal price and its times, or takes them away when they are null. */
+    void updateDeal(Product product, String updatedBy, Long expectedVersion);
+
+    /** Products with a deal: running and coming ones first, then those that are over. */
+    List<Product> findDeals();
+
     Optional<Product> findByReferenceId(String referenceId);
 
     boolean skuTaken(String sellerPartyReferenceId, String sku, Long exceptId);

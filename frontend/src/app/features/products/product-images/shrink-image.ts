@@ -1,10 +1,10 @@
 const MAX_SIDE = 1600;
 
 /** Phone photos are far larger than any page shows them. Sends them at a sensible size, so pages stay fast. */
-export async function shrinkImage(file: Blob): Promise<Blob> {
+export async function shrinkImage(file: Blob, max = MAX_SIDE): Promise<Blob> {
   const picture = await createImageBitmap(file);
   try {
-    const { width, height } = fit(picture.width, picture.height);
+    const { width, height } = fit(picture.width, picture.height, max);
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;

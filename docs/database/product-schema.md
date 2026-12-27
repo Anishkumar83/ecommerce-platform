@@ -60,6 +60,7 @@ The options chosen for a product. Replaced as a whole when the product is saved,
 | `price` | NUMERIC(12,2) | More than zero |
 | `currency_code` | CHAR(3) | |
 | `stock_quantity` | INTEGER | Never below zero. For a product with sizes, always the sum of `product_size` |
+| `deal_price`, `deal_starts_at`, `deal_ends_at` | NUMERIC(12,2), TIMESTAMPTZ | What customers pay between the two times. Lower than `price`; all three or none |
 | `audience_code` | VARCHAR(10) | `WOMEN`, `MEN`, `UNISEX`, or null when it does not matter |
 | `low_stock_threshold` | INTEGER | At this level or below, the product counts as running low |
 | `status_code` | VARCHAR(30) | `DRAFT`, `ACTIVE` (on sale), `ARCHIVED` |
@@ -104,3 +105,11 @@ One row per size a product comes in. Products without sizes have none.
 ## `product_event`
 
 Append-only: who changed a product and how. `event_code` is `CREATED`, `UPDATED`, `PRICE_CHANGED`, `PUT_ON_SALE`, `TAKEN_OFF_SALE`, `ARCHIVED`, `RESTORED`, `PICTURE_ADDED` or `PICTURE_REMOVED`; `detail` holds the old and new price. Stock changes are in `stock_movement`.
+
+## `home_section`
+
+One part of the front page of the shop, in `sort_order`. `kind_code` is `BANNERS`, `TILES`, `PRODUCTS`, `CATEGORIES`, `STORIES`, `PROMISES`, `COLOURS` or `GLANCE`. `content` (JSONB) holds what depends on the kind; its shape and limits are in `HomeContent.java`. Customers see it while `active_code` is `ACTV` and now lies between `starts_at` and `ends_at`, where null means no limit.
+
+## `shop_image`
+
+Pictures of the front page. A picture that no section mentions is deleted a day after its upload, at the next change of the page.

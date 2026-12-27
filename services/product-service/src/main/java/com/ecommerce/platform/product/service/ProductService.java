@@ -1,5 +1,6 @@
 package com.ecommerce.platform.product.service;
 
+import com.ecommerce.platform.product.dto.request.SaveDealRequest;
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.product.dto.request.AdjustStockRequest;
 import com.ecommerce.platform.product.dto.request.ProductImageRequest;
@@ -42,4 +43,11 @@ public interface ProductService {
 
     /** Who the caller may add products for. */
     List<SellerResponse> getSellers(String query);
+
+    /** Products with a deal, also those that have not started or are over. */
+    List<ProductResponse> getDeals();
+
+    ProductResponse saveDeal(SaveDealRequest request);
+
+    ProductResponse removeDeal(String referenceId);
 }
