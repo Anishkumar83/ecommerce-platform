@@ -1,5 +1,7 @@
 package com.ecommerce.platform.identity.service;
 
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionSynchronization;
 import com.ecommerce.platform.data.pagination.PageRequest;
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.identity.constants.ReferenceIdPrefix;
@@ -44,8 +46,25 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public UserResponse createUser(CreateUserRequest request) {
-        String username = request.getUsername().trim().toLowerCase();
-        String email = request.getEmail().trim().toLowerCase();
+        passwordService.validatePasswordPolicy(request.getPassword());
+        return create(request.getUsername().trim().toLowerCase(), request.getEmail().trim().toLowerCase(),
+                passwordService.hashPassword(request.getPassword()), request.isEmailVerified());
+    }
+
+    private static void afterCommit(Runnable action) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            action.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                action.run();
+            }
+        });
+    }
+
+    private UserResponse create(String username, String email, String passwordHash, boolean emailVerified) {
         log.info("Creating user: username={}, email={}", username, email);
 
         if (userRepository.existsByUsername(username)) {
@@ -57,9 +76,6 @@ public class UserServiceImpl implements UserService {
             throw new ResourceAlreadyExistsException("User", "email", email);
         }
 
-        passwordService.validatePasswordPolicy(request.getPassword());
-        String passwordHash = passwordService.hashPassword(request.getPassword());
-
         IamUser user = IamUser.builder()
                 .referenceId(ReferenceIdGenerator.generate(ReferenceIdPrefix.USER))
                 .username(username)
@@ -67,7 +83,7 @@ public class UserServiceImpl implements UserService {
                 .passwordHash(passwordHash)
                 .statusCode("ACTIVE")
                 .activeCode("ACTV")
-                .emailVerified(request.isEmailVerified())
+                .emailVerified(emailVerified)
                 .failedLoginCount(0)
                 .version(0L)
                 .createdAt(Instant.now())
@@ -80,8 +96,9 @@ public class UserServiceImpl implements UserService {
         passwordService.recordPasswordHistory(saved.getId(), passwordHash);
 
         if (auditService != null) {
-            auditService.logAuthEvent(saved.getId(), saved.getReferenceId(), "CREATE_USER", "SUCCESS",
-                    "SYSTEM", "SYSTEM", "User created: " + username);
+            // The history is saved in a transaction of its own, which cannot see the user before this one is committed.
+            afterCommit(() -> auditService.logAuthEvent(saved.getId(), saved.getReferenceId(), "CREATE_USER", "SUCCESS",
+                    "SYSTEM", "SYSTEM", "User created: " + username));
         }
 
         return mapToResponse(saved, List.of());
@@ -97,7 +114,8 @@ public class UserServiceImpl implements UserService {
                 pageRequest,
                 request.getSearchText(),
                 request.getStatusCode(),
-                request.getActiveCode()
+                request.getActiveCode(),
+                request.getRoleCode()
         );
 
         return users.map(user -> {
@@ -180,6 +198,16 @@ public class UserServiceImpl implements UserService {
             return roleService.getRolesForUserReferenceId(request.getUserReferenceId().trim());
         }
         return List.of();
+    }
+
+    @Override
+    @Transactional
+    public void registerCustomer(String confirmedEmail, String passwordHash) {
+        UserResponse created = create(confirmedEmail, confirmedEmail, passwordHash, true);
+        IamUser user = userRepository.findByReferenceId(created.getReferenceId()).orElseThrow();
+        IamRole customer = roleRepository.findByCode("CUSTOMER")
+                .orElseThrow(() -> new IllegalStateException("The CUSTOMER role is missing"));
+        roleRepository.assignRoleToUser(user.getId(), customer.getId(), "SELF");
     }
 
     @Override

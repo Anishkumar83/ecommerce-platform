@@ -1,5 +1,7 @@
 package com.ecommerce.platform.party.security;
 
+import com.ecommerce.platform.web.security.Caller;
+import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -18,9 +20,8 @@ import java.io.IOException;
  * Requires a valid platform JWT (a user token forwarded by the frontend, or a service
  * token minted by ServiceTokenIssuer) on every request except actuator probes. Prior to
  * this filter, party-service accepted any request from anyone who could reach its port
- * -- see docs/adr/README.md ADR-0004 and docs/GAPS_AND_IMPROVEMENTS.md item A1. This
- * service does not do permission-based authorization of its own (only identity-service
- * does), so any signed, unexpired token is sufficient to pass this gate.
+ * -- see docs/adr/README.md ADR-0004 and docs/GAPS_AND_IMPROVEMENTS.md item A1. It also
+ * records the {@link Caller}, whose permissions PermissionInterceptor checks on every endpoint.
  */
 @Slf4j
 @Component
@@ -47,6 +48,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     "{\"success\":false,\"code\":\"UNAUTHENTICATED\",\"message\":\"Missing or invalid bearer token\"}");
             return;
         }
+        Claims claims = jwtValidator.parse(token);
+        request.setAttribute(Caller.ATTRIBUTE,
+                Caller.of(claims.getSubject(), claims.get("userReferenceId"), claims.get("roles"), claims.get("permissions")));
         filterChain.doFilter(request, response);
     }
 

@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { PartySearchRequest, PartySummary } from '../../../core/models/party.models';
 import { NotificationService } from '../../../core/services/notification.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { PartyService } from '../../../core/services/party.service';
 import { DataTableComponent, TableColumn } from '../../../shared/components/data-table/data-table.component';
 import { FilterBarComponent } from '../../../shared/components/filter-bar/filter-bar.component';
@@ -37,22 +38,15 @@ import { kycLabel, PARTY_ROLES, PARTY_STATUSES, statusLabel, typeLabel } from '.
     <div class="page">
       <app-page-header
         [title]="organizationsOnly ? 'Organizations' : 'People and organizations'"
-        subtitle="Everyone the platform does business with, and the roles they hold."
+        [subtitle]="auth.hasPermission('PARTY_ALL') ? 'Everyone the platform does business with, and the roles they hold.' : 'The people and organizations linked to your account.'"
       >
-        <a routerLink="/party/people/create" class="btn btn-primary">
-          <app-icon name="plus" />
-          Add party
-        </a>
+        @if (auth.hasPermission('PARTY_CREATE')) {
+          <a routerLink="/party/people/create" class="btn btn-primary">
+            <app-icon name="plus" />
+            Add party
+          </a>
+        }
       </app-page-header>
-
-      @if (!isPlatformAdmin() && userPartyRef()) {
-        <div class="notice">
-          <span>
-            You see your own organization (<span class="font-mono">{{ userPartyRef() }}</span
-            >) and the parties linked to it.
-          </span>
-        </div>
-      }
 
       @if (loadError()) {
         <div class="notice notice-danger flex-wrap items-center justify-between" role="alert">
@@ -157,6 +151,7 @@ import { kycLabel, PARTY_ROLES, PARTY_STATUSES, statusLabel, typeLabel } from '.
               }
               @case ('actions') {
                 <span class="flex justify-end">
+                  @if (auth.hasPermission('PARTY_ROLE_ASSIGN') && auth.hasPermission('PARTY_ALL')) {
                   <button
                     type="button"
                     class="btn-icon"
@@ -166,6 +161,8 @@ import { kycLabel, PARTY_ROLES, PARTY_STATUSES, statusLabel, typeLabel } from '.
                   >
                     <app-icon name="roles" />
                   </button>
+                  }
+                  @if (auth.hasPermission('PARTY_UPDATE') && auth.hasPermission('PARTY_ALL')) {
                   <button
                     type="button"
                     class="btn-icon"
@@ -175,6 +172,7 @@ import { kycLabel, PARTY_ROLES, PARTY_STATUSES, statusLabel, typeLabel } from '.
                   >
                     <app-icon name="lock" />
                   </button>
+                  }
                 </span>
               }
             }
@@ -261,6 +259,7 @@ import { kycLabel, PARTY_ROLES, PARTY_STATUSES, statusLabel, typeLabel } from '.
   ],
 })
 export class PartyListComponent implements OnInit {
+  readonly auth = inject(AuthService);
   private readonly partyService = inject(PartyService);
   private readonly notification = inject(NotificationService);
   private readonly router = inject(Router);
@@ -274,9 +273,6 @@ export class PartyListComponent implements OnInit {
 
   /** /party/organizations is this list, opened with the type filter set. */
   readonly organizationsOnly = this.route.snapshot.routeConfig?.path === 'organizations';
-
-  readonly isPlatformAdmin = computed(() => this.partyService.isPlatformAdmin());
-  readonly userPartyRef = signal<string | null>(null);
 
   readonly parties = signal<PartySummary[]>([]);
   readonly loading = signal<boolean>(true);
@@ -324,17 +320,12 @@ export class PartyListComponent implements OnInit {
     if (params.has('role')) this.selectedRole.set(params.get('role')!);
     if (params.has('status')) this.selectedStatus.set(params.get('status')!);
 
-    this.partyService.getCurrentUserPartyReferenceId().subscribe((ref) => {
-      this.userPartyRef.set(ref);
-      this.loadParties();
-    });
+    this.loadParties();
   }
 
   loadParties(): void {
     this.loading.set(true);
     this.loadError.set('');
-
-    const userRef = this.userPartyRef() || this.partyService.currentUserPartyRef();
 
     const req: PartySearchRequest = {
       page: this.page(),
@@ -345,7 +336,6 @@ export class PartyListComponent implements OnInit {
       statusCode: this.selectedStatus() || undefined,
       sortBy: 'created_at',
       sortDirection: 'DESC',
-      linkedPartyReferenceId: !this.isPlatformAdmin() ? userRef || undefined : undefined,
     };
 
     this.partyService.searchParties(req).subscribe({

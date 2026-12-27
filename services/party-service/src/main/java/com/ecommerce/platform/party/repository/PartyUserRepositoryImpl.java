@@ -131,6 +131,13 @@ public class PartyUserRepositoryImpl implements PartyUserRepository {
     }
 
     @Override
+    public boolean isLinked(String userReferenceId, String partyReferenceId) {
+        String sql = "SELECT pu.* FROM party_mgmt.party_user pu JOIN party_mgmt.party p ON p.id = pu.party_id " +
+                "WHERE pu.user_reference_id = ? AND p.reference_id = ? AND pu.active_code = 'ACTV' AND pu.status_code = 'ACTIVE' LIMIT 1";
+        return !jdbcQueryExecutor.queryForList(sql, ROW_MAPPER, userReferenceId, partyReferenceId).isEmpty();
+    }
+
+    @Override
     public List<PartyUser> findByUserId(Long userId) {
         String sql = "SELECT * FROM party_mgmt.party_user WHERE user_id = ? AND active_code = 'ACTV' ORDER BY id ASC";
         return jdbcQueryExecutor.queryForList(sql, ROW_MAPPER, userId);

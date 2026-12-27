@@ -174,57 +174,50 @@ export class LoginComponent {
       name: 'Alice Partner',
       username: 'alice.partner',
       password: 'Partner@123',
-      organization: 'Partner Alpha',
+      organization: 'Global Retail Alliance',
       roleName: 'Partner administrator',
     },
     {
       name: 'Bob Partner',
       username: 'bob.partner',
       password: 'PartnerOp@123',
-      organization: 'Partner Alpha',
+      organization: 'Global Retail Alliance',
       roleName: 'Partner operator',
     },
     {
       name: 'Beta Admin',
       username: 'beta.admin',
       password: 'Beta@123',
-      organization: 'Partner Beta',
+      organization: 'Nexus Commerce Group',
       roleName: 'Partner administrator',
     },
     {
       name: 'Charlie Seller',
       username: 'charlie.seller',
       password: 'Seller@123',
-      organization: 'Seller Alpha',
+      organization: 'Apex Electronics',
       roleName: 'Seller administrator',
     },
     {
       name: 'David Seller',
       username: 'david.seller',
       password: 'SellerOp@123',
-      organization: 'Seller Alpha',
+      organization: 'Apex Electronics',
       roleName: 'Seller operator',
     },
     {
       name: 'Emma Creator',
       username: 'emma.creator',
       password: 'Creator@123',
-      organization: 'Creator Studio Alpha',
+      organization: 'TechVision Media Studio',
       roleName: 'Creator administrator',
     },
     {
       name: 'Grace Influencer',
       username: 'grace.influencer',
       password: 'Influencer@123',
-      organization: 'Influencer Network Alpha',
+      organization: 'Apex Talent Management',
       roleName: 'Influencer administrator',
-    },
-    {
-      name: 'Customer One',
-      username: 'customer.one',
-      password: 'Customer@123',
-      organization: 'Customer One',
-      roleName: 'Customer',
     },
   ];
 
@@ -275,30 +268,7 @@ export class LoginComponent {
         this.appService.setActivePersona(null);
         this.notificationService.success(`Signed in as ${res.data?.user?.username || username}`);
 
-        // Route appropriately based on user role
-        const roles = res.data?.user?.roles || [];
-        if (
-          roles.includes('PLATFORM_ADMIN') ||
-          roles.includes('ROLE_PLATFORM_ADMIN') ||
-          roles.includes('ADMIN')
-        ) {
-          this.appService.switchApplication('ADMIN', false);
-          this.router.navigateByUrl('/admin/dashboard');
-        } else if (
-          roles.includes('PARTNER_ADMIN') ||
-          roles.includes('PARTNER_OPERATOR') ||
-          roles.includes('SELLER_ADMIN') ||
-          roles.includes('SELLER_OPERATOR') ||
-          roles.includes('CREATOR_ADMIN') ||
-          roles.includes('INFLUENCER_ADMIN') ||
-          roles.includes('CUSTOMER')
-        ) {
-          this.appService.switchApplication('PARTY', false);
-          this.router.navigateByUrl('/party/dashboard');
-        } else {
-          const currentApp = this.appService.activeApplication();
-          this.router.navigateByUrl(currentApp?.route || '/admin/dashboard');
-        }
+        this.router.navigateByUrl(this.appService.homeRoute());
       },
       error: (err) => {
         this.loading.set(false);

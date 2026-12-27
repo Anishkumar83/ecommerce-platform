@@ -27,12 +27,14 @@ interface PendingConfirm {
   action: string;
   run: () => void;
 }
+import { AuthService } from '../../../core/services/auth.service';
+import { ActivityListComponent } from '../../activity/activity-list.component';
 
 @Component({
   selector: 'app-user-detail',
   standalone: true,
   imports: [
-    AvatarComponent,
+    ActivityListComponent, AvatarComponent,
     DatePipe,
     RouterModule,
     FormsModule,
@@ -137,6 +139,8 @@ interface PendingConfirm {
               </dl>
             </section>
           }
+        } @else if (activeTab() === 'activity') {
+          <app-activity-list [filters]="activityFilters()" emptyText="What this user does on the platform appears here." />
         } @else {
           <app-data-table
             [columns]="sessionColumns"
@@ -304,8 +308,12 @@ export class UserDetailComponent implements OnInit {
   readonly selectedRoleToAssign = signal<string>('');
   readonly pending = signal<PendingConfirm | null>(null);
 
+  readonly seesActivity = inject(AuthService).hasPermission('ACTIVITY_READ');
+  readonly activityFilters = computed(() => [{ actor: this.user()?.username, signIns: true }]);
+
   readonly tabs = computed<TabItem[]>(() => [
     { id: 'roles', label: 'Roles and access', count: this.userRoles()?.length },
+    ...(this.seesActivity ? [{ id: 'activity', label: 'Activity' }] : []),
     { id: 'sessions', label: 'Sessions' },
   ]);
 

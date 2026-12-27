@@ -1,5 +1,6 @@
 package com.ecommerce.platform.workflow.controller;
 
+import com.ecommerce.platform.web.security.RequiresPermission;
 import com.ecommerce.platform.workflow.dto.request.SimulateWorkflowRequest;
 import com.ecommerce.platform.workflow.dto.request.ValidateWorkflowDefinitionRequest;
 import com.ecommerce.platform.web.dto.response.ApiResponse;
@@ -26,6 +27,7 @@ public class WorkflowSimulatorController {
     private WorkflowDefinitionService workflowDefinitionService;
 
     @PostMapping("/run")
+    @RequiresPermission("WORKFLOW_READ")
     public ApiResponse<WorkflowSimulationResponse> simulateWorkflow(@RequestBody SimulateWorkflowRequest request) {
         log.info("API POST /api/v1/workflow/simulator/run");
         WorkflowSimulationResponse response = workflowSimulatorService.simulate(request);
@@ -33,6 +35,7 @@ public class WorkflowSimulatorController {
     }
 
     @PostMapping("/validate")
+    @RequiresPermission("WORKFLOW_READ")
     public ApiResponse<WorkflowValidationResponse> validateWorkflow(@RequestBody ValidateWorkflowDefinitionRequest request) {
         log.info("API POST /api/v1/workflow/simulator/validate");
         WorkflowValidationResponse response = workflowDefinitionService.validateDefinition(request);

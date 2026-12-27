@@ -95,3 +95,14 @@ This ensures:
 1. Spring never uses reflection on parameterized constructors.
 2. Circular dependency vulnerabilities are eliminated.
 3. Every bean's dependencies are transparently documented in a single readable configuration artifact.
+
+## Mail
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MAIL_HOST` | empty | SMTP server. Without it, mails are written as text files to `MAIL_FOLDER` |
+| `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | `587`, empty, empty | STARTTLS is used when the server offers it |
+| `MAIL_FROM` | `no-reply@localhost` | Sender |
+| `MAIL_FOLDER` | `dev-mail` | Development only. Ignored by git, because it holds codes |
+| `SHOP_NAME`, `SHOP_URL`, `OFFICE_URL` | `Sorvane`, `http://localhost:4300`, `http://localhost:4200` | Used in the mails |
+| `TRUSTED_PROXIES` | empty | Our own proxies, see security.md |

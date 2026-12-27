@@ -1,5 +1,6 @@
 package com.ecommerce.platform.workflow.controller;
 
+import com.ecommerce.platform.web.security.RequiresPermission;
 import com.ecommerce.platform.workflow.dto.request.WorkflowAuditDetailRequest;
 import com.ecommerce.platform.workflow.dto.request.WorkflowAuditSearchRequest;
 import com.ecommerce.platform.web.dto.response.ApiResponse;
@@ -24,6 +25,7 @@ public class WorkflowAuditController {
     private WorkflowAuditService workflowAuditService;
 
     @PostMapping("/search")
+    @RequiresPermission("WORKFLOW_READ")
     public ApiResponse<PageDto<WorkflowInstanceAuditResponse>> searchAudits(@RequestBody WorkflowAuditSearchRequest request) {
         log.info("API POST /api/v1/workflow/audits/search [instanceId={}, state={}]",
                 request.getWorkflowInstanceId(), request.getStateCode());
@@ -32,6 +34,7 @@ public class WorkflowAuditController {
     }
 
     @PostMapping("/get")
+    @RequiresPermission("WORKFLOW_READ")
     public ApiResponse<WorkflowInstanceAuditResponse> getAudit(@RequestBody WorkflowAuditDetailRequest request) {
         log.info("API POST /api/v1/workflow/audits/get [refId={}]", request.getReferenceId());
         WorkflowInstanceAuditResponse response = workflowAuditService.getAudit(request);

@@ -45,6 +45,7 @@ public class PartyContactServiceImpl implements PartyContactService {
         PartyContact contact;
         if (request.getReferenceId() != null && !request.getReferenceId().isBlank()) {
             contact = partyContactRepository.findByReferenceId(request.getReferenceId())
+                    .filter(existing -> party.getId().equals(existing.getPartyId()))
                     .orElseThrow(() -> new PartyNotFoundException("Contact not found: " + request.getReferenceId()));
             contact.setContactType(request.getContactType());
             contact.setContactValue(request.getContactValue());

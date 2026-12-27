@@ -14,7 +14,10 @@ import {
   PartyRelation,
 } from '../../../core/models/party.models';
 import { NotificationService } from '../../../core/services/notification.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { PartyService } from '../../../core/services/party.service';
+import { ActivityFilter } from '../../activity/activity-feed';
+import { ActivityListComponent } from '../../activity/activity-list.component';
 import { UserService } from '../../../core/services/user.service';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { DataTableComponent, TableColumn } from '../../../shared/components/data-table/data-table.component';
@@ -61,6 +64,7 @@ const required = (value = '') => [value, [Validators.required, Validators.patter
     IconComponent,
     LabelPipe,
     RecordPickerComponent,
+    ActivityListComponent,
   ],
   template: `
     <div class="page">
@@ -74,8 +78,12 @@ const required = (value = '') => [value, [Validators.required, Validators.patter
             <app-status-badge [status]="p.statusCode" [customLabel]="statusLabel(p.statusCode)" />
             <span class="ref">{{ p.referenceId }}</span>
           </span>
-          <button type="button" class="btn btn-secondary" (click)="openDetails(p)">Edit names</button>
-          <button type="button" class="btn btn-primary" (click)="openStatus(p)">Change status</button>
+          @if (can.edit) {
+            <button type="button" class="btn btn-secondary" (click)="openDetails(p)">Edit names</button>
+          }
+          @if (can.edit && can.staff) {
+            <button type="button" class="btn btn-primary" (click)="openStatus(p)">Change status</button>
+          }
         </app-page-header>
 
         <section class="panel panel-body" aria-label="Summary">
@@ -120,14 +128,16 @@ const required = (value = '') => [value, [Validators.required, Validators.patter
             >
               <div toolbar class="panel-head">
                 <h2>Roles</h2>
-                <button
-                  type="button"
-                  class="btn btn-secondary btn-sm"
-                  [disabled]="!assignableRoles().length"
-                  (click)="openRole()"
-                >
-                  Assign role
-                </button>
+                @if (can.roles) {
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    [disabled]="!assignableRoles().length"
+                    (click)="openRole()"
+                  >
+                    Assign role
+                  </button>
+                }
               </div>
               <ng-template #cellTemplate let-val let-row="row" let-col="column">
                 @switch (col.key) {
@@ -141,7 +151,7 @@ const required = (value = '') => [value, [Validators.required, Validators.patter
                     <span class="nowrap">{{ val | date: 'd MMM y, HH:mm' }}</span>
                   }
                   @case ('actions') {
-                    @if (row.activeCode === 'ACTV') {
+                    @if (row.activeCode === 'ACTV' && can.roles) {
                       <button
                         type="button"
                         class="btn-icon"
@@ -168,7 +178,9 @@ const required = (value = '') => [value, [Validators.required, Validators.patter
             >
               <div toolbar class="panel-head">
                 <h2>Addresses</h2>
-                <button type="button" class="btn btn-secondary btn-sm" (click)="openAddress()">Add address</button>
+                @if (can.edit) {
+                  <button type="button" class="btn btn-secondary btn-sm" (click)="openAddress()">Add address</button>
+                }
               </div>
               <ng-template #cellTemplate let-val let-row="row" let-col="column">
                 @switch (col.key) {
@@ -188,7 +200,7 @@ const required = (value = '') => [value, [Validators.required, Validators.patter
                     <app-status-badge [status]="val" />
                   }
                   @case ('actions') {
-                    @if (row.activeCode === 'ACTV') {
+                    @if (row.activeCode === 'ACTV' && can.edit) {
                       <span class="flex justify-end">
                         <button
                           type="button"
@@ -226,7 +238,9 @@ const required = (value = '') => [value, [Validators.required, Validators.patter
             >
               <div toolbar class="panel-head">
                 <h2>Contacts</h2>
-                <button type="button" class="btn btn-secondary btn-sm" (click)="openContact()">Add contact</button>
+                @if (can.edit) {
+                  <button type="button" class="btn btn-secondary btn-sm" (click)="openContact()">Add contact</button>
+                }
               </div>
               <ng-template #cellTemplate let-val let-row="row" let-col="column">
                 @switch (col.key) {
@@ -252,7 +266,7 @@ const required = (value = '') => [value, [Validators.required, Validators.patter
                     <app-status-badge [status]="val" />
                   }
                   @case ('actions') {
-                    @if (row.activeCode === 'ACTV') {
+                    @if (row.activeCode === 'ACTV' && can.edit) {
                       <span class="flex justify-end">
                         <button
                           type="button"
@@ -297,9 +311,11 @@ const required = (value = '') => [value, [Validators.required, Validators.patter
               >
                 <div toolbar class="panel-head">
                   <h2>Relationships</h2>
-                  <button type="button" class="btn btn-secondary btn-sm" (click)="openRelation()">
-                    Add relationship
-                  </button>
+                  @if (can.relate) {
+                    <button type="button" class="btn btn-secondary btn-sm" (click)="openRelation()">
+                      Add relationship
+                    </button>
+                  }
                 </div>
                 <ng-template #cellTemplate let-val let-row="row" let-col="column">
                   @switch (col.key) {
@@ -351,7 +367,9 @@ const required = (value = '') => [value, [Validators.required, Validators.patter
             >
               <div toolbar class="panel-head">
                 <h2>Users</h2>
-                <button type="button" class="btn btn-secondary btn-sm" (click)="openUser()">Link user</button>
+                @if (can.link) {
+                  <button type="button" class="btn btn-secondary btn-sm" (click)="openUser()">Link user</button>
+                }
               </div>
               <ng-template #cellTemplate let-val let-row="row" let-col="column">
                 @switch (col.key) {
@@ -370,7 +388,7 @@ const required = (value = '') => [value, [Validators.required, Validators.patter
                     <app-status-badge [status]="val" />
                   }
                   @case ('actions') {
-                    @if (row.activeCode === 'ACTV') {
+                    @if (row.activeCode === 'ACTV' && can.unlink) {
                       <button
                         type="button"
                         class="btn-icon"
@@ -385,6 +403,10 @@ const required = (value = '') => [value, [Validators.required, Validators.patter
                 }
               </ng-template>
             </app-data-table>
+          }
+
+          @case ('activity') {
+            <app-activity-list [filters]="activityFilters()" emptyText="What they do, and what is changed about them, appears here." />
           }
 
           @case ('history') {
@@ -447,7 +469,13 @@ const required = (value = '') => [value, [Validators.required, Validators.patter
     </div>
 
     <app-modal [isOpen]="dialog() === 'details'" title="Edit names" maxWidth="480px" (close)="closeDialog()">
-      <form id="detailsForm" class="flex flex-col gap-5" [formGroup]="detailsForm" (ngSubmit)="saveDetails()" novalidate>
+      <form
+        id="detailsForm"
+        class="flex flex-col gap-5"
+        [formGroup]="detailsForm"
+        (ngSubmit)="saveDetails()"
+        novalidate
+      >
         <div class="form-group">
           <label for="displayName" class="form-label">Name<span class="required">*</span></label>
           <input
@@ -551,7 +579,13 @@ const required = (value = '') => [value, [Validators.required, Validators.patter
       maxWidth="440px"
       (close)="closeDialog()"
     >
-      <form id="contactForm" class="flex flex-col gap-5" [formGroup]="contactForm" (ngSubmit)="saveContact()" novalidate>
+      <form
+        id="contactForm"
+        class="flex flex-col gap-5"
+        [formGroup]="contactForm"
+        (ngSubmit)="saveContact()"
+        novalidate
+      >
         <div class="form-group">
           <label for="contactType" class="form-label">Type</label>
           <select id="contactType" class="form-control form-select" formControlName="contactType">
@@ -562,7 +596,8 @@ const required = (value = '') => [value, [Validators.required, Validators.patter
         </div>
         <div class="form-group">
           <label for="contactValue" class="form-label"
-            >{{ contactForm.value.contactType === 'EMAIL' ? 'Email address' : 'Number' }}<span class="required">*</span></label
+            >{{ contactForm.value.contactType === 'EMAIL' ? 'Email address' : 'Number'
+            }}<span class="required">*</span></label
           >
           <input
             id="contactValue"
@@ -778,6 +813,17 @@ const required = (value = '') => [value, [Validators.required, Validators.patter
 export class PartyDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly fb = inject(FormBuilder).nonNullable;
+  private readonly auth = inject(AuthService);
+  /** Hides what the server would refuse. Relating parties and linking users mean searching everyone, so those are for staff. */
+  readonly can = {
+    staff: this.auth.hasPermission('PARTY_ALL'),
+    activity: this.auth.hasPermission('ACTIVITY_READ'),
+    edit: this.auth.hasPermission('PARTY_UPDATE'),
+    roles: this.auth.hasPermission('PARTY_ROLE_ASSIGN') && this.auth.hasPermission('PARTY_ALL'),
+    relate: this.auth.hasPermission('PARTY_RELATION_CREATE') && this.auth.hasPermission('PARTY_ALL'),
+    link: this.auth.hasPermission('PARTY_USER_CREATE') && this.auth.hasPermission('PARTY_ALL'),
+    unlink: this.auth.hasPermission('PARTY_USER_CREATE'),
+  };
   private readonly partyService = inject(PartyService);
   private readonly userService = inject(UserService);
   private readonly notification = inject(NotificationService);
@@ -806,6 +852,14 @@ export class PartyDetailComponent implements OnInit {
   readonly historyTotal = signal(0);
   readonly historyPages = signal(0);
 
+  /** An organization acts through its members, and that is recorded under the organization. A person acts through a login of their own. */
+  readonly activityFilters = computed<ActivityFilter[]>(() => {
+    const p = this.party();
+    if (!p) return [];
+    const logins = p.typeCode === 'PERSON' ? (p.users ?? []).filter((u) => u.activeCode === 'ACTV' && u.username) : [];
+    return [{ organizationReferenceId: p.referenceId }, ...logins.map((u) => ({ actor: u.username }))];
+  });
+
   readonly tabs = computed<TabItem[]>(() => {
     const p = this.party();
     return [
@@ -818,6 +872,7 @@ export class PartyDetailComponent implements OnInit {
         count: this.relationsLoading() || this.relationsError() ? undefined : this.relations().length,
       },
       { id: 'users', label: 'Users', count: p?.users?.length ?? 0 },
+      ...(this.can.activity ? [{ id: 'activity', label: 'Activity' }] : []),
       { id: 'history', label: 'History' },
     ];
   });
@@ -1030,7 +1085,15 @@ export class PartyDetailComponent implements OnInit {
       fields = raw.split(',');
     }
     const text = fields
-      .map((f) => (f === 'all' ? 'all fields' : f.replace(/([A-Z])/g, ' $1').replace(/ code$/i, '').toLowerCase().trim()))
+      .map((f) =>
+        f === 'all'
+          ? 'all fields'
+          : f
+              .replace(/([A-Z])/g, ' $1')
+              .replace(/ code$/i, '')
+              .toLowerCase()
+              .trim(),
+      )
       .join(', ');
     return text.charAt(0).toUpperCase() + text.slice(1);
   }

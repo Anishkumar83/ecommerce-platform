@@ -65,6 +65,7 @@ export class ApplicationService {
     return (app.navigation || []).filter(item => {
       if (item.visible === false) return false;
       if (isPlatformAdmin) return true;
+      if (item.requiredPermission && !this.authService.hasPermission(item.requiredPermission)) return false;
       if (item.requiredRoles && item.requiredRoles.length > 0) {
         const hasRole = item.requiredRoles.some(r => roles.includes(r) || roles.includes('ROLE_' + r));
         if (!hasRole) return false;
@@ -80,6 +81,22 @@ export class ApplicationService {
       .subscribe((event) => {
         this.syncActiveAppWithUrl(event.urlAfterRedirects || event.url);
       });
+  }
+
+  /** Where to send someone after sign-in: the first page of the first application they may use. */
+  homeRoute(): string {
+    const apps = this.availableApplications();
+    // For a seller the parties application is a single record, so their products are the better start.
+    const app = (!this.authService.hasPermission('PARTY_ALL') && apps.find((a) => a.code === 'PRODUCT')) || apps[0];
+    if (!app) return '/no-access';
+    const isAdmin = this.getUserRoles().includes('PLATFORM_ADMIN');
+    const page = (app.navigation || []).find(
+      (item) =>
+        isAdmin ||
+        ((!item.requiredPermission || this.authService.hasPermission(item.requiredPermission)) &&
+          (!item.requiredRoles?.length || item.requiredRoles.some((r) => this.getUserRoles().includes(r)))),
+    );
+    return page?.route ?? app.route;
   }
 
   /**

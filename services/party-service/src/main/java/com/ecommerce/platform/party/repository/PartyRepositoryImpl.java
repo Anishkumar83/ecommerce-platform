@@ -214,6 +214,11 @@ public class PartyRepositoryImpl implements PartyRepository {
                     "))");
             params.put("linkedRef", searchRequest.getLinkedPartyReferenceId().trim());
         }
+        if (searchRequest.getLinkedUserReferenceId() != null) {
+            sql.append(" AND id IN (SELECT party_id FROM party_mgmt.party_user WHERE user_reference_id = :linkedUser " +
+                    "AND active_code = 'ACTV' AND status_code = 'ACTIVE')");
+            params.put("linkedUser", searchRequest.getLinkedUserReferenceId());
+        }
         sql.append(" ORDER BY id DESC");
         PageRequest pageRequest = PageRequest.of(searchRequest.getPage(), searchRequest.getSize());
         return paginationExecutor.paginate(sql.toString(), pageRequest, params, ROW_MAPPER);

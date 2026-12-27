@@ -53,6 +53,26 @@ jwt:
   access-token-expiration-seconds: 900
   refresh-token-expiration-seconds: 604800
 
+# Without MAIL_HOST, mails are written to MAIL_FOLDER instead of being sent.
+mail:
+  host: ${MAIL_HOST:}
+  port: ${MAIL_PORT:587}
+  username: ${MAIL_USERNAME:}
+  password: ${MAIL_PASSWORD:}
+  from: ${MAIL_FROM:no-reply@localhost}
+  folder: ${MAIL_FOLDER:dev-mail}
+
+shop:
+  name: ${SHOP_NAME:Sorvane}
+  url: ${SHOP_URL:http://localhost:4300}
+
+office:
+  url: ${OFFICE_URL:http://localhost:4200}
+
+security:
+  # Addresses of our own proxies, separated by commas. Only they may say where a request came from.
+  trusted-proxies: ${TRUSTED_PROXIES:}
+
 management:
   endpoints:
     web:

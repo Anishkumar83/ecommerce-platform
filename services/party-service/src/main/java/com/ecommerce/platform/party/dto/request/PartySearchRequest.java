@@ -1,5 +1,6 @@
 package com.ecommerce.platform.party.dto.request;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -23,6 +24,10 @@ public class PartySearchRequest {
     private String sortBy;
     private String sortDirection;
     private String linkedPartyReferenceId;
+
+    /** Set by the server from the caller's token, never by the client. */
+    @JsonIgnore
+    private String linkedUserReferenceId;
 
     public int getPage() {
         return page != null && page >= 0 ? page : 0;

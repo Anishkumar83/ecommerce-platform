@@ -29,6 +29,10 @@ The **Identity Service** backend is its first consumer, but all foundational des
 
 ---
 
+The customer shop is a second app in this workspace, `projects/shop` (`npm run start:shop`, port 4300). It has its own look (see `DESIGN.md`, "The shop") and uses only the base styles and `app-icon` from the back office. Saved products and the bag are kept in the browser.
+
+---
+
 ## 2. Technology Stack & Key Decisions
 
 - **Framework**: Angular 21 (`@angular/cli@21.2.24`, Standalone Components, Signal-based reactivity, `@if`/`@for`/`@switch` control flow)

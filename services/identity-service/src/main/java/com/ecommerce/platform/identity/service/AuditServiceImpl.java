@@ -1,5 +1,8 @@
 package com.ecommerce.platform.identity.service;
 
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import com.ecommerce.platform.data.pagination.PageRequest;
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.identity.constants.ReferenceIdPrefix;
@@ -45,6 +48,7 @@ public class AuditServiceImpl implements AuditService {
                     .userAgent(userAgent != null ? (userAgent.length() > 255 ? userAgent.substring(0, 255) : userAgent) : "UNKNOWN")
                     .details(DataSanitizer.sanitizeJson(details))
                     .correlationId(correlationId)
+                    .actor(signedInUser())
                     .createdAt(Instant.now())
                     .build();
 
@@ -52,6 +56,11 @@ public class AuditServiceImpl implements AuditService {
         } catch (Exception ex) {
             log.error("Failed to log auth event: action={}, user={}", action, userReferenceId, ex);
         }
+    }
+
+    private static String signedInUser() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication == null || authentication instanceof AnonymousAuthenticationToken ? null : authentication.getName();
     }
 
     @Override

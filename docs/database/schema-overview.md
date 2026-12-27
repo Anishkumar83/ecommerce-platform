@@ -6,7 +6,7 @@ One PostgreSQL database (`ecommerce`), three schemas, one per service, zero cros
 - Party: [`party-schema.md`](party-schema.md) (full dictionary), [`SQL_CHANGELOG.md`](SQL_CHANGELOG.md) (migration history — **stops at V12; V13 undocumented, see §3 below**).
 - Workflow: [`workflow-schema.md`](workflow-schema.md) (full dictionary), [`SQL_CHANGELOG.md`](SQL_CHANGELOG.md) (migration history — **stops at V7; V8 and V9 undocumented, see §3 below**).
 
-## 1. Schema: `identity` (11 tables, V1–V12)
+## 1. Schema: `identity` (11 tables, V1–V14)
 
 | Table | Purpose | PK | FK | Has `version`? |
 |---|---|---|---|---|
@@ -50,6 +50,39 @@ Full dictionary: [`party-schema.md`](party-schema.md). **Gap**: that doc and `SQ
 Full dictionary: [`workflow-schema.md`](workflow-schema.md). **Gap**: that doc and `SQL_CHANGELOG.md` stop at V7. Two later migrations are undocumented:
 - `V8__add_workflow_instance_active_unique_index.sql` — partial unique index enforcing one active instance per `(workflow_code, business_reference_id)`, load-bearing for idempotent-start semantics (covered by `WorkflowInstanceServiceTest`'s concurrent-race test).
 - `V9__seed_partner_onboarding_definition.sql` — seeds the canonical `PARTNER_ONBOARDING` definition (currently non-functional at runtime; see `platform-architecture.md` §5).
+
+## 3a. Schema: `product` (12 tables, V6)
+
+| Table | Purpose | Key | Foreign keys | Versioned |
+|---|---|---|---|---|
+| `category` | Product groups in shop order, two levels | `id` | `parent_id→category` | Yes |
+| `attribute` | Kinds of product details, such as fabric | `id` | — | Yes |
+| `attribute_option` | The choices within an attribute | `id` | `attribute_id→attribute` | Yes |
+| `category_attribute` | Which details a category has | `category_id, attribute_id` | `→category`, `→attribute` | No |
+| `product_attribute_option` | The options chosen for a product | `product_id, option_id` | `→product`, `→attribute_option` | No |
+| `product` | One item a seller offers, with price and stock | `id` | `category_id→category` | Yes |
+| `stock_movement` | Append-only stock history | `id` | `product_id→product` | No |
+| `product_size` | Sizes of a product, each with its stock | `product_id, size_code` | `product_id→product` | No, guarded by the product row |
+| `product_event` | Append-only history of changes | `id` | `product_id→product` | No |
+| `home_section` | Parts of the shop's front page | `id` | — | Yes |
+| `shop_image` | Pictures of the front page | `id` | — | No |
+| `product_image` | Pictures, stored in the database | `id` | `product_id→product` | No |
+
+Full dictionary: [`product-schema.md`](product-schema.md).
+
+## 3b. Schema: `orders` (7 tables, V3)
+
+| Table | Purpose | Key | Foreign keys | Versioned |
+|---|---|---|---|---|
+| `checkout` | One press of "Place order" | `id` | — | No, guarded by its status |
+| `customer_order` | What one customer bought from one seller | `id` | `checkout_id→checkout` | Yes |
+| `order_line` | Products as they were when bought | `id` | `order_id→customer_order` | No |
+| `return_request` | Goods a customer sends back | `id` | `order_id→customer_order`, `replacement_order_id→customer_order` | Yes |
+| `return_line` | Which order lines, and the new size | `return_id, order_line_id` | both | No |
+| `return_event` | Append-only return history | `id` | `return_id→return_request` | No |
+| `order_event` | Append-only order history | `id` | `order_id→customer_order` | No |
+
+Full dictionary: [`order-schema.md`](order-schema.md).
 
 ## 4. Cross-Service Drift (consolidated — not a library concern, since `data-access` is intentionally column-name-agnostic; this is organic per-service drift)
 

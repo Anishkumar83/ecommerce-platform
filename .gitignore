@@ -35,3 +35,6 @@ target/
 # Claude Code / ECC tooling -- local agent install, not project source
 .agents/
 .claude/
+
+# Mails that identity-service writes to disk when no mail server is configured
+dev-mail/

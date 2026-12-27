@@ -100,9 +100,9 @@ class IdentityRepositoriesIntegrationTest extends AbstractIntegrationTest {
     void userSearchIsCaseInsensitiveAndCombinesFilters() {
         IamUser user = newUser();
         String term = user.getUsername().toUpperCase();
-        assertEquals(1, users.findAll(PAGE, term, "ACTIVE", "ACTV").getTotalElements());
-        assertEquals(0, users.findAll(PAGE, term, "LOCKED", null).getTotalElements());
-        assertTrue(users.findAll(PAGE, null, null, null).getTotalElements() >= 1);
+        assertEquals(1, users.findAll(PAGE, term, "ACTIVE", "ACTV", null).getTotalElements());
+        assertEquals(0, users.findAll(PAGE, term, "LOCKED", null, null).getTotalElements());
+        assertTrue(users.findAll(PAGE, null, null, null, null).getTotalElements() >= 1);
     }
 
     @Test

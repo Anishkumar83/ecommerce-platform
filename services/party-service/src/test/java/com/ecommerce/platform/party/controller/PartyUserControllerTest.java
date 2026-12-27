@@ -33,6 +33,7 @@ class PartyUserControllerTest {
     void setUp() {
         PartyUserController controller = new PartyUserController();
         controller.setPartyUserService(partyUserService);
+        controller.setPartyAccess(org.mockito.Mockito.mock(com.ecommerce.platform.party.security.PartyAccess.class));
         mockMvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 

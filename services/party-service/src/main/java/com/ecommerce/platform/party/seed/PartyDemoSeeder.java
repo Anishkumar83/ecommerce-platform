@@ -57,41 +57,41 @@ public class PartyDemoSeeder implements CommandLineRunner {
     private void seedPartiesAndRoles() {
         List<PartySeedDef> parties = List.of(
                 // 1. Root Platform Entity
-                new PartySeedDef("PTY-PLATFORM-001", "ENTITY", "E-Commerce Platform", "E-Commerce Global Platform Inc.", "PLATFORM"),
+                new PartySeedDef("PTY-PLATFORM-001", "ENTITY", "Zha E-Commerce Platform HQ", "Zha Global Technologies Inc.", "PLATFORM"),
 
                 // 2-4. Partner ENTITY
-                new PartySeedDef("PTY-PARTNER-001", "ENTITY", "Partner Alpha", "Alpha Global Distribution LLC", "PARTNER"),
-                new PartySeedDef("PTY-PARTNER-002", "ENTITY", "Partner Beta", "Beta Commerce & Agency Group Inc.", "PARTNER"),
-                new PartySeedDef("PTY-PARTNER-003", "ENTITY", "Partner Gamma", "Gamma Trade Ventures Corp.", "PARTNER"),
+                new PartySeedDef("PTY-PARTNER-001", "ENTITY", "Global Retail Alliance Ltd", "Global Retail Alliance Ltd", "PARTNER"),
+                new PartySeedDef("PTY-PARTNER-002", "ENTITY", "Nexus Commerce Group", "Nexus Commerce Group LLC", "PARTNER"),
+                new PartySeedDef("PTY-PARTNER-003", "ENTITY", "Pacific Trade Partners", "Pacific Trade Partners Pte Ltd", "PARTNER"),
 
                 // 5-7. Seller ENTITY
-                new PartySeedDef("PTY-SELLER-001", "ENTITY", "Seller Alpha", "Alpha Retail Solutions Ltd.", "SELLER"),
-                new PartySeedDef("PTY-SELLER-002", "ENTITY", "Seller Beta", "Beta Electronics & Goods Corp.", "SELLER"),
-                new PartySeedDef("PTY-SELLER-003", "ENTITY", "Seller Gamma", "Gamma Fashion Emporium LLC", "SELLER"),
+                new PartySeedDef("PTY-SELLER-001", "ENTITY", "Apex Electronics Ltd", "Apex Electronics Global Corp", "SELLER"),
+                new PartySeedDef("PTY-SELLER-002", "ENTITY", "Nordic Living Home Décor", "Nordic Living AB", "SELLER"),
+                new PartySeedDef("PTY-SELLER-003", "ENTITY", "Artisan Fashion Collective", "Artisan Collective Ltd", "SELLER"),
 
                 // 8-9. Creator ENTITY
-                new PartySeedDef("PTY-CREATOR-001", "ENTITY", "Creator Studio Alpha", "Alpha Digital Media Collective", "CREATOR"),
-                new PartySeedDef("PTY-CREATOR-002", "ENTITY", "Creator Studio Beta", "Beta Visual Labs LLC", "CREATOR"),
+                new PartySeedDef("PTY-CREATOR-001", "ENTITY", "TechVision Media Studio", "TechVision Media Inc.", "CREATOR"),
+                new PartySeedDef("PTY-CREATOR-002", "ENTITY", "Urban Lifestyle Media", "Urban Lifestyle Productions Ltd", "CREATOR"),
 
                 // 10-11. Influencer ENTITY
-                new PartySeedDef("PTY-INFLUENCER-001", "ENTITY", "Influencer Network Alpha", "Alpha Talent & Influence Agency", "INFLUENCER"),
-                new PartySeedDef("PTY-INFLUENCER-002", "ENTITY", "Influencer Network Beta", "Beta Viral Marketing Guild", "INFLUENCER"),
+                new PartySeedDef("PTY-INFLUENCER-001", "ENTITY", "Apex Talent Management", "Apex Talent Management Inc.", "INFLUENCER"),
+                new PartySeedDef("PTY-INFLUENCER-002", "ENTITY", "Velocity Media Talent", "Velocity Talent Agency LLC", "INFLUENCER"),
 
                 // 12-19. PERSON Parties
-                new PartySeedDef("PTY-PERSON-001", "PERSON", "Alice Partner", "Alice Partner", "PARTNER"),
-                new PartySeedDef("PTY-PERSON-002", "PERSON", "Bob Partner", "Bob Partner", "PARTNER"),
-                new PartySeedDef("PTY-PERSON-003", "PERSON", "Charlie Seller", "Charlie Seller", "SELLER"),
-                new PartySeedDef("PTY-PERSON-004", "PERSON", "David Seller", "David Seller", "SELLER"),
-                new PartySeedDef("PTY-PERSON-005", "PERSON", "Emma Creator", "Emma Creator", "CREATOR"),
-                new PartySeedDef("PTY-PERSON-006", "PERSON", "Frank Creator", "Frank Creator", "CREATOR"),
-                new PartySeedDef("PTY-PERSON-007", "PERSON", "Grace Influencer", "Grace Influencer", "INFLUENCER"),
-                new PartySeedDef("PTY-PERSON-008", "PERSON", "Henry Influencer", "Henry Influencer", "INFLUENCER"),
+                new PartySeedDef("PTY-PERSON-001", "PERSON", "Alice Smith", "Alice Jane Smith", "PARTNER"),
+                new PartySeedDef("PTY-PERSON-002", "PERSON", "Bob Johnson", "Robert Johnson", "PARTNER"),
+                new PartySeedDef("PTY-PERSON-003", "PERSON", "Charlie Davis", "Charles Davis", "SELLER"),
+                new PartySeedDef("PTY-PERSON-004", "PERSON", "David Miller", "David Miller", "SELLER"),
+                new PartySeedDef("PTY-PERSON-005", "PERSON", "Emma Clarke", "Emma Rose Clarke", "CREATOR"),
+                new PartySeedDef("PTY-PERSON-006", "PERSON", "Frank Thomas", "Franklin Thomas", "CREATOR"),
+                new PartySeedDef("PTY-PERSON-007", "PERSON", "Grace Holloway", "Grace Holloway", "INFLUENCER"),
+                new PartySeedDef("PTY-PERSON-008", "PERSON", "Henry Foster", "Henry Foster", "INFLUENCER"),
 
                 // 20-23. Customer PERSON Parties
-                new PartySeedDef("PTY-CUST-001", "PERSON", "Customer One", "Customer One", "CUSTOMER"),
-                new PartySeedDef("PTY-CUST-002", "PERSON", "Customer Two", "Customer Two", "CUSTOMER"),
-                new PartySeedDef("PTY-CUST-003", "PERSON", "Customer Three", "Customer Three", "CUSTOMER"),
-                new PartySeedDef("PTY-CUST-004", "PERSON", "Customer Four", "Customer Four", "CUSTOMER")
+                new PartySeedDef("PTY-CUST-001", "PERSON", "Olivia Carter", "Olivia Carter", "CUSTOMER"),
+                new PartySeedDef("PTY-CUST-002", "PERSON", "Daniel Hughes", "Daniel Hughes", "CUSTOMER"),
+                new PartySeedDef("PTY-CUST-003", "PERSON", "Priya Nair", "Priya Nair", "CUSTOMER"),
+                new PartySeedDef("PTY-CUST-004", "PERSON", "Lucas Meyer", "Lucas Meyer", "CUSTOMER")
         );
 
         for (PartySeedDef def : parties) {

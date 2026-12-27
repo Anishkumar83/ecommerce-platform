@@ -33,6 +33,7 @@ class PartyAddressControllerTest {
     void setUp() {
         PartyAddressController controller = new PartyAddressController();
         controller.setPartyAddressService(partyAddressService);
+        controller.setPartyAccess(org.mockito.Mockito.mock(com.ecommerce.platform.party.security.PartyAccess.class));
         mockMvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 

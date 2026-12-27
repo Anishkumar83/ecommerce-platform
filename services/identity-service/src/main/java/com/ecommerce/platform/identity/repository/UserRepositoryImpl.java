@@ -23,7 +23,6 @@ import org.springframework.jdbc.core.RowMapper;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -186,7 +185,7 @@ public class UserRepositoryImpl implements UserRepository {
     }
 
     @Override
-    public PageResult<IamUser> findAll(PageRequest pageRequest, String search, String status, String active) {
+    public PageResult<IamUser> findAll(PageRequest pageRequest, String search, String status, String active, String roleCode) {
         FilterGroup.Builder filters = FilterGroup.all();
         if (search != null && !search.isBlank()) {
             String pattern = "%" + search.trim() + "%";
@@ -202,8 +201,14 @@ public class UserRepositoryImpl implements UserRepository {
         }
         FilterResult filter = FILTER_ENGINE.build(filters.build(), SEARCH_FIELDS);
 
-        String sql = "SELECT * FROM identity.iam_user " + filter.whereClause() + " ORDER BY id";
-        return paginationExecutor.paginate(sql, pageRequest, filter.parameters(), ROW_MAPPER);
+        if (roleCode == null || roleCode.isBlank()) {
+            return paginationExecutor.paginate("SELECT * FROM identity.iam_user " + filter.whereClause() + " ORDER BY id", pageRequest, filter.parameters(), ROW_MAPPER);
+        }
+        Map<String, Object> parameters = new HashMap<>(filter.parameters());
+        parameters.put("roleCode", roleCode.trim());
+        String and = filter.whereClause().isBlank() ? " WHERE" : filter.whereClause() + " AND";
+        return paginationExecutor.paginate("SELECT * FROM identity.iam_user " + and + " id IN (SELECT ur.user_id FROM identity.iam_user_role ur "
+                + "JOIN identity.iam_role r ON r.id = ur.role_id WHERE r.role_code = :roleCode AND ur.active_code = 'ACTV') ORDER BY id DESC", pageRequest, parameters, ROW_MAPPER);
     }
 
     @Override

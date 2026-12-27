@@ -11,6 +11,8 @@ import com.ecommerce.platform.identity.dto.response.TokenValidationResponse;
 
 public interface AuthenticationService {
     LoginResponse login(LoginRequest request, String ipAddress, String userAgent);
+    /** For somebody who has just proven to own this account in another way than with a password. */
+    LoginResponse signInConfirmed(String email, String deviceId, String ipAddress, String userAgent);
     LoginResponse refreshToken(RefreshTokenRequest request, String ipAddress, String userAgent);
     void logout(LogoutRequest request, String ipAddress, String userAgent);
     TokenValidationResponse validateToken(ValidateTokenRequest request);

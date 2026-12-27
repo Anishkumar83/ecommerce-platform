@@ -554,3 +554,89 @@ Schema: `identity`. V1–V12 are described in `services/identity-service/docs/im
 
 **File:** `V13__widen_identity_active_code_constraints.sql`
 - The `active_code` check constraints accept `INACTV` in addition to `ACTV` and `INAC`, matching party-service and workflow-service. Existing rows are unchanged.
+
+## V14 — Seed Platform Permissions
+
+**File:** `V14__seed_platform_permissions.sql`
+- Adds the permission codes that party-, workflow- and product-service check, including the new `PARTY_ALL`, `WORKFLOW_EXECUTE` and `PRODUCT_ALL`, and grants them to `PLATFORM_ADMIN`, `PLATFORM_OPERATOR` and `SUPPORT`. Codes that exist are left as they are.
+- Sign in again after this migration: permissions are read from the token, which is issued at sign-in or refresh.
+
+## V15 — Add Customer Accounts
+
+**File:** `V15__add_customer_accounts.sql`
+- Adds the `CUSTOMER` role where it is missing, because shoppers now create their own accounts.
+- Adds `ORDER_PLACE` (granted to `CUSTOMER`) and `ORDER_ALL` (granted to `PLATFORM_ADMIN`, `PLATFORM_OPERATOR` and `SUPPORT`).
+
+## V16 — Add Sign-Up Checks
+
+**File:** `V16__add_sign_up_checks.sql`
+- Creates `iam_sign_up` (sign-ups waiting for the code from the email) and `iam_attempt` (how often something was tried in the current time window). Existing accounts are unchanged.
+
+## V17 — Add Activity
+
+**File:** `V17__add_activity.sql`
+- `iam_auth_audit` gets `actor`: who did it, when that was not the user of the account.
+- Adds the permission `ACTIVITY_READ` for `PLATFORM_ADMIN`.
+- Adds the missing `CREATE_USER` entries of existing customers, dated by their account.
+
+---
+
+# Product Service — SQL Changelog
+
+Schema: `product`.
+
+## V1 — Create Product Schema
+
+**File:** `V1__create_product_schema.sql`
+- Creates `category`, `product` and `stock_movement` with their checks, indexes and comments.
+
+## V2 — Add Images and Order Stock
+
+**File:** `V2__add_images_and_order_stock.sql`
+- Creates `product_image`.
+- `stock_movement` gets `source_reference` with an index, and accepts the reason `CANCELLED`. Existing rows are unchanged.
+
+## V3 — Add Subcategories and Attributes
+
+**File:** `V3__add_subcategories_and_attributes.sql`
+- `category` gets `parent_id` with an index. `uq_category_name` now covers the name under the same parent instead of all names.
+- Creates `attribute`, `attribute_option`, `category_attribute` and `product_attribute_option`.
+- Structure only: existing categories stay at the top and existing products have no options.
+
+## V4 — Add Audience and Sizes
+
+**File:** `V4__add_audience_and_sizes.sql`
+- `category` gets `audience_code` and `size_scale_code`, `product` gets `audience_code`, `stock_movement` gets `size_code`. All are null for existing rows, which behave as before.
+- Creates `product_size`.
+
+## V5 — Add Product Event
+
+**File:** `V5__add_product_event.sql`
+- Creates `product_event`, the append-only history of changes to products.
+
+## V6 — Add Home Page and Deals
+
+**File:** `V6__add_home_page_and_deals.sql`
+- Creates `home_section` (the front page of the shop, filled with what it showed before) and `shop_image`.
+- `product` gets `deal_price`, `deal_starts_at` and `deal_ends_at`. All null for existing products.
+
+---
+
+# Order Service — SQL Changelog
+
+Schema: `orders`.
+
+## V1 — Create Orders Schema
+
+**File:** `V1__create_orders_schema.sql`
+- Creates `checkout`, `customer_order`, `order_line` and `order_event` with their checks, indexes and comments.
+
+## V2 — Add Order Line Size
+
+**File:** `V2__add_order_line_size.sql`
+- `order_line` gets `size_code`. Null for existing orders.
+
+## V3 — Add Returns
+
+**File:** `V3__add_returns.sql`
+- Creates `return_request`, `return_line` and `return_event`. `customer_order` gets `exchange`, false for existing orders.

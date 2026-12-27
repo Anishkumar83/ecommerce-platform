@@ -127,7 +127,7 @@ public class PasswordServiceImpl implements PasswordService {
 
     @Override
     @Transactional
-    public void resetPassword(String rawResetToken, String newPassword) {
+    public Long resetPassword(String rawResetToken, String newPassword) {
         validatePasswordPolicy(newPassword);
 
         String tokenHash = TokenHashUtil.hash(rawResetToken);
@@ -159,5 +159,6 @@ public class PasswordServiceImpl implements PasswordService {
             auditService.logAuthEvent(user.getId(), user.getReferenceId(), "PASSWORD_RESET_COMPLETED", "SUCCESS",
                     "SYSTEM", "SYSTEM", "Password successfully reset via token");
         }
+        return user.getId();
     }
 }

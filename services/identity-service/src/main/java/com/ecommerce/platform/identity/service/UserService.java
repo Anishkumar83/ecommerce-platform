@@ -19,6 +19,9 @@ public interface UserService {
     UserResponse getUserDetail(UserDetailRequest request);
     UserResponse updateUserStatus(UpdateUserStatusRequest request);
     List<RoleResponse> getUserRoles(GetUserRolesRequest request);
+    /** Creates an account that can only shop, with the email address as its username. */
+    void registerCustomer(String confirmedEmail, String passwordHash);
+
     void assignRoleToUser(AssignUserRoleRequest request, String assignedBy);
     void revokeRoleFromUser(RevokeUserRoleRequest request);
 }

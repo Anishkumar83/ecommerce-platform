@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { AuthFrameComponent } from '../auth-frame/auth-frame.component';
@@ -11,11 +11,12 @@ import { AuthFrameComponent } from '../auth-frame/auth-frame.component';
   standalone: true,
   imports: [ReactiveFormsModule, RouterModule, AuthFrameComponent, IconComponent],
   template: `
-    <app-auth-frame title="Choose a new password" subtitle="You need the reset token created for your account.">
+    <app-auth-frame title="Choose a new password" [subtitle]="fromLink ? '' : 'Paste the token from the link in your email.'">
       <form class="auth-form" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
         @if (errorMessage()) {
           <div class="notice notice-danger" role="alert">{{ errorMessage() }}</div>
         }
+        @if (!fromLink) {
         <div class="form-group">
           <label for="resetToken" class="form-label">Reset token<span class="required">*</span></label>
           <input
@@ -33,6 +34,7 @@ import { AuthFrameComponent } from '../auth-frame/auth-frame.component';
             <span id="resetToken-error" class="form-error">Paste your reset token</span>
           }
         </div>
+        }
         <div class="form-group">
           <label for="newPassword" class="form-label">New password<span class="required">*</span></label>
           <div class="with-toggle">
@@ -86,13 +88,16 @@ export class ResetPasswordComponent {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  /** The link from the email brings the token along. */
+  readonly fromLink = !!this.route.snapshot.queryParamMap.get('token');
 
   readonly loading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
   readonly showPassword = signal<boolean>(false);
 
   readonly form: FormGroup = this.fb.group({
-    resetToken: ['', [Validators.required]],
+    resetToken: [this.route.snapshot.queryParamMap.get('token') ?? '', [Validators.required]],
     newPassword: ['', [Validators.required, Validators.minLength(8)]],
   });
 

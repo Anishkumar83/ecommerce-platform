@@ -1,5 +1,6 @@
 package com.ecommerce.platform.party.service;
 
+import com.ecommerce.platform.web.security.Caller;
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.party.constants.ReferenceIdPrefix;
 import com.ecommerce.platform.party.domain.Party;
@@ -51,7 +52,7 @@ public class PartyAuditServiceImpl implements PartyAuditService {
                     .eventName(eventName)
                     .entityType(entityType)
                     .entityId(entityId)
-                    .actor(actor != null ? actor : "SYSTEM")
+                    .actor(Caller.subjectOr(actor != null ? actor : "SYSTEM"))
                     .source(source != null ? source : "REST_API")
                     .correlationId(correlationId)
                     .executionId(executionId)

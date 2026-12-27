@@ -33,6 +33,7 @@ class PartyContactControllerTest {
     void setUp() {
         PartyContactController controller = new PartyContactController();
         controller.setPartyContactService(partyContactService);
+        controller.setPartyAccess(org.mockito.Mockito.mock(com.ecommerce.platform.party.security.PartyAccess.class));
         mockMvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 

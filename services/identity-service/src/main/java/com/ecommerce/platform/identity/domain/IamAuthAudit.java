@@ -24,6 +24,7 @@ public class IamAuthAudit {
     private String userAgent;
     private String correlationId;
     private String metadataJson;
+    private String actor; // Null when it was the user of the account
     private Instant createdAt;
 
     public String getAction() {

@@ -17,7 +17,7 @@ public interface UserRepository {
     Optional<IamUser> findByUsernameOrEmail(String identifier);
     boolean existsByUsername(String username);
     boolean existsByEmail(String email);
-    PageResult<IamUser> findAll(PageRequest pageRequest, String search, String status, String active);
+    PageResult<IamUser> findAll(PageRequest pageRequest, String search, String status, String active, String roleCode);
     void updatePassword(Long userId, String passwordHash);
     void updateLastLogin(Long userId, Instant loginTime);
     void incrementFailedLogin(Long userId, Instant lockedUntil);

@@ -71,7 +71,18 @@ A Party may hold several of these roles concurrently; an identity-service `iam_u
 | FR-UI-02 | Full identity-service admin UI: users, roles, permissions, sessions, audit timeline, dashboard KPIs | Implemented |
 | FR-UI-03 | Full party-service admin UI: dashboard, directory/search, 8-step creation wizard, detail workspace (8 tabs), relationship explorer, onboarding Kanban | Implemented |
 | FR-UI-04 | Workflow designer, instance list/runtime form, and simulator UI | Implemented (substantial — `features/workflow` ~11.6k lines) |
-| FR-UI-05 | Product, order, payment, campaign, and reporting UIs | **Not implemented** — scaffolded placeholders only, no live API wiring confirmed |
+| FR-UI-07 | Product, category and inventory UI | **Implemented** — backed by product-service |
+| FR-UI-08 | Back office for orders: dashboard, list, detail, packing, shipping, cancelling | **Implemented** — backed by order-service |
+| FR-UI-09 | Customer shop: browse, search, cart, create account, pay-on-delivery checkout, follow and cancel own orders | **Implemented** — `frontend/projects/shop` |
+| FR-UI-10 | Subcategories and product details (fabric, pattern, fit…): staff manage them, sellers choose them, customers browse and filter by them | **Implemented** — product-service V3 |
+| FR-UI-11 | Products for women, men or unisex, and sizes with their own stock, from the product form to the order | **Implemented** — product-service V4, order-service V2 |
+| FR-UI-12 | Shop accounts need a confirmed email address; forgotten passwords are replaced through a link | **Implemented** — identity-service V16. Needs a mail server |
+| FR-UI-13 | Returns and exchanges, from the customer's order to the seller's stock | **Implemented** — order-service V3. The seller pays money back outside the system |
+| FR-UI-14 | Customers page for staff | **Implemented** |
+| FR-UI-15 | Activity page: what customers and organizations did, across all services, for the platform administrator | **Implemented** |
+| FR-UI-16 | Front page of the shop put together in the back office: banners with size and speed, deals, trending, occasions, categories, in any order and for a set time | **Implemented** — product-service V6 |
+| FR-UI-17 | Deals: a lower price for a set time, which is also what is charged | **Implemented** — product-service V6. Set by staff, not by sellers |
+| FR-UI-05 | Payment, campaign, and reporting UIs | **Not implemented** — scaffolded placeholders only, no live API wiring confirmed |
 | FR-UI-06 | Audit-log REST consumption and an aggregated dashboard-stats endpoint | **Not implemented on the backend** — frontend already has graceful fallbacks for both (mock audit data; client-side `forkJoin` of 4 separate searches instead of one stats call), documented in `frontend/README.md` §4 "Rule 40 Compliance" |
 
 ## 7. Non-Functional Requirements
@@ -90,4 +101,4 @@ A Party may hold several of these roles concurrently; an identity-service `iam_u
 
 ## 8. Out of scope (today)
 
-Payments, order management, product catalog, campaigns, notifications, and any event-driven/async integration (Kafka, EventBridge) are referenced in docs and UI scaffolding as intended future scope but have no real backend implementation. Treat any request to "wire up" these areas as net-new work, not a bug fix.
+Online payments, campaigns, notifications, and any event-driven/async integration (Kafka, EventBridge) are referenced in docs and UI scaffolding as intended future scope but have no real backend implementation. Treat any request to "wire up" these areas as net-new work, not a bug fix.

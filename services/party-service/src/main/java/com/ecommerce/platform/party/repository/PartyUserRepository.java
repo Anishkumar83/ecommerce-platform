@@ -23,6 +23,9 @@ public interface PartyUserRepository {
 
     List<PartyUser> findActiveByPartyId(Long partyId);
 
+    /** Whether the login has an active link to the party. */
+    boolean isLinked(String userReferenceId, String partyReferenceId);
+
     List<PartyUser> findByUserId(Long userId);
 
     PageResult<PartyUser> search(PartyUserSearchRequest request, Long partyId);

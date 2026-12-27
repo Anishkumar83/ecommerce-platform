@@ -45,6 +45,7 @@ public class PartyAddressServiceImpl implements PartyAddressService {
         PartyAddress address;
         if (request.getReferenceId() != null && !request.getReferenceId().isBlank()) {
             address = partyAddressRepository.findByReferenceId(request.getReferenceId())
+                    .filter(existing -> party.getId().equals(existing.getPartyId()))
                     .orElseThrow(() -> new PartyNotFoundException("Address not found: " + request.getReferenceId()));
             address.setAddressType(request.getAddressType());
             address.setAddressLine1(request.getAddressLine1());
