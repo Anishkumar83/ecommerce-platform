@@ -106,6 +106,11 @@ export const routes: Routes = [
             loadComponent: () => import('./features/sessions/session-list/session-list.component').then(m => m.SessionListComponent)
           },
           {
+            path: 'activity',
+            canActivate: [permissionGuard('ACTIVITY_READ')],
+            loadComponent: () => import('./features/activity/activity.component').then(m => m.ActivityComponent)
+          },
+          {
             path: 'audit-logs',
             canActivate: [adminGuard],
             loadComponent: () => import('./features/audit/audit-list/audit-list.component').then(m => m.AuditListComponent)

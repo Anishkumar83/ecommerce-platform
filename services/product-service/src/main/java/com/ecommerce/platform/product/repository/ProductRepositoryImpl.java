@@ -163,6 +163,11 @@ public class ProductRepositoryImpl implements ProductRepository {
     }
 
     @Override
+    public void addEvent(Long productId, String eventCode, String detail, String createdBy) {
+        jdbcUpdateExecutor.update("INSERT INTO product.product_event (product_id, event_code, detail, created_by) VALUES (?, ?, ?, ?)", productId, eventCode, detail, createdBy);
+    }
+
+    @Override
     public List<TakenUnits> lockUnitsTakenBy(String sourceReference) {
         RowMapper<Long> id = (rs, rowNum) -> rs.getLong("id");
         jdbcQueryExecutor.queryForList("SELECT id FROM product.product WHERE id IN (SELECT product_id FROM product.stock_movement WHERE source_reference = ?) "

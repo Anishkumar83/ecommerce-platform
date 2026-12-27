@@ -1,5 +1,12 @@
 package com.ecommerce.platform.identity.service;
 
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import com.ecommerce.platform.identity.dto.request.UpdateUserStatusRequest;
+import com.ecommerce.platform.identity.repository.ActivityQueries;
+import com.ecommerce.platform.web.activity.ActivityRequest;
+import com.ecommerce.platform.web.activity.ActivityReader;
+import com.ecommerce.platform.web.activity.Activity;
 import com.ecommerce.platform.identity.AbstractIntegrationTest;
 import com.ecommerce.platform.identity.controller.AuthController;
 import com.ecommerce.platform.identity.dto.request.ConfirmSignUpRequest;
@@ -188,5 +195,25 @@ class SignUpIntegrationTest extends AbstractIntegrationTest {
         request.setRefreshToken(token);
         request.setDeviceId("browser");
         return auth.refreshToken(request, http).getData();
+    }
+
+    @Autowired private ActivityReader activities;
+    @Autowired private UserService users;
+
+    @Test
+    void activitiesTellCustomersFromStaff() {
+        register(email);
+        LoginResponse login = confirm(lastMail("code is (\\d{6})"));
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("the.admin", null, "ROLE_PLATFORM_ADMIN"));
+        try {
+            users.updateUserStatus(UpdateUserStatusRequest.builder().referenceId(login.getUser().getReferenceId()).statusCode("SUSPENDED").build());
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+        List<Activity> found = activities.read(ActivityQueries.ALL, new ActivityRequest(null, null, null, null, email, null, null, null)).items();
+        assertEquals(List.of("UPDATE_USER_STATUS", "LOGIN_SUCCESS", "CREATE_USER"), found.stream().map(Activity::eventCode).toList());
+        assertEquals(List.of("STAFF", "CUSTOMER", "CUSTOMER"), found.stream().map(Activity::byCode).toList());
+        assertEquals("the.admin", found.getFirst().actor());
+        assertEquals("SIGN_IN", found.get(1).kindCode());
     }
 }

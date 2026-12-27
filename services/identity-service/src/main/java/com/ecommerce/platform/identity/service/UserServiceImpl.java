@@ -1,5 +1,7 @@
 package com.ecommerce.platform.identity.service;
 
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionSynchronization;
 import com.ecommerce.platform.data.pagination.PageRequest;
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.identity.constants.ReferenceIdPrefix;
@@ -49,6 +51,19 @@ public class UserServiceImpl implements UserService {
                 passwordService.hashPassword(request.getPassword()), request.isEmailVerified());
     }
 
+    private static void afterCommit(Runnable action) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            action.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                action.run();
+            }
+        });
+    }
+
     private UserResponse create(String username, String email, String passwordHash, boolean emailVerified) {
         log.info("Creating user: username={}, email={}", username, email);
 
@@ -81,8 +96,9 @@ public class UserServiceImpl implements UserService {
         passwordService.recordPasswordHistory(saved.getId(), passwordHash);
 
         if (auditService != null) {
-            auditService.logAuthEvent(saved.getId(), saved.getReferenceId(), "CREATE_USER", "SUCCESS",
-                    "SYSTEM", "SYSTEM", "User created: " + username);
+            // The history is saved in a transaction of its own, which cannot see the user before this one is committed.
+            afterCommit(() -> auditService.logAuthEvent(saved.getId(), saved.getReferenceId(), "CREATE_USER", "SUCCESS",
+                    "SYSTEM", "SYSTEM", "User created: " + username));
         }
 
         return mapToResponse(saved, List.of());

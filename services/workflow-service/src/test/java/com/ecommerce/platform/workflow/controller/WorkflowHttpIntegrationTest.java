@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.DefaultMockMvcBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
@@ -67,12 +68,25 @@ class WorkflowHttpIntegrationTest extends AbstractIntegrationTest {
         expect("/instances/cancel", 403, "WORKFLOW_READ");
     }
 
+    @Test
+    void nobodySignsAStepAsSomebodyElse() throws Exception {
+        String business = "\"businessReferenceId\":\"PTY-ACT\",\"actor\":\"somebody.else\"";
+        call("/instances/start", "{\"workflowCode\":\"PARTNER_ONBOARDING\",\"businessType\":\"PARTY\"," + business + "}", "WORKFLOW_EXECUTE").andExpect(status().isOk());
+        expect("/activity/search", 403, "WORKFLOW_READ", "WORKFLOW_WRITE", "WORKFLOW_EXECUTE");
+        call("/activity/search", "{\"organizationReferenceId\":\"PTY-ACT\"}", "ACTIVITY_READ")
+                .andExpect(jsonPath("$.data.items[0].eventCode").value("WORKFLOW_STARTED")).andExpect(jsonPath("$.data.items[0].actor").value("someone"));
+    }
+
     private void expect(String path, int status, String... permissions) throws Exception {
+        call(path, "{}", permissions).andExpect(status().is(status));
+    }
+
+    private ResultActions call(String path, String body, String... permissions) throws Exception {
         String token = io.jsonwebtoken.Jwts.builder().subject("someone").claim("roles", java.util.List.of("CUSTOMER"))
                 .claim("permissions", java.util.List.of(permissions))
                 .expiration(new java.util.Date(System.currentTimeMillis() + 60_000))
                 .signWith(io.jsonwebtoken.security.Keys.hmacShaKeyFor(tokens.getSecret().getBytes(java.nio.charset.StandardCharsets.UTF_8))).compact();
-        mockMvc.perform(post("/api/v1/workflow" + path).header("Authorization", "Bearer " + token)
-                .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().is(status));
+        return mockMvc.perform(post("/api/v1/workflow" + path).header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 }

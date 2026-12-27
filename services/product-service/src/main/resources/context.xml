@@ -72,6 +72,14 @@
         <property name="shopService" ref="shopService"/>
     </bean>
 
+    <bean id="activityReader" class="com.ecommerce.platform.web.activity.ActivityReader">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+    </bean>
+
+    <bean id="activityController" class="com.ecommerce.platform.product.controller.ActivityController">
+        <property name="activityReader" ref="activityReader"/>
+    </bean>
+
     <beans profile="dev,local,default">
         <bean id="productDemoSeeder" class="com.ecommerce.platform.product.seed.ProductDemoSeeder">
             <property name="enabled" value="${demo.seed.enabled:true}"/>

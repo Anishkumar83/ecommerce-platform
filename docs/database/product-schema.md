@@ -100,3 +100,7 @@ One row per size a product comes in. Products without sizes have none.
 | `stock_quantity` | INTEGER | Never below zero. No `version`: changes are single statements under the lock of the product row |
 
 `stock_movement.size_code` says which size a change belongs to; `quantity_after` counts all sizes together.
+
+## `product_event`
+
+Append-only: who changed a product and how. `event_code` is `CREATED`, `UPDATED`, `PRICE_CHANGED`, `PUT_ON_SALE`, `TAKEN_OFF_SALE`, `ARCHIVED`, `RESTORED`, `PICTURE_ADDED` or `PICTURE_REMOVED`; `detail` holds the old and new price. Stock changes are in `stock_movement`.

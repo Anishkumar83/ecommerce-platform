@@ -1,5 +1,6 @@
 package com.ecommerce.platform.product.service;
 
+import java.math.RoundingMode;
 import com.ecommerce.platform.product.dto.response.ProductSizeResponse;
 import com.ecommerce.platform.product.domain.ProductRules;
 import com.ecommerce.platform.product.constants.SizeScale;
@@ -68,6 +69,7 @@ public class ProductServiceImpl implements ProductService {
         Product saved = productRepository.save(product);
         attributeService.chooseOptions(saved.getId(), category, request.getOptionReferenceIds(), true, false);
         chooseSizes(saved, category, request.getSizeCodes());
+        remember(saved, "CREATED", null);
         return toResponse(saved);
     }
 
@@ -81,6 +83,7 @@ public class ProductServiceImpl implements ProductService {
         if (!product.getSellerPartyReferenceId().equals(request.getSellerPartyReferenceId())) {
             throw ProductException.invalid("A product cannot move to another seller.");
         }
+        String oldPrice = priceOf(product);
         Category category = apply(request, requireSeller(product.getSellerPartyReferenceId()), product);
         boolean categoryChanged = !category.getReferenceId().equals(product.getCategoryReferenceId());
         product.setVersion(request.getVersion());
@@ -90,7 +93,17 @@ public class ProductServiceImpl implements ProductService {
         if ("ACTIVE".equals(product.getStatusCode())) {
             requireAudienceAndSizes(product, category);
         }
+        boolean samePrice = oldPrice.equals(priceOf(product));
+        remember(product, samePrice ? "UPDATED" : "PRICE_CHANGED", samePrice ? null : oldPrice + " → " + priceOf(product));
         return getDetail(product.getReferenceId());
+    }
+
+    private static String priceOf(Product product) {
+        return product.getPrice().setScale(2, RoundingMode.HALF_UP) + " " + product.getCurrencyCode();
+    }
+
+    private void remember(Product product, String eventCode, String detail) {
+        productRepository.addEvent(product.getId(), eventCode, detail, Caller.current().subject());
     }
 
     /** Returns the category the product goes into. */
@@ -140,6 +153,13 @@ public class ProductServiceImpl implements ProductService {
             requireAudienceAndSizes(product, category);
         }
         productRepository.updateStatus(product.getId(), request.getStatusCode(), Caller.current().subject(), request.getVersion());
+        if (!request.getStatusCode().equals(product.getStatusCode())) {
+            remember(product, switch (request.getStatusCode()) {
+                case "ACTIVE" -> "PUT_ON_SALE";
+                case "ARCHIVED" -> "ARCHIVED";
+                default -> "ARCHIVED".equals(product.getStatusCode()) ? "RESTORED" : "TAKEN_OFF_SALE";
+            }, null);
+        }
         return getDetail(product.getReferenceId());
     }
 
@@ -244,6 +264,7 @@ public class ProductServiceImpl implements ProductService {
         // The address of an image is public, so it carries far more randomness than an ordinary reference.
         String imageReference = ReferenceIdGenerator.generate(ReferenceIdPrefix.IMAGE) + UUID.randomUUID().toString().replace("-", "");
         productImageRepository.add(product.getId(), imageReference, type, content, Caller.current().subject());
+        remember(product, "PICTURE_ADDED", null);
         return toResponse(product);
     }
 
@@ -252,6 +273,7 @@ public class ProductServiceImpl implements ProductService {
     public ProductResponse deleteImage(ProductImageRequest request) {
         Product product = requireProduct(request.referenceId());
         requireImage(productImageRepository.delete(product.getId(), request.imageReferenceId()));
+        remember(product, "PICTURE_REMOVED", null);
         return toResponse(product);
     }
 

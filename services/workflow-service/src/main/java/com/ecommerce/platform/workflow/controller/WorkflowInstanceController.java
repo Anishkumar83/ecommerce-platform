@@ -1,5 +1,6 @@
 package com.ecommerce.platform.workflow.controller;
 
+import com.ecommerce.platform.web.security.Caller;
 import com.ecommerce.platform.web.security.RequiresPermission;
 import com.ecommerce.platform.workflow.dto.request.CancelInstanceRequest;
 import com.ecommerce.platform.workflow.dto.request.ExecuteActionRequest;
@@ -37,6 +38,7 @@ public class WorkflowInstanceController {
     @PostMapping("/start")
     @RequiresPermission("WORKFLOW_EXECUTE")
     public ApiResponse<WorkflowInstanceResponse> startInstance(@Valid @RequestBody StartWorkflowInstanceRequest request) {
+        request.setActor(Caller.subjectOr(request.getActor()));
         log.info("API POST /api/v1/workflow/instances/start [workflowCode={}, businessRef={}]",
                 request.getWorkflowCode(), request.getBusinessReferenceId());
         WorkflowInstanceResponse response = workflowInstanceService.startInstance(request);
@@ -48,6 +50,7 @@ public class WorkflowInstanceController {
     @PostMapping("/resume")
     @RequiresPermission("WORKFLOW_EXECUTE")
     public ApiResponse<WorkflowInstanceResponse> resumeInstance(@Valid @RequestBody ResumeWorkflowInstanceRequest request) {
+        request.setActor(Caller.subjectOr(request.getActor()));
         log.info("API POST /api/v1/workflow/instances/resume [refId={}, businessRef={}]",
                 request.getInstanceReferenceId(), request.getBusinessReferenceId());
         WorkflowInstanceResponse response = workflowInstanceService.resumeInstance(request);
@@ -66,6 +69,7 @@ public class WorkflowInstanceController {
     @PostMapping("/execute-action")
     @RequiresPermission("WORKFLOW_EXECUTE")
     public ApiResponse<WorkflowInstanceResponse> executeAction(@Valid @RequestBody ExecuteActionRequest request) {
+        request.setActor(Caller.subjectOr(request.getActor()));
         log.info("API POST /api/v1/workflow/instances/execute-action [refId={}, action={}]",
                 request.getInstanceReferenceId(), request.getActionCode());
         WorkflowInstanceResponse response = workflowInstanceService.executeAction(request);
@@ -75,6 +79,7 @@ public class WorkflowInstanceController {
     @PostMapping("/save-draft")
     @RequiresPermission("WORKFLOW_EXECUTE")
     public ApiResponse<WorkflowInstanceResponse> saveDraft(@Valid @RequestBody SaveInstanceDraftRequest request) {
+        request.setActor(Caller.subjectOr(request.getActor()));
         log.info("API POST /api/v1/workflow/instances/save-draft [refId={}]", request.getInstanceReferenceId());
         WorkflowInstanceResponse response = workflowInstanceService.saveDraft(request);
         return ApiResponse.success("DRAFT_SAVED", "Workflow instance progress saved", response);
@@ -100,6 +105,7 @@ public class WorkflowInstanceController {
     @PostMapping("/retry")
     @RequiresPermission("WORKFLOW_EXECUTE")
     public ApiResponse<WorkflowInstanceResponse> retryTask(@Valid @RequestBody RetryTaskRequest request) {
+        request.setActor(Caller.subjectOr(request.getActor()));
         log.info("API POST /api/v1/workflow/instances/retry [refId={}]", request.getInstanceReferenceId());
         WorkflowInstanceResponse response = workflowInstanceService.retryTask(request);
         return ApiResponse.success("TASK_RETRIED", "Workflow task retry triggered", response);
@@ -108,6 +114,7 @@ public class WorkflowInstanceController {
     @PostMapping("/cancel")
     @RequiresPermission("WORKFLOW_EXECUTE")
     public ApiResponse<WorkflowInstanceResponse> cancelInstance(@Valid @RequestBody CancelInstanceRequest request) {
+        request.setActor(Caller.subjectOr(request.getActor()));
         log.info("API POST /api/v1/workflow/instances/cancel [refId={}]", request.getInstanceReferenceId());
         WorkflowInstanceResponse response = workflowInstanceService.cancelInstance(request);
         return ApiResponse.success("WORKFLOW_CANCELLED", "Workflow instance cancelled", response);

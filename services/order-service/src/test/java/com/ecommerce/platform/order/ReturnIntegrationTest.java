@@ -1,5 +1,6 @@
 package com.ecommerce.platform.order;
 
+import java.util.ArrayList;
 import com.ecommerce.platform.order.client.PartyClient;
 import com.ecommerce.platform.order.client.ProductClient.Goods;
 import com.ecommerce.platform.order.client.ProductClient.ReservedLine;
@@ -218,5 +219,31 @@ class ReturnIntegrationTest extends AbstractIntegrationTest {
         returnService.finishLooseEnds();
         assertEquals("false", field("stock_held", swap));
         assertEquals("false", field("restock_pending", back));
+    }
+
+    @Test
+    void activitiesSayWhoDidWhatAndPageWithoutGapsOrRepeats() throws Exception {
+        asked("EXCHANGE", shirts(1, "L"));
+        call("/activity/search", "{}", "staff", STAFF).andExpect(status().isForbidden());
+        String organization = "\"organizationReferenceId\":\"S-" + ann.substring(4) + "\"";
+        call("/activity/search", "{" + organization + "}", "admin", "ACTIVITY_READ").andExpect(jsonPath("$.data.items.length()").value(5))
+                .andExpect(jsonPath("$.data.items[0].eventCode").value("EXCHANGE_REQUESTED")).andExpect(jsonPath("$.data.items[0].byCode").value("CUSTOMER"))
+                .andExpect(jsonPath("$.data.items[0].actorName").value("Ann Lee")).andExpect(jsonPath("$.data.items[0].actorUserReferenceId").value(ann))
+                .andExpect(jsonPath("$.data.items[1].actor").value("seller@example.com")).andExpect(jsonPath("$.data.items[1].byCode").value("ORGANIZATION"))
+                .andExpect(jsonPath("$.data.items[4].subjectName").value("Lamp and 1 more"));
+        call("/activity/search", "{\"actor\":\"" + ann + "@example.com\",\"kindCode\":\"ORDER\"}", "admin", "ACTIVITY_READ").andExpect(jsonPath("$.data.items.length()").value(1));
+
+        // All at the same moment, which is when a page break by time alone loses some.
+        jdbc.update("UPDATE orders.order_event SET created_at = '2026-01-01T10:00:00Z' WHERE order_id = (SELECT id FROM orders.customer_order WHERE reference_id = ?)", order);
+        List<String> seen = new ArrayList<>();
+        String after = "";
+        for (boolean more = true; more; ) {
+            String page = call("/activity/search", "{" + organization + ",\"size\":2" + after + "}", "admin", "ACTIVITY_READ").andReturn().getResponse().getContentAsString();
+            seen.addAll(JsonPath.<List<String>>read(page, "$.data.items[*].key"));
+            more = JsonPath.read(page, "$.data.more");
+            after = ",\"before\":\"" + JsonPath.read(page, "$.data.items[-1].at") + "\",\"beforeKey\":\"" + JsonPath.read(page, "$.data.items[-1].key") + "\"";
+        }
+        assertEquals(5, seen.size());
+        assertEquals(5, Set.copyOf(seen).size());
     }
 }

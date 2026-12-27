@@ -33,6 +33,13 @@ public record Caller(String subject, String userReferenceId, Set<String> roles, 
         throw new AccessDeniedException("The request has no authenticated caller.");
     }
 
+    /** Whom to write into a history. Work without a request, such as a scheduled job, goes by the fallback. */
+    public static String subjectOr(String fallback) {
+        RequestAttributes request = RequestContextHolder.getRequestAttributes();
+        Object caller = request == null ? null : request.getAttribute(ATTRIBUTE, RequestAttributes.SCOPE_REQUEST);
+        return caller instanceof Caller found ? found.subject() : fallback;
+    }
+
     /** Platform administrators, and the services themselves, hold every permission. */
     public boolean has(String permission) {
         return roles.contains(ADMIN_ROLE) || permissions.contains(permission);

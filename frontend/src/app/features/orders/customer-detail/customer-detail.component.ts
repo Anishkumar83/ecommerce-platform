@@ -4,6 +4,7 @@ import { ActivatedRoute, RouterModule } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { UserResponse } from '../../../core/models/identity.models';
 import { CustomerSummary, Order, ReturnRequest } from '../../../core/models/order.models';
+import { AuthService } from '../../../core/services/auth.service';
 import { OrderService } from '../../../core/services/order.service';
 import { UserService } from '../../../core/services/user.service';
 import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
@@ -25,6 +26,7 @@ const FEW = 10;
       @if (user(); as u) {
         <app-page-header [title]="summary()?.name ?? u.email" [breadcrumbs]="[{ label: 'Customers', url: '/order/customers' }, { label: summary()?.name ?? u.email }]">
           <span meta class="flex flex-wrap items-center gap-3"><app-status-badge [status]="u.statusCode" /><span class="cell-sub">Customer since {{ u.createdAt | date: 'd MMMM y' }}</span></span>
+          @if (seesActivity) { <a routerLink="/admin/activity" [queryParams]="{ actor: u.username, name: summary()?.name ?? u.email }" class="btn btn-secondary">Activity</a> }
           <a [routerLink]="['/admin/users', u.referenceId]" class="btn btn-secondary">Account settings</a>
         </app-page-header>
 
@@ -106,6 +108,7 @@ export class CustomerDetailComponent implements OnInit {
   private readonly orderService = inject(OrderService);
   private readonly refId = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
 
+  readonly seesActivity = inject(AuthService).hasPermission('ACTIVITY_READ');
   readonly orderStatus = orderStatus;
   readonly returnStatus = returnStatus;
   readonly reason = returnReason;

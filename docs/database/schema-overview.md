@@ -51,7 +51,7 @@ Full dictionary: [`workflow-schema.md`](workflow-schema.md). **Gap**: that doc a
 - `V8__add_workflow_instance_active_unique_index.sql` — partial unique index enforcing one active instance per `(workflow_code, business_reference_id)`, load-bearing for idempotent-start semantics (covered by `WorkflowInstanceServiceTest`'s concurrent-race test).
 - `V9__seed_partner_onboarding_definition.sql` — seeds the canonical `PARTNER_ONBOARDING` definition (currently non-functional at runtime; see `platform-architecture.md` §5).
 
-## 3a. Schema: `product` (9 tables, V4)
+## 3a. Schema: `product` (10 tables, V5)
 
 | Table | Purpose | Key | Foreign keys | Versioned |
 |---|---|---|---|---|
@@ -63,6 +63,7 @@ Full dictionary: [`workflow-schema.md`](workflow-schema.md). **Gap**: that doc a
 | `product` | One item a seller offers, with price and stock | `id` | `category_id→category` | Yes |
 | `stock_movement` | Append-only stock history | `id` | `product_id→product` | No |
 | `product_size` | Sizes of a product, each with its stock | `product_id, size_code` | `product_id→product` | No, guarded by the product row |
+| `product_event` | Append-only history of changes | `id` | `product_id→product` | No |
 | `product_image` | Pictures, stored in the database | `id` | `product_id→product` | No |
 
 Full dictionary: [`product-schema.md`](product-schema.md).

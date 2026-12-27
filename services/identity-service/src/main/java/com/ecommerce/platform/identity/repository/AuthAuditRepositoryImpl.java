@@ -35,6 +35,7 @@ public class AuthAuditRepositoryImpl implements AuthAuditRepository {
         a.setUserAgent(rs.getString("user_agent"));
         a.setCorrelationId(rs.getString("correlation_id"));
         a.setMetadataJson(rs.getString("metadata_json"));
+        a.setActor(rs.getString("actor"));
         Timestamp createdAt = rs.getTimestamp("created_at");
         a.setCreatedAt(createdAt != null ? createdAt.toInstant() : null);
         return a;
@@ -43,8 +44,8 @@ public class AuthAuditRepositoryImpl implements AuthAuditRepository {
     @Override
     public IamAuthAudit save(IamAuthAudit audit) {
         String sql = "INSERT INTO identity.iam_auth_audit (reference_id, user_id, event_code, " +
-                "result_code, source, ip_address, user_agent, correlation_id, metadata_json, created_at) " +
-                "VALUES (?, ?, ?, ?, ?, NULLIF(?, '')::inet, ?, ?, NULLIF(?, '')::jsonb, ?) RETURNING id";
+                "result_code, source, ip_address, user_agent, correlation_id, metadata_json, created_at, actor) " +
+                "VALUES (?, ?, ?, ?, ?, NULLIF(?, '')::inet, ?, ?, NULLIF(?, '')::jsonb, ?, ?) RETURNING id";
 
         Instant now = Instant.now();
         if (audit.getCreatedAt() == null) {
@@ -61,7 +62,8 @@ public class AuthAuditRepositoryImpl implements AuthAuditRepository {
                 audit.getUserAgent(),
                 audit.getCorrelationId(),
                 DataSanitizer.sanitizeJson(audit.getMetadataJson()),
-                Timestamp.from(audit.getCreatedAt())
+                Timestamp.from(audit.getCreatedAt()),
+                audit.getActor()
         );
 
         audit.setId(id);

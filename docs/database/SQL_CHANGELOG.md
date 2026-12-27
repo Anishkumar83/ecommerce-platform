@@ -572,6 +572,13 @@ Schema: `identity`. V1–V12 are described in `services/identity-service/docs/im
 **File:** `V16__add_sign_up_checks.sql`
 - Creates `iam_sign_up` (sign-ups waiting for the code from the email) and `iam_attempt` (how often something was tried in the current time window). Existing accounts are unchanged.
 
+## V17 — Add Activity
+
+**File:** `V17__add_activity.sql`
+- `iam_auth_audit` gets `actor`: who did it, when that was not the user of the account.
+- Adds the permission `ACTIVITY_READ` for `PLATFORM_ADMIN`.
+- Adds the missing `CREATE_USER` entries of existing customers, dated by their account.
+
 ---
 
 # Product Service — SQL Changelog
@@ -601,6 +608,11 @@ Schema: `product`.
 **File:** `V4__add_audience_and_sizes.sql`
 - `category` gets `audience_code` and `size_scale_code`, `product` gets `audience_code`, `stock_movement` gets `size_code`. All are null for existing rows, which behave as before.
 - Creates `product_size`.
+
+## V5 — Add Product Event
+
+**File:** `V5__add_product_event.sql`
+- Creates `product_event`, the append-only history of changes to products.
 
 ---
 

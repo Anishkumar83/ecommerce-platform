@@ -139,3 +139,11 @@ Angular 21, standalone components, signals, functional HTTP interceptors (JWT at
 - **identity-service** keeps its documentation in the module, [`services/identity-service/docs/`](../../services/identity-service/docs/README.md): [architecture](../../services/identity-service/docs/architecture.md), [security](../../services/identity-service/docs/security.md), [configuration](../../services/identity-service/docs/configuration.md), [testing](../../services/identity-service/docs/testing.md).
 - **party-service**: [architecture](party-service-architecture.md), [schema](../database/party-schema.md).
 - **workflow-service**: [OpenAPI spec](../../services/workflow-service/docs/workflow-service-openapi.yaml), [definition format](../../services/workflow-service/docs/VALID_DOCUMENTS.md).
+
+## Activity across services
+
+Every service answers `POST /api/v1/<service>/activity/search` (identity-service: `/api/v1/activity/search`) with the same shape, `Activity` in `shared/common/web`. A service only writes the query that selects its activities (`ActivityQueries`); `ActivityReader` filters and pages it. All need `ACTIVITY_READ`, which only `PLATFORM_ADMIN` has.
+
+There is no central log. The back office asks all services and merges the answers by time, so a service that is down leaves a gap that the page names. Paging uses the time and key of the last entry, not page numbers, because new entries keep arriving.
+
+Who did something always comes from the verified token (`Caller`), never from the request. workflow-service ignores the `actor` field of its requests for that reason.

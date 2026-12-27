@@ -1,5 +1,6 @@
 package com.ecommerce.platform.workflow.controller;
 
+import com.ecommerce.platform.web.security.Caller;
 import com.ecommerce.platform.web.security.RequiresPermission;
 import com.ecommerce.platform.workflow.dto.request.CreateWorkflowDefinitionRequest;
 import com.ecommerce.platform.workflow.dto.request.CreateWorkflowVersionRequest;
@@ -41,6 +42,7 @@ public class WorkflowDefinitionController {
     @PostMapping("/save")
     @RequiresPermission("WORKFLOW_WRITE")
     public ApiResponse<WorkflowDefinitionResponse> saveDefinition(@Valid @RequestBody SaveWorkflowDefinitionRequest request) {
+        request.setActor(Caller.subjectOr(request.getActor()));
         log.info("API POST /save [code='{}', refId='{}']", request.getWorkflowCode(), request.getReferenceId());
         WorkflowDefinitionResponse response = workflowDefinitionService.saveDefinition(request);
         return ApiResponse.success("DEFINITION_SAVED", "Workflow definition saved successfully", response);
@@ -49,6 +51,7 @@ public class WorkflowDefinitionController {
     @PostMapping("/create")
     @RequiresPermission("WORKFLOW_WRITE")
     public ApiResponse<WorkflowDefinitionResponse> createDefinition(@Valid @RequestBody CreateWorkflowDefinitionRequest request) {
+        request.setActor(Caller.subjectOr(request.getActor()));
         log.info("API POST /create [code='{}']", request.getWorkflowCode());
         WorkflowDefinitionResponse response = workflowDefinitionService.createDefinition(request);
         return ApiResponse.success("DEFINITION_CREATED", "Workflow definition created successfully", response);
@@ -57,6 +60,7 @@ public class WorkflowDefinitionController {
     @PostMapping("/update")
     @RequiresPermission("WORKFLOW_WRITE")
     public ApiResponse<WorkflowDefinitionResponse> updateDefinition(@Valid @RequestBody UpdateWorkflowDefinitionRequest request) {
+        request.setActor(Caller.subjectOr(request.getActor()));
         log.info("API POST /update [refId='{}']", request.getReferenceId());
         WorkflowDefinitionResponse response = workflowDefinitionService.updateDefinition(request);
         return ApiResponse.success("DEFINITION_UPDATED", "Workflow definition updated successfully", response);
@@ -65,6 +69,7 @@ public class WorkflowDefinitionController {
     @PostMapping("/publish")
     @RequiresPermission("WORKFLOW_WRITE")
     public ApiResponse<WorkflowDefinitionResponse> publishDefinition(@Valid @RequestBody PublishWorkflowDefinitionRequest request) {
+        request.setActor(Caller.subjectOr(request.getActor()));
         log.info("API POST /publish [refId='{}']", request.getReferenceId());
         WorkflowDefinitionResponse response = workflowDefinitionService.publishDefinition(request);
         return ApiResponse.success("DEFINITION_PUBLISHED", "Workflow definition published and active", response);
@@ -73,6 +78,7 @@ public class WorkflowDefinitionController {
     @PostMapping({"/retire", "/delete", "/inactivate"})
     @RequiresPermission("WORKFLOW_WRITE")
     public ApiResponse<WorkflowDefinitionResponse> retireDefinition(@RequestBody RetireWorkflowDefinitionRequest request) {
+        request.setActor(Caller.subjectOr(request.getActor()));
         log.info("API POST /retire [refId='{}', code='{}', ver={}]", request.getReferenceId(), request.getWorkflowCode(), request.getVersion());
         WorkflowDefinitionResponse response = workflowDefinitionService.retireDefinition(request);
         return ApiResponse.success("DEFINITION_RETIRED", "Workflow definition retired successfully", response);
@@ -81,6 +87,7 @@ public class WorkflowDefinitionController {
     @PostMapping("/create-version")
     @RequiresPermission("WORKFLOW_WRITE")
     public ApiResponse<WorkflowDefinitionResponse> createVersion(@Valid @RequestBody CreateWorkflowVersionRequest request) {
+        request.setActor(Caller.subjectOr(request.getActor()));
         log.info("API POST /create-version [code='{}', baseRefId='{}']", request.getWorkflowCode(), request.getReferenceId());
         WorkflowDefinitionResponse response = workflowDefinitionService.createVersion(request);
         return ApiResponse.success("VERSION_CREATED", "New workflow version draft created successfully", response);

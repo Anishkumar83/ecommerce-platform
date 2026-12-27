@@ -210,4 +210,11 @@
         <property name="dashboardService" ref="dashboardService"/>
     </bean>
 
+    <bean id="activityReader" class="com.ecommerce.platform.web.activity.ActivityReader">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+    </bean>
+
+    <bean id="activityController" class="com.ecommerce.platform.identity.controller.ActivityController">
+        <property name="activityReader" ref="activityReader"/>
+    </bean>
 </beans>

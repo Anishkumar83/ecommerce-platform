@@ -19,6 +19,13 @@ export const APPLICATION_CATALOG: Application[] = [
         route: '/admin/dashboard',
       },
       {
+        code: 'admin-activity',
+        requiredPermission: 'ACTIVITY_READ',
+        label: 'Activity',
+        icon: 'history',
+        route: '/admin/activity',
+      },
+      {
         code: 'admin-users',
         label: 'Users',
         icon: 'users',

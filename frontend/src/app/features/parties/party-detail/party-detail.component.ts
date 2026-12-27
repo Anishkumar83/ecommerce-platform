@@ -75,6 +75,9 @@ const required = (value = '') => [value, [Validators.required, Validators.patter
             <app-status-badge [status]="p.statusCode" [customLabel]="statusLabel(p.statusCode)" />
             <span class="ref">{{ p.referenceId }}</span>
           </span>
+          @if (can.activity) {
+            <a routerLink="/admin/activity" [queryParams]="{ organization: p.referenceId, name: p.displayName }" class="btn btn-secondary">Activity</a>
+          }
           @if (can.edit) {
             <button type="button" class="btn btn-secondary" (click)="openDetails(p)">Edit names</button>
           }
@@ -810,6 +813,7 @@ export class PartyDetailComponent implements OnInit {
   /** Hides what the server would refuse. Relating parties and linking users mean searching everyone, so those are for staff. */
   readonly can = {
     staff: this.auth.hasPermission('PARTY_ALL'),
+    activity: this.auth.hasPermission('ACTIVITY_READ'),
     edit: this.auth.hasPermission('PARTY_UPDATE'),
     roles: this.auth.hasPermission('PARTY_ROLE_ASSIGN') && this.auth.hasPermission('PARTY_ALL'),
     relate: this.auth.hasPermission('PARTY_RELATION_CREATE') && this.auth.hasPermission('PARTY_ALL'),

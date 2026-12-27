@@ -117,4 +117,12 @@ class PartyAccessIntegrationTest extends AbstractIntegrationTest {
         call("/detail", "{\"referenceId\":\"ACC-OTHER\"}", "USR-STAFF", SUPPORT).andExpect(status().isOk());
         call("/search", "{\"query\":\"ACC-\"}", "USR-STAFF", SUPPORT).andExpect(jsonPath("$.data.totalElements").value(2));
     }
+
+    @Test
+    void theHistoryNamesThePersonAndOnlyAdministratorsReadAllOfIt() throws Exception {
+        call("/contact/save", "{\"partyReferenceId\":\"ACC-MINE\",\"contactType\":\"EMAIL\",\"contactValue\":\"a@example.com\"}", "USR-SELLER", SELLER).andExpect(status().isOk());
+        call("/activity/search", "{}", "USR-SELLER", SELLER).andExpect(status().isForbidden());
+        call("/activity/search", "{\"organizationReferenceId\":\"ACC-MINE\"}", "USR-ADMIN", "ACTIVITY_READ").andExpect(jsonPath("$.data.items[0].actor").value("USR-SELLER"))
+                .andExpect(jsonPath("$.data.items[0].eventCode").value("CONTACT_CREATED")).andExpect(jsonPath("$.data.items[0].byCode").value("ORGANIZATION"));
+    }
 }

@@ -41,6 +41,9 @@ public interface ProductRepository {
     /** @param sourceReference the checkout that caused it, or null */
     void addMovement(Long productId, String sizeCode, String referenceId, int change, String reasonCode, String note, String createdBy, String sourceReference);
 
+    /** Adds to the history of the product. */
+    void addEvent(Long productId, String eventCode, String detail, String createdBy);
+
     record TakenUnits(Long productId, String sizeCode, int units) {
     }
 
