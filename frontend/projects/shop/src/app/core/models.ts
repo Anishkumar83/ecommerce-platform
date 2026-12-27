@@ -87,6 +87,9 @@ export interface Address {
   countryCode: string;
 }
 
+/** One entry of the customer's address book. Checkout starts with the preferred one. */
+export interface SavedAddress { referenceId: string; version: number; preferred: boolean; address: Address }
+
 export type OrderStatus = 'PLACED' | 'PACKED' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
 export interface OrderLine { productReferenceId: string; productName: string; imageReferenceId: string | null; unitPrice: number; quantity: number; sizeCode?: string | null; /** Units that are not part of a return yet. */ returnable?: number }
 export interface OrderEvent { statusCode: OrderStatus; note: string | null; createdAt: string }

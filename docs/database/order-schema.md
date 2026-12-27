@@ -54,3 +54,7 @@ Append-only history: `status_code`, `note` (shown to the customer), `created_at`
 | `version` and the created/updated columns | | As everywhere |
 
 `return_line` says which order lines come back (`quantity`, `new_size_code`), `return_event` is the append-only history. `customer_order.exchange` marks orders that replace returned goods.
+
+## `customer_address`
+
+The address book of a customer: `reference_id` (`ADR...`), `customer_user_reference_id` and the same address columns as `customer_order`. At most one per customer is `preferred` (partial unique index), and checkout starts with it. Orders do not point here: they keep their own copy, so an address can be changed or deleted freely.

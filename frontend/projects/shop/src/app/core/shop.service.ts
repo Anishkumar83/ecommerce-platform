@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { catchError, map, Observable, of, shareReplay, tap, throwError } from 'rxjs';
-import { Address, ApiResponse, Category, Facets, HomeSection, NewReturn, Order, Page, Product, ProductFilter, ProductSearch, Return } from './models';
+import { Address, ApiResponse, Category, Facets, HomeSection, NewReturn, Order, Page, Product, ProductFilter, ProductSearch, Return, SavedAddress } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ShopService {
@@ -93,6 +93,20 @@ export class ShopService {
   /** `requestId` names this purchase. Sending it twice buys once. */
   checkout(requestId: string, address: Address, lines: { productReferenceId: string; sizeCode?: string; quantity: number; expectedPrice: number }[]) {
     return this.post<Order[]>('order/checkout', { requestId, address, lines });
+  }
+
+  /** The customer's address book, the preferred one first. Changing it answers with the whole book. */
+  addresses() {
+    return this.post<SavedAddress[]>('order/mine/address/list');
+  }
+
+  /** Without `known` it is a new address. */
+  saveAddress(address: Address, preferred = false, known?: SavedAddress) {
+    return this.post<SavedAddress[]>('order/mine/address/save', { referenceId: known?.referenceId, version: known?.version, address, preferred });
+  }
+
+  removeAddress(referenceId: string) {
+    return this.post<SavedAddress[]>('order/mine/address/delete', { referenceId });
   }
 
   orders(page: number, size = 10) {

@@ -12,7 +12,7 @@ A Java 25 / Spring Boot 4.1.1 **microservices e-commerce platform**, built as a 
 | `services/party-service` | 8082 | Real-world participants (Person/Entity), business roles, relationships, addresses, contacts | Mature; 100% POST, no auth of its own |
 | `services/workflow-service` | 8083 | Generic configuration-driven state-machine/workflow engine | Mature engine, thin on registered downstream services |
 | `services/product-service` | 8084 | Products, categories, pictures, stock and its history | Back office endpoints, stock for orders, and the public shop catalogue |
-| `services/order-service` | 8085 | Checkout, orders, returns and exchanges | 15 endpoints, payment on delivery only |
+| `services/order-service` | 8085 | Checkout, orders, returns and exchanges | 19 endpoints, payment on delivery only |
 | `shared/common/data-access` | — | Shared JDBC execution library (no ORM, no entities) | Used by all services; `CrudExecutor` backs 11 of 20 repositories |
 | `shared/common/web` | — | Response envelopes, `CorrelationIdFilter`, permission checks (`security` package), base exception handler, Jackson setup | Used by all services |
 | `frontend/` (Angular 21) | 4200 | Admin/ops web UI | Identity, Party, Workflow, Product and Order modules real; Payment/Campaign/Reporting are scaffolds only. For staff, sellers and partners: customers are kept out |

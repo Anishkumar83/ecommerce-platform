@@ -16,7 +16,7 @@ If step 2 or 3 fails, the checkout moves to `UNDOING`, the stock is released, an
 
 | Permission | Allows |
 |---|---|
-| `ORDER_PLACE` | Customers: `/checkout`, `/mine`, `/mine/detail`, `/mine/cancel`, `/mine/return/create`, `/mine/return/cancel`, always limited to their own orders |
+| `ORDER_PLACE` | Customers: `/checkout`, `/mine`, `/mine/detail`, `/mine/cancel`, `/mine/return/create`, `/mine/return/cancel`, `/mine/address/*`, always limited to their own orders |
 | `ORDER_READ` | Back office: `/search`, `/detail`, `/stats`, `/return/search`, `/return/detail` |
 | `ORDER_WRITE` | Back office: `/status`, `/return/status` |
 | `ORDER_ALL` | Staff: orders of every seller. Without it, only those of sellers the login is linked to in party-service |
@@ -42,6 +42,10 @@ Within 30 days of delivery, customers send goods back for their money or for ano
 ## Customers
 
 `/customer/summary` and `/customer/search` say what the orders tell about people, across all sellers, so they need `ORDER_ALL`. The accounts themselves are in identity-service; the back office puts both together.
+
+## Addresses
+
+A customer keeps up to 10 addresses, one of them preferred. Changes for one customer run one after the other (advisory lock), so there is never more than one. Checkout still sends the whole address, and the order keeps its own copy.
 
 ## Rules
 

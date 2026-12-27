@@ -8,7 +8,7 @@ import { CheckoutPage } from './checkout.page';
 const PRODUCT = { referenceId: 'A', name: 'Lamp', price: 10, currencyCode: 'USD', sellerPartyReferenceId: 'S', sellerName: 'Shop', inStock: true, maxQuantity: 5, imageReferences: [] };
 
 describe('CheckoutPage', () => {
-  function open() {
+  function open(book: object[] | null = []) {
     localStorage.clear();
     TestBed.configureTestingModule({ imports: [CheckoutPage], providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
     const cart = TestBed.inject(CartService);
@@ -16,7 +16,9 @@ describe('CheckoutPage', () => {
     const http = TestBed.inject(HttpTestingController);
     const page = TestBed.createComponent(CheckoutPage).componentInstance;
     http.expectOne('/api/v1/shop/products/list').flush({ data: [PRODUCT] });
-    http.expectOne('/api/v1/order/mine').flush({ data: { items: [], totalPages: 0 } });
+    const list = http.expectOne('/api/v1/order/mine/address/list');
+    if (book) list.flush({ data: book });
+    else list.flush({}, { status: 503, statusText: 'Unavailable' });
     const press = () => {
       page.place();
       return http.expectOne('/api/v1/order/checkout');
@@ -29,7 +31,7 @@ describe('CheckoutPage', () => {
     const { http, page } = open();
     page.place();
     http.expectNone('/api/v1/order/checkout');
-    expect(page.wrong('line1')).toBe(true);
+    expect(page.form.controls.line1.touched).toBe(true);
   });
 
   it('repeats the same purchase when the answer was lost', () => {
@@ -60,6 +62,35 @@ describe('CheckoutPage', () => {
     press().flush({ message: 'There are not enough units of Lamp left.' }, { status: 409, statusText: 'Conflict' });
     expect(page.error()).toContain('not enough units');
     http.expectOne('/api/v1/shop/products/list');
+  });
+
+  const saved = { referenceId: 'ADR1', version: 1, preferred: true, address: { recipientName: 'Ann', line1: '9 Elm', line2: null, postalCode: '1', city: 'Bern', state: null, phone: '5', countryCode: 'CH' } };
+
+  it('sends it to the preferred saved address, and does not save that again', () => {
+    const { http, press } = open([saved]);
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const order = press();
+    expect(order.request.body.address).toEqual(saved.address);
+    order.flush({ data: [{ referenceId: 'O1' }] });
+    http.expectNone('/api/v1/order/mine/address/save');
+  });
+
+  it('keeps a typed address once the order is placed, unless the customer says no', () => {
+    const { http, page, press } = open([saved]);
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    page.chosen.set(null);
+    page.form.patchValue(address);
+    const order = press();
+    http.expectNone('/api/v1/order/mine/address/save');
+    order.flush({ data: [{ referenceId: 'O1' }] });
+    expect(http.expectOne('/api/v1/order/mine/address/save').request.body.address.line1).toBe('1 Road');
+  });
+
+  it('starts with the last order when the address book is not there', () => {
+    const { http, page } = open(null);
+    http.expectOne('/api/v1/order/mine').flush({ data: { items: [{ address: saved.address }], totalPages: 1 } });
+    expect(page.form.value.line1).toBe('9 Elm');
+    expect(page.canKeep()).toBe(false);
   });
 
   it('sends the size along', () => {

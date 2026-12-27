@@ -82,6 +82,7 @@ A Party may hold several of these roles concurrently; an identity-service `iam_u
 | FR-UI-15 | Activity page: what customers and organizations did, across all services, for the platform administrator | **Implemented** |
 | FR-UI-16 | Front page of the shop put together in the back office: banners with size and speed, deals, trending, occasions, categories, in any order and for a set time | **Implemented** — product-service V6 |
 | FR-UI-17 | Deals: a lower price for a set time, which is also what is charged | **Implemented** — product-service V6. Set by staff, not by sellers |
+| FR-UI-18 | Customers have a profile in the shop, with addresses they save, change and choose from at checkout | **Implemented** — order-service V4 |
 | FR-UI-05 | Payment, campaign, and reporting UIs | **Not implemented** — scaffolded placeholders only, no live API wiring confirmed |
 | FR-UI-06 | Audit-log REST consumption and an aggregated dashboard-stats endpoint | **Not implemented on the backend** — frontend already has graceful fallbacks for both (mock audit data; client-side `forkJoin` of 4 separate searches instead of one stats call), documented in `frontend/README.md` §4 "Rule 40 Compliance" |
 

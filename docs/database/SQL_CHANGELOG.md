@@ -640,3 +640,8 @@ Schema: `orders`.
 
 **File:** `V3__add_returns.sql`
 - Creates `return_request`, `return_line` and `return_event`. `customer_order` gets `exchange`, false for existing orders.
+
+## V4 — Add Customer Address
+
+**File:** `V4__add_customer_address.sql`
+- Creates `customer_address`, the address book of customers. Everybody who has ordered starts with the address of their latest order.

@@ -56,6 +56,20 @@
         <property name="returnService" ref="returnService"/>
     </bean>
 
+    <bean id="addressRepository" class="com.ecommerce.platform.order.repository.AddressRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+    </bean>
+
+    <bean id="addressService" class="com.ecommerce.platform.order.service.AddressServiceImpl">
+        <property name="addressRepository" ref="addressRepository"/>
+        <property name="transactionTemplate" ref="transactionTemplate"/>
+    </bean>
+
+    <bean id="addressController" class="com.ecommerce.platform.order.controller.AddressController">
+        <property name="addressService" ref="addressService"/>
+    </bean>
+
     <bean id="activityReader" class="com.ecommerce.platform.web.activity.ActivityReader">
         <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
     </bean>
