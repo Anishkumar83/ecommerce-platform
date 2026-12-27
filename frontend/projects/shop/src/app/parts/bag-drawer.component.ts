@@ -3,6 +3,7 @@ import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CartProducts } from '../core/cart-products';
 import { CartService } from '../core/cart.service';
+import { sizeName } from '../core/models';
 import { PictureComponent } from './product-picture.component';
 import { QuantityComponent } from './quantity.component';
 
@@ -19,15 +20,16 @@ import { QuantityComponent } from './quantity.component';
     } @else if (data.priced(); as c) {
       <ul class="lines">
         @for (parcel of c.parcels; track parcel.sellerName + $index) {
-          @for (line of parcel.lines; track line.product.referenceId) {
+          @for (line of parcel.lines; track line.key) {
             <li animate.leave="leaving">
               <a [routerLink]="['/product', line.product.referenceId]" tabindex="-1" aria-hidden="true"><shop-picture [image]="line.product.imageReferences[0]" /></a>
               <div>
                 <a class="name" [routerLink]="['/product', line.product.referenceId]">{{ line.product.name }}</a>
+                @if (line.sizeCode) { <span class="size">Size {{ size(line.sizeCode) }}</span> }
                 <span class="price">{{ line.amount | currency: line.product.currencyCode }}</span>
                 <div class="act">
-                  <shop-quantity [value]="line.quantity" [max]="line.product.maxQuantity" [of]="line.product.name" (changed)="cart.set(line.product.referenceId, $event)" />
-                  <button type="button" class="link" [attr.aria-label]="'Remove ' + line.product.name" (click)="cart.remove(line.product.referenceId)">Remove</button>
+                  <shop-quantity [value]="line.quantity" [max]="line.limit" [of]="line.product.name" (changed)="cart.set(line.product.referenceId, $event, line.sizeCode)" />
+                  <button type="button" class="link" [attr.aria-label]="'Remove ' + line.product.name + (line.sizeCode ? ', ' + size(line.sizeCode) : '')" (click)="cart.remove(line.product.referenceId, line.sizeCode)">Remove</button>
                 </div>
               </div>
             </li>
@@ -52,6 +54,7 @@ import { QuantityComponent } from './quantity.component';
       li.leaving { animation: line-out 280ms ease-in forwards; }
       li > div { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
       .name { color: var(--text-primary); font-weight: 550; }
+      .size { color: var(--text-secondary); font-size: var(--font-size-md); }
       .act { display: flex; align-items: center; gap: var(--space-4); margin-top: auto; }
       .act shop-quantity { zoom: 0.8; }
       .foot { display: grid; gap: var(--space-3); padding: var(--space-5) var(--space-6) var(--space-6); border-top: 1px solid var(--border-default); }
@@ -66,4 +69,5 @@ import { QuantityComponent } from './quantity.component';
 export class BagDrawerComponent {
   readonly cart = inject(CartService);
   readonly data = inject(CartProducts);
+  readonly size = sizeName;
 }

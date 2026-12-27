@@ -1,5 +1,8 @@
 package com.ecommerce.platform.product.service;
 
+import java.util.Arrays;
+import com.ecommerce.platform.product.repository.ProductRepository.TakenUnits;
+import com.ecommerce.platform.product.dto.response.ProductSizeResponse;
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.product.client.PartyClient;
 import com.ecommerce.platform.product.constants.ReferenceIdPrefix;
@@ -35,6 +38,8 @@ import java.util.stream.Collectors;
 public class ShopServiceImpl implements ShopService {
 
     private static final int MAX_PER_ORDER = 99;
+    /** Sellers set their warning level for the whole product, so a single size has its own. */
+    private static final int LOW_IN_ONE_SIZE = 3;
 
     private ProductRepository productRepository;
     private ProductImageRepository productImageRepository;
@@ -77,31 +82,37 @@ public class ShopServiceImpl implements ShopService {
     @Override
     @Transactional
     public List<ReservedLineResponse> reserve(ReserveStockRequest request) {
-        List<String> wanted = request.lines().stream().map(ReserveStockRequest.Line::productReferenceId).toList();
-        if (wanted.stream().distinct().count() != wanted.size()) {
-            throw ProductException.invalid("Each product can appear only once.");
+        if (request.lines().stream().map(l -> Arrays.asList(l.productReferenceId(), l.sizeCode())).distinct().count() != request.lines().size()) {
+            throw ProductException.invalid("Each product can appear only once in the same size.");
         }
-        List<Product> products = productRepository.findOnSale(wanted, partyClient.findActiveSellers());
-        Map<Long, List<String>> images = imagesOf(products);
-        Map<String, ReserveStockRequest.Line> lines = request.lines().stream()
-                .collect(Collectors.toMap(ReserveStockRequest.Line::productReferenceId, Function.identity()));
+        Map<String, List<ReserveStockRequest.Line>> lines = request.lines().stream().collect(Collectors.groupingBy(ReserveStockRequest.Line::productReferenceId));
+        List<Product> products = productRepository.findOnSale(lines.keySet(), partyClient.findActiveSellers());
         if (products.size() < lines.size()) {
-            throw ProductException.conflict("Something in your bag is no longer for sale. Check your cart and try again.");
+            throw ProductException.conflict("Something in your bag is no longer for sale. Check your bag and try again.");
         }
+        Map<Long, List<String>> images = imagesOf(products);
+        Map<Long, List<ProductSizeResponse>> sizes = productRepository.findSizes(products.stream().map(Product::getId).toList());
+        String user = Caller.current().subject();
         List<ReservedLineResponse> reserved = new ArrayList<>();
         // findOnSale sorts by id, so two checkouts always lock products in the same order.
         for (Product p : products) {
-            ReserveStockRequest.Line line = lines.get(p.getReferenceId());
-            if (p.getPrice().compareTo(line.expectedPrice()) != 0) {
-                throw ProductException.conflict("The price of " + p.getName() + " has changed. Check your cart and try again.");
+            List<String> possible = sizes.getOrDefault(p.getId(), List.of()).stream().map(ProductSizeResponse::sizeCode).toList();
+            for (ReserveStockRequest.Line line : lines.get(p.getReferenceId())) {
+                String size = line.sizeCode();
+                if (possible.isEmpty() ? size != null : !possible.contains(size)) {
+                    throw ProductException.conflict((size == null ? p.getName() + " now comes in sizes." : p.getName() + " no longer comes in size " + size + ".") + " Remove it from your bag and choose again.");
+                }
+                if (p.getPrice().compareTo(line.expectedPrice()) != 0) {
+                    throw ProductException.conflict("The price of " + p.getName() + " has changed. Check your bag and try again.");
+                }
+                if (!productRepository.adjustStock(p.getId(), size, -line.quantity(), user)) {
+                    throw ProductException.conflict("There are not enough units of " + p.getName() + (size == null ? "" : " in size " + size) + " left. Check your bag and try again.");
+                }
+                productRepository.addMovement(p.getId(), size, ReferenceIdGenerator.generate(ReferenceIdPrefix.STOCK_MOVEMENT), -line.quantity(),
+                        "SOLD", "Bought in the shop", user, request.sourceReference());
+                reserved.add(new ReservedLineResponse(p.getReferenceId(), p.getName(), p.getSku(), p.getPrice(), p.getCurrencyCode(), line.quantity(),
+                        p.getSellerPartyReferenceId(), p.getSellerName(), images.getOrDefault(p.getId(), List.of()).stream().findFirst().orElse(null), size));
             }
-            if (!productRepository.adjustStock(p.getId(), -line.quantity(), Caller.current().subject())) {
-                throw ProductException.conflict("There are not enough units of " + p.getName() + " left. Check your cart and try again.");
-            }
-            productRepository.addMovement(p.getId(), ReferenceIdGenerator.generate(ReferenceIdPrefix.STOCK_MOVEMENT), -line.quantity(),
-                    "SOLD", "Bought in the shop", Caller.current().subject(), request.sourceReference());
-            reserved.add(new ReservedLineResponse(p.getReferenceId(), p.getName(), p.getSku(), p.getPrice(), p.getCurrencyCode(), line.quantity(),
-                    p.getSellerPartyReferenceId(), p.getSellerName(), images.getOrDefault(p.getId(), List.of()).stream().findFirst().orElse(null)));
         }
         return reserved;
     }
@@ -109,14 +120,24 @@ public class ShopServiceImpl implements ShopService {
     @Override
     @Transactional
     public void release(ReleaseStockRequest request) {
-        productRepository.lockUnitsTakenBy(request.sourceReference()).forEach((productId, units) -> {
-            if (request.productReferenceIds() != null && !request.productReferenceIds().contains(productRepository.findReferenceId(productId))) {
-                return;
+        String user = Caller.current().subject();
+        for (TakenUnits taken : productRepository.lockUnitsTakenBy(request.sourceReference())) {
+            Long id = taken.productId();
+            if (request.productReferenceIds() != null && !request.productReferenceIds().contains(productRepository.findReferenceId(id))) {
+                continue;
             }
-            productRepository.adjustStock(productId, units, Caller.current().subject());
-            productRepository.addMovement(productId, ReferenceIdGenerator.generate(ReferenceIdPrefix.STOCK_MOVEMENT), units,
-                    "CANCELLED", "Shop order cancelled", Caller.current().subject(), request.sourceReference());
-        });
+            productRepository.adjustStock(id, sizeToReturnTo(taken), taken.units(), user);
+            // Keeps the size it was taken with, so that repeating the call finds nothing left to give back.
+            productRepository.addMovement(id, taken.sizeCode(), ReferenceIdGenerator.generate(ReferenceIdPrefix.STOCK_MOVEMENT), taken.units(),
+                    "CANCELLED", "Shop order cancelled", user, request.sourceReference());
+        }
+    }
+
+    /** The seller may have added or dropped sizes since the units were sold. They still have to be counted somewhere. */
+    private String sizeToReturnTo(TakenUnits taken) {
+        List<String> sizes = productRepository.findSizes(List.of(taken.productId())).getOrDefault(taken.productId(), List.of()).stream()
+                .map(ProductSizeResponse::sizeCode).toList();
+        return sizes.isEmpty() ? null : sizes.contains(taken.sizeCode()) ? taken.sizeCode() : sizes.getFirst();
     }
 
     private Map<Long, List<String>> imagesOf(Collection<Product> products) {
@@ -127,13 +148,16 @@ public class ShopServiceImpl implements ShopService {
     private Function<Product, ShopProductResponse> responder(List<Product> products) {
         Map<Long, List<String>> images = imagesOf(products);
         Map<Long, List<ProductDetailResponse>> details = attributeRepository.findDetails(products.stream().map(Product::getId).toList());
-        return p -> toResponse(p, images.getOrDefault(p.getId(), List.of()), details.getOrDefault(p.getId(), List.of()));
+        Map<Long, List<ProductSizeResponse>> sizes = productRepository.findSizes(products.stream().map(Product::getId).toList());
+        return p -> toResponse(p, images.getOrDefault(p.getId(), List.of()), details.getOrDefault(p.getId(), List.of()), sizes.getOrDefault(p.getId(), List.of()));
     }
 
-    private static ShopProductResponse toResponse(Product p, List<String> images, List<ProductDetailResponse> details) {
+    private static ShopProductResponse toResponse(Product p, List<String> images, List<ProductDetailResponse> details, List<ProductSizeResponse> sizes) {
         int stock = p.getStockQuantity();
         return new ShopProductResponse(p.getReferenceId(), p.getName(), p.getDescription(), p.getPrice(), p.getCurrencyCode(), p.getCategoryReferenceId(),
                 p.getCategoryName(), p.getSellerPartyReferenceId(), p.getSellerName(), stock > 0, stock > 0 && stock <= p.getLowStockThreshold() ? stock : null,
-                Math.min(stock, MAX_PER_ORDER), images, p.getParentCategoryReferenceId(), p.getParentCategoryName(), details);
+                Math.min(stock, MAX_PER_ORDER), images, p.getParentCategoryReferenceId(), p.getParentCategoryName(), details, p.getAudienceCode(),
+                sizes.stream().map(z -> new ShopProductResponse.Size(z.sizeCode(), z.stockQuantity() > 0,
+                        z.stockQuantity() > 0 && z.stockQuantity() <= LOW_IN_ONE_SIZE ? z.stockQuantity() : null, Math.min(z.stockQuantity(), MAX_PER_ORDER))).toList());
     }
 }

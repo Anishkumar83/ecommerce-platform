@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -104,7 +105,13 @@ public class ProductDemoSeeder implements CommandLineRunner {
                     continue;
                 }
                 category = categoryRepository.save(Category.builder().referenceId("PCAT-" + wanted.code()).parentId(parentId).name(wanted.name())
-                        .sortOrder(i + 1).activeCode("ACTV").createdBy("SYSTEM").updatedBy("SYSTEM").build());
+                        .audienceCode(wanted.audience()).sizeScaleCode(wanted.sizes()).sortOrder(i + 1).activeCode("ACTV").createdBy("SYSTEM").updatedBy("SYSTEM").build());
+            }
+            if (category.getAudienceCode() == null && category.getSizeScaleCode() == null && (wanted.audience() != null || wanted.sizes() != null)) {
+                category.setAudienceCode(wanted.audience());
+                category.setSizeScaleCode(wanted.sizes());
+                category.setUpdatedBy("SYSTEM");
+                categoryRepository.update(category);
             }
             if (!withAttributes.contains(category.getId())) {
                 Long id = category.getId();
@@ -121,6 +128,7 @@ public class ProductDemoSeeder implements CommandLineRunner {
             if (shelf != null) {
                 refine(existing, shelf, options);
             }
+            addAudienceAndSizes(wanted);
             addImage(existing, wanted.reference());
             return;
         }
@@ -129,15 +137,63 @@ public class ProductDemoSeeder implements CommandLineRunner {
         }
         Product product = productRepository.save(Product.builder().referenceId(wanted.reference()).sellerPartyReferenceId(wanted.seller())
                 .sellerName(wanted.sellerName()).categoryId(shelf.getId()).sku(wanted.sku()).name(wanted.name()).description(wanted.description())
-                .price(wanted.price()).currencyCode("USD").lowStockThreshold(wanted.lowStock()).statusCode(wanted.status())
+                .price(wanted.price()).currencyCode("USD").lowStockThreshold(wanted.lowStock()).statusCode(wanted.status()).audienceCode(wanted.audience())
                 .createdBy("SYSTEM").updatedBy("SYSTEM").build());
         attributeRepository.replaceProductOptions(product.getId(), options);
         if (wanted.stock() > 0) {
-            productRepository.adjustStock(product.getId(), wanted.stock(), "SYSTEM");
-            productRepository.addMovement(product.getId(), ReferenceIdGenerator.generate(ReferenceIdPrefix.STOCK_MOVEMENT), wanted.stock(), "RECEIVED", "First delivery", "SYSTEM");
+            stock(product.getId(), wanted.sizes(), wanted.stock());
         }
         addImage(product, wanted.reference());
         log.info("Seeded demo product {}", wanted.reference());
+    }
+
+    private void stock(Long productId, Map<String, Integer> sizes, int units) {
+        if (sizes == null) {
+            productRepository.adjustStock(productId, null, units, "SYSTEM");
+            productRepository.addMovement(productId, null, ReferenceIdGenerator.generate(ReferenceIdPrefix.STOCK_MOVEMENT), units, "RECEIVED", "First delivery", "SYSTEM", null);
+            return;
+        }
+        addSizes(productId, sizes.keySet());
+        sizes.forEach((size, count) -> {
+            if (count > 0) {
+                productRepository.adjustStock(productId, size, count, "SYSTEM");
+                productRepository.addMovement(productId, size, ReferenceIdGenerator.generate(ReferenceIdPrefix.STOCK_MOVEMENT), count, "RECEIVED", "First delivery", "SYSTEM", null);
+            }
+        });
+    }
+
+    private void addSizes(Long productId, Collection<String> sizes) {
+        sizes.forEach(size -> productRepository.addSize(productId, size));
+    }
+
+    /** Demo products from before there were audiences and sizes get both, once. What is in stock is counted again, size by size. */
+    private void addAudienceAndSizes(DemoProduct wanted) {
+        Product product = productRepository.findByReferenceId(wanted.reference()).orElseThrow();
+        if (product.getAudienceCode() == null && wanted.audience() != null) {
+            product.setAudienceCode(wanted.audience());
+            product.setUpdatedBy("SYSTEM");
+            productRepository.update(product);
+        }
+        int units = product.getStockQuantity();
+        if (wanted.sizes() == null || !productRepository.findSizes(List.of(product.getId())).isEmpty()) {
+            return;
+        }
+        if (units > 0) {
+            productRepository.adjustStock(product.getId(), null, -units, "SYSTEM");
+            productRepository.addMovement(product.getId(), null, ReferenceIdGenerator.generate(ReferenceIdPrefix.STOCK_MOVEMENT), -units, "CORRECTION", "Counted again by size", "SYSTEM", null);
+        }
+        addSizes(product.getId(), wanted.sizes().keySet());
+        int planned = wanted.sizes().values().stream().mapToInt(Integer::intValue).sum();
+        int left = units;
+        List<String> sizes = List.copyOf(wanted.sizes().keySet());
+        for (int i = 0; i < sizes.size() && left > 0; i++) {
+            int count = i == sizes.size() - 1 || planned == 0 ? left : Math.min(left, Math.round((float) units * wanted.sizes().get(sizes.get(i)) / planned));
+            if (count > 0) {
+                productRepository.adjustStock(product.getId(), sizes.get(i), count, "SYSTEM");
+                productRepository.addMovement(product.getId(), sizes.get(i), ReferenceIdGenerator.generate(ReferenceIdPrefix.STOCK_MOVEMENT), count, "CORRECTION", "Counted again by size", "SYSTEM", null);
+                left -= count;
+            }
+        }
     }
 
     /** Gives a demo product its subcategory and options, if it still sits in the top category it started in and has no options. */

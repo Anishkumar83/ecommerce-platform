@@ -5,10 +5,10 @@ import { Product } from '../../../core/models/product.models';
 import { StockDialogComponent } from './stock-dialog.component';
 
 describe('StockDialogComponent', () => {
-  function open(stockQuantity: number) {
+  function open(stockQuantity: number, sizes?: Product['sizes']) {
     TestBed.configureTestingModule({ imports: [StockDialogComponent], providers: [provideHttpClient(), provideHttpClientTesting()] });
     const fixture = TestBed.createComponent(StockDialogComponent);
-    fixture.componentRef.setInput('product', { referenceId: 'P1', name: 'Speaker', stockQuantity } as Product);
+    fixture.componentRef.setInput('product', { referenceId: 'P1', name: 'Speaker', stockQuantity, sizes } as Product);
     fixture.detectChanges();
     return fixture.componentInstance;
   }
@@ -39,5 +39,26 @@ describe('StockDialogComponent', () => {
       dialog.units.set(units);
       expect(dialog.valid()).toBe(false);
     }
+  });
+
+  it('changes several sizes in one go, one after the other', () => {
+    const dialog = open(5, [{ sizeCode: 'S', stockQuantity: 1 }, { sizeCode: 'M', stockQuantity: 4 }, { sizeCode: 'L', stockQuantity: 0 }]);
+    const http = TestBed.inject(HttpTestingController);
+    expect(dialog.valid()).toBe(false);
+    dialog.setUnits('M', 2);
+    dialog.setUnits('L', 6);
+    expect(dialog.after()).toBe(13);
+    dialog.save();
+    const first = http.expectOne('/api/v1/product/stock/adjust');
+    expect(first.request.body).toMatchObject({ sizeCode: 'M', quantityChange: 2 });
+    first.flush({ data: { stockQuantity: 7 } });
+    expect(http.expectOne('/api/v1/product/stock/adjust').request.body).toMatchObject({ sizeCode: 'L', quantityChange: 6 });
+  });
+
+  it('refuses more than one size has, even if the others have enough', () => {
+    const dialog = open(5, [{ sizeCode: 'S', stockQuantity: 1 }, { sizeCode: 'M', stockQuantity: 4 }]);
+    dialog.reason.set('DAMAGED');
+    dialog.setUnits('S', 2);
+    expect(dialog.valid()).toBe(false);
   });
 });

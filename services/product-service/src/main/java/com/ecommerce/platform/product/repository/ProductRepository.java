@@ -1,5 +1,6 @@
 package com.ecommerce.platform.product.repository;
 
+import com.ecommerce.platform.product.dto.response.ProductSizeResponse;
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.product.domain.Product;
 import com.ecommerce.platform.product.dto.request.ProductSearchRequest;
@@ -29,15 +30,30 @@ public interface ProductRepository {
 
     PageResult<Product> search(ProductSearchRequest request, Collection<String> sellers);
 
-    /** Changes the stock in one statement, so two changes at once cannot lose one. False if it would drop below zero. */
-    boolean adjustStock(Long productId, int change, String updatedBy);
+    /**
+     * Changes the stock in place, so two changes at once cannot lose one.
+     *
+     * @param sizeCode null for a product without sizes
+     * @return false if it would drop below zero. The caller then has to roll back
+     */
+    boolean adjustStock(Long productId, String sizeCode, int change, String updatedBy);
 
-    void addMovement(Long productId, String referenceId, int change, String reasonCode, String note, String createdBy);
+    /** @param sourceReference the checkout that caused it, or null */
+    void addMovement(Long productId, String sizeCode, String referenceId, int change, String reasonCode, String note, String createdBy, String sourceReference);
 
-    void addMovement(Long productId, String referenceId, int change, String reasonCode, String note, String createdBy, String sourceReference);
+    record TakenUnits(Long productId, String sizeCode, int units) {
+    }
 
-    /** Units the source took and has not given back, by product id. Locks those products until the transaction ends. */
-    Map<Long, Integer> lockUnitsTakenBy(String sourceReference);
+    /** What the source took and has not given back. Locks those products until the transaction ends. */
+    List<TakenUnits> lockUnitsTakenBy(String sourceReference);
+
+    /** Sizes by product id, smallest first. Products without sizes are absent. */
+    Map<Long, List<ProductSizeResponse>> findSizes(Collection<Long> productIds);
+
+    void addSize(Long productId, String sizeCode);
+
+    /** False when it still has stock. */
+    boolean removeSize(Long productId, String sizeCode);
 
     String findReferenceId(Long productId);
 

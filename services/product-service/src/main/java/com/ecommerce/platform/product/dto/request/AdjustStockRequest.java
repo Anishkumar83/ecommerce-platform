@@ -20,6 +20,9 @@ import lombok.Setter;
 public class AdjustStockRequest {
     @NotBlank(message = "The product reference is missing")
     private String referenceId;
+    /** Needed for products that come in sizes. */
+    private String sizeCode;
+
     /** Units to add, or to remove when negative. */
     @NotNull(message = "Enter how many units")
     @Min(value = -1000000, message = "That is more units than one change can hold")

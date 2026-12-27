@@ -1,7 +1,8 @@
-import { CartItem } from './cart.service';
+import { CartItem, limitOf } from './cart.service';
 import { Product } from './models';
 
-export interface PricedLine { product: Product; quantity: number; amount: number }
+/** `key` tells the sizes of one product apart. `limit` is what can be ordered right now, 0 when that size is gone. */
+export interface PricedLine { key: string; product: Product; sizeCode?: string; quantity: number; limit: number; amount: number }
 export interface PricedCart {
   /** One parcel per seller: each becomes an order of its own. */
   parcels: { sellerName: string; lines: PricedLine[] }[];
@@ -18,15 +19,15 @@ export function priceCart(items: CartItem[], products: Product[]): PricedCart {
   const parcels = new Map<string, PricedCart['parcels'][number]>();
   const cents = new Map<string, number>();
   const cart: PricedCart = { parcels: [], totals: [], missing: [], short: [] };
-  for (const { referenceId, quantity } of items) {
+  for (const { referenceId, sizeCode, quantity } of items) {
     const product = known.get(referenceId);
     if (!product) {
-      cart.missing.push(referenceId);
+      if (!cart.missing.includes(referenceId)) cart.missing.push(referenceId);
       continue;
     }
     const inCents = Math.round(product.price * 100) * quantity;
-    const line = { product, quantity, amount: inCents / 100 };
-    if (quantity > product.maxQuantity) cart.short.push(line);
+    const line = { key: `${referenceId} ${sizeCode ?? ''}`, product, sizeCode, quantity, limit: limitOf(product, sizeCode), amount: inCents / 100 };
+    if (quantity > line.limit) cart.short.push(line);
     const key = `${product.sellerPartyReferenceId}|${product.currencyCode}`;
     if (!parcels.has(key)) parcels.set(key, { sellerName: product.sellerName, lines: [] });
     parcels.get(key)!.lines.push(line);

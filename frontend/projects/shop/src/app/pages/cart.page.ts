@@ -3,6 +3,7 @@ import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CartProducts } from '../core/cart-products';
 import { CartService } from '../core/cart.service';
+import { sizeName } from '../core/models';
 import { MessageComponent } from '../parts/message.component';
 import { PictureComponent } from '../parts/product-picture.component';
 import { QuantityComponent } from '../parts/quantity.component';
@@ -31,22 +32,25 @@ import { QuantityComponent } from '../parts/quantity.component';
               <section>
                 <h2 class="seller">Sold by {{ parcel.sellerName }}</h2>
                 <ul class="lines">
-                  @for (line of parcel.lines; track line.product.referenceId) {
+                  @for (line of parcel.lines; track line.key) {
                     <li animate.leave="leaving">
                       <a [routerLink]="['/product', line.product.referenceId]" tabindex="-1" aria-hidden="true"><shop-picture [image]="line.product.imageReferences[0]" /></a>
                       <div class="what">
                         <a class="name" [routerLink]="['/product', line.product.referenceId]">{{ line.product.name }}</a>
+                        @if (line.sizeCode) { <span>Size {{ size(line.sizeCode) }}</span> }
                         <span class="each">{{ line.product.price | currency: line.product.currencyCode }} each</span>
-                        @if (!line.product.inStock) {
-                          <span class="gone">Sold out. Remove it to continue.</span>
-                        } @else if (line.quantity > line.product.maxQuantity) {
-                          <span class="gone">Only {{ line.product.maxQuantity }} left.
-                            <button type="button" class="link" (click)="cart.set(line.product.referenceId, line.product.maxQuantity)">Take {{ line.product.maxQuantity }}</button></span>
+                        @if (!line.limit && !line.sizeCode && line.product.sizes?.length) {
+                          <span class="gone">It comes in sizes now. Remove it and <a [routerLink]="['/product', line.product.referenceId]">choose yours</a>.</span>
+                        } @else if (!line.limit) {
+                          <span class="gone">{{ line.sizeCode ? 'Sold out in this size.' : 'Sold out.' }} Remove it to continue.</span>
+                        } @else if (line.quantity > line.limit) {
+                          <span class="gone">Only {{ line.limit }} left.
+                            <button type="button" class="link" (click)="cart.set(line.product.referenceId, line.limit, line.sizeCode)">Take {{ line.limit }}</button></span>
                         }
                       </div>
                       <div class="how-many">
-                        @if (line.product.inStock) { <shop-quantity [value]="line.quantity" [max]="line.product.maxQuantity" [of]="line.product.name" (changed)="cart.set(line.product.referenceId, $event)" /> }
-                        <button type="button" class="link" [attr.aria-label]="'Remove ' + line.product.name" (click)="cart.remove(line.product.referenceId)">Remove</button>
+                        @if (line.limit) { <shop-quantity [value]="line.quantity" [max]="line.limit" [of]="line.product.name" (changed)="cart.set(line.product.referenceId, $event, line.sizeCode)" /> }
+                        <button type="button" class="link" [attr.aria-label]="'Remove ' + line.product.name + (line.sizeCode ? ', ' + size(line.sizeCode) : '')" (click)="cart.remove(line.product.referenceId, line.sizeCode)">Remove</button>
                       </div>
                       <span class="price">{{ line.amount | currency: line.product.currencyCode }}</span>
                     </li>
@@ -101,8 +105,9 @@ import { QuantityComponent } from '../parts/quantity.component';
 export class CartPage {
   readonly cart = inject(CartService);
   readonly data = inject(CartProducts);
+  readonly size = sizeName;
 
   dropMissing(references: string[]): void {
-    references.forEach((ref) => this.cart.remove(ref));
+    this.cart.items().filter((item) => references.includes(item.referenceId)).forEach((item) => this.cart.remove(item.referenceId, item.sizeCode));
   }
 }

@@ -156,4 +156,21 @@ describe('ProductFormComponent', () => {
     expect(page).toBeTruthy();
     expect(http.expectOne(API + 'update').request.body.optionReferenceIds).toBeUndefined();
   });
+
+  it('asks who it is for and which sizes it has, where the category wants to know', () => {
+    const shoes = { ...category('SHOES', 'Shoes'), productAudience: 'CHOOSE', productSizes: ['41', '42'] };
+    const { form, page, chips, choose, answer, save } = open(undefined, [shoes, category('HOME', 'Home')]);
+    choose('Shoes');
+    answer([]);
+    expect(page.textContent).toContain('who it is made for, sizes');
+    choose('Unisex');
+    choose('42');
+    complete(form);
+    save();
+    const body = http.expectOne(API + 'create').request.body;
+    expect([body.audienceCode, body.sizeCodes]).toEqual(['UNISEX', ['42']]);
+    choose('Home');
+    answer([]);
+    expect(chips()).toEqual(['Home', 'Shoes']);
+  });
 });

@@ -57,8 +57,8 @@ export class ProductService {
     return this.post<ProductSeller[]>('sellers', { query });
   }
 
-  adjustStock(referenceId: string, quantityChange: number, reasonCode: string, note: string) {
-    return this.post<Product>('stock/adjust', { referenceId, quantityChange, reasonCode, note });
+  adjustStock(referenceId: string, quantityChange: number, reasonCode: string, note: string, sizeCode?: string) {
+    return this.post<Product>('stock/adjust', { referenceId, sizeCode, quantityChange, reasonCode, note });
   }
 
   getStockHistory(referenceId: string, page: number, size: number) {

@@ -5,7 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { CartProducts } from '../core/cart-products';
 import { CartService } from '../core/cart.service';
 import { COUNTRIES, homeCountry } from '../core/countries';
-import { Address, problem } from '../core/models';
+import { Address, problem, sizeName } from '../core/models';
 import { ShopService } from '../core/shop.service';
 import { MessageComponent } from '../parts/message.component';
 import { PictureComponent } from '../parts/product-picture.component';
@@ -44,8 +44,8 @@ const text = (max: number) => ['', [Validators.required, Validators.pattern(/\S/
             <h2>Your order</h2>
             <ul class="lines">
               @for (parcel of c.parcels; track $index) {
-                @for (line of parcel.lines; track line.product.referenceId) {
-                  <li><shop-picture [image]="line.product.imageReferences[0]" /><span>{{ line.product.name }}@if (line.quantity > 1) { × {{ line.quantity }} }</span><span class="price">{{ line.amount | currency: line.product.currencyCode }}</span></li>
+                @for (line of parcel.lines; track line.key) {
+                  <li><shop-picture [image]="line.product.imageReferences[0]" /><span>{{ line.product.name }}@if (line.sizeCode) {, {{ size(line.sizeCode) }}}@if (line.quantity > 1) { × {{ line.quantity }} }</span><span class="price">{{ line.amount | currency: line.product.currencyCode }}</span></li>
                 }
               }
             </ul>
@@ -89,6 +89,7 @@ export class CheckoutPage {
   readonly cart = inject(CartService);
   readonly data = inject(CartProducts);
   readonly countries = COUNTRIES;
+  readonly size = sizeName;
   readonly placing = signal(false);
   readonly error = signal('');
 
@@ -138,7 +139,7 @@ export class CheckoutPage {
   private send(): void {
     const { line2, state, ...rest } = this.form.getRawValue();
     const address: Address = { ...rest, line2: line2.trim() || null, state: state.trim() || null };
-    const lines = this.data.priced()!.parcels.flatMap((p) => p.lines).map((l) => ({ productReferenceId: l.product.referenceId, quantity: l.quantity, expectedPrice: l.product.price }));
+    const lines = this.data.priced()!.parcels.flatMap((p) => p.lines).map((l) => ({ productReferenceId: l.product.referenceId, sizeCode: l.sizeCode, quantity: l.quantity, expectedPrice: l.product.price }));
     this.shop.checkout(this.cart.purchaseId(), address, lines).subscribe({
       next: (orders) => {
         this.cart.clear();

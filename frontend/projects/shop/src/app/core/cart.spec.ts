@@ -45,4 +45,26 @@ describe('cart', () => {
     expect(cart.missing).toEqual(['X']);
     expect(cart.short.map((l) => l.product.referenceId)).toEqual(['C']);
   });
+
+  it('counts every size on its own', () => {
+    const cart = TestBed.inject(CartService);
+    const size = (sizeCode: string, maxQuantity: number) => ({ sizeCode, maxQuantity, inStock: maxQuantity > 0, onlyLeft: null });
+    const shirt = product('SHIRT', { sizes: [size('S', 0), size('M', 2), size('L', 9)] });
+    expect(cart.add(shirt)).toBe(false); // No size chosen.
+    expect(cart.add(shirt, 1, 'S')).toBe(false);
+    cart.add(shirt, 5, 'M');
+    cart.add(shirt, 1, 'L');
+    expect([cart.quantityOf('SHIRT', 'M'), cart.quantityOf('SHIRT', 'L'), cart.totalOf('SHIRT')]).toEqual([2, 1, 3]);
+    cart.remove('SHIRT', 'M');
+    expect(cart.items()).toEqual([{ referenceId: 'SHIRT', sizeCode: 'L', quantity: 1 }]);
+  });
+
+  it('stops the checkout for a size that is gone, or was never chosen', () => {
+    const sizes = [{ sizeCode: 'M', maxQuantity: 1, inStock: true, onlyLeft: 1 }];
+    const cart = priceCart(
+      [{ referenceId: 'A', sizeCode: 'M', quantity: 1 }, { referenceId: 'A', sizeCode: 'L', quantity: 1 }, { referenceId: 'A', quantity: 1 }],
+      [product('A', { sizes })],
+    );
+    expect(cart.short.map((l) => l.sizeCode)).toEqual(['L', undefined]);
+  });
 });

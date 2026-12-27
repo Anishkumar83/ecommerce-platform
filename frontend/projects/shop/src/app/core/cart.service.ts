@@ -1,7 +1,8 @@
 import { computed, effect, Injectable, signal } from '@angular/core';
 import { Product } from './models';
 
-export interface CartItem { referenceId: string; quantity: number }
+/** One product in one size. Products without sizes leave the size out. */
+export interface CartItem { referenceId: string; sizeCode?: string; quantity: number }
 interface Cart { items: CartItem[]; purchaseId: string }
 
 const KEY = 'shop.cart';
@@ -25,27 +26,33 @@ export class CartService {
     });
   }
 
-  quantityOf(referenceId: string): number {
-    return this.items().find((item) => item.referenceId === referenceId)?.quantity ?? 0;
+  quantityOf(referenceId: string, sizeCode?: string): number {
+    return this.items().find((item) => same(item, referenceId, sizeCode))?.quantity ?? 0;
   }
 
-  /** Returns false when nothing more can be added. */
-  add(product: Product, quantity = 1): boolean {
-    const now = this.quantityOf(product.referenceId);
-    const wanted = Math.min(now + quantity, product.maxQuantity);
+  /** All sizes of a product together. */
+  totalOf(referenceId: string): number {
+    return this.items().reduce((sum, item) => sum + (item.referenceId === referenceId ? item.quantity : 0), 0);
+  }
+
+  /** Returns false when nothing more can be added, or a size is missing. */
+  add(product: Product, quantity = 1, sizeCode?: string): boolean {
+    const now = this.quantityOf(product.referenceId, sizeCode);
+    const wanted = Math.min(now + quantity, limitOf(product, sizeCode));
     if (wanted <= now || (!now && this.items().length >= MAX_PRODUCTS)) return false;
-    this.set(product.referenceId, wanted);
+    this.set(product.referenceId, wanted, sizeCode);
     return true;
   }
 
-  set(referenceId: string, quantity: number): void {
+  set(referenceId: string, quantity: number, sizeCode?: string): void {
     const items = this.items();
-    const known = items.some((item) => item.referenceId === referenceId);
-    this.replace(known ? items.map((item) => (item.referenceId === referenceId ? { referenceId, quantity } : item)) : [...items, { referenceId, quantity }]);
+    const wanted: CartItem = sizeCode ? { referenceId, sizeCode, quantity } : { referenceId, quantity };
+    const known = items.some((item) => same(item, referenceId, sizeCode));
+    this.replace(known ? items.map((item) => (same(item, referenceId, sizeCode) ? wanted : item)) : [...items, wanted]);
   }
 
-  remove(referenceId: string): void {
-    this.replace(this.items().filter((item) => item.referenceId !== referenceId));
+  remove(referenceId: string, sizeCode?: string): void {
+    this.replace(this.items().filter((item) => !same(item, referenceId, sizeCode)));
   }
 
   clear(): void {
@@ -60,6 +67,14 @@ export class CartService {
   private replace(items: CartItem[]): void {
     this.cart.set({ items, purchaseId: newId() });
   }
+}
+
+const same = (item: CartItem, referenceId: string, sizeCode?: string) => item.referenceId === referenceId && item.sizeCode === sizeCode;
+
+/** Most units one order can take. Nothing, when the size is missing or gone. */
+export function limitOf(product: Product, sizeCode?: string): number {
+  if (product.sizes?.length) return product.sizes.find((s) => s.sizeCode === sizeCode)?.maxQuantity ?? 0;
+  return sizeCode ? 0 : product.maxQuantity;
 }
 
 function newId(): string {

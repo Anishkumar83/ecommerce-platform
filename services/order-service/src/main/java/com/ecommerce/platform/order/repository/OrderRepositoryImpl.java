@@ -113,9 +113,9 @@ public class OrderRepositoryImpl implements OrderRepository {
                 o.getCountryCode(), o.getUpdatedBy(), o.getUpdatedBy());
         CustomerOrder saved = findByReferenceId(o.getReferenceId()).orElseThrow();
         for (OrderLineResponse line : lines) {
-            jdbcUpdateExecutor.update("INSERT INTO orders.order_line (order_id, product_reference_id, product_name, sku, image_reference_id, unit_price, quantity) "
-                            + "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    saved.getId(), line.productReferenceId(), line.productName(), line.sku(), line.imageReferenceId(), line.unitPrice(), line.quantity());
+            jdbcUpdateExecutor.update("INSERT INTO orders.order_line (order_id, product_reference_id, product_name, sku, image_reference_id, unit_price, quantity, size_code) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    saved.getId(), line.productReferenceId(), line.productName(), line.sku(), line.imageReferenceId(), line.unitPrice(), line.quantity(), line.sizeCode());
         }
         return saved;
     }
@@ -172,7 +172,7 @@ public class OrderRepositoryImpl implements OrderRepository {
             return Map.of();
         }
         RowMapper<LineOfOrder> row = (rs, rowNum) -> new LineOfOrder(rs.getLong("order_id"), new OrderLineResponse(rs.getString("product_reference_id"),
-                rs.getString("product_name"), rs.getString("sku"), rs.getString("image_reference_id"), rs.getBigDecimal("unit_price"), rs.getInt("quantity")));
+                rs.getString("product_name"), rs.getString("sku"), rs.getString("image_reference_id"), rs.getBigDecimal("unit_price"), rs.getInt("quantity"), rs.getString("size_code")));
         return jdbcQueryExecutor.queryForList("SELECT * FROM orders.order_line WHERE order_id IN (" + marks(orderIds) + ") ORDER BY id", row, orderIds.toArray())
                 .stream().collect(Collectors.groupingBy(LineOfOrder::orderId, Collectors.mapping(LineOfOrder::line, Collectors.toList())));
     }

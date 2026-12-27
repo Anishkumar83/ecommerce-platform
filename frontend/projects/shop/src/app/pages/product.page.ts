@@ -2,8 +2,8 @@ import { CurrencyPipe } from '@angular/common';
 import { Component, computed, effect, ElementRef, inject, input, signal, untracked } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
-import { CartService } from '../core/cart.service';
-import { Product } from '../core/models';
+import { CartService, limitOf } from '../core/cart.service';
+import { AUDIENCES, Product } from '../core/models';
 import { ShopService } from '../core/shop.service';
 import { IconComponent } from '../../../../../src/app/shared/components/icon/icon.component';
 import { MotionService } from '../core/motion.service';
@@ -13,11 +13,12 @@ import { HeartComponent } from '../parts/heart.component';
 import { MessageComponent } from '../parts/message.component';
 import { ProductCardComponent } from '../parts/product-card.component';
 import { PictureComponent } from '../parts/product-picture.component';
+import { SizesComponent } from '../parts/sizes.component';
 import { QuantityComponent } from '../parts/quantity.component';
 
 @Component({
   selector: 'shop-product',
-  imports: [CurrencyPipe, RouterLink, CrumbsComponent, HeartComponent, IconComponent, MessageComponent, PictureComponent, ProductCardComponent, QuantityComponent],
+  imports: [CurrencyPipe, RouterLink, CrumbsComponent, HeartComponent, IconComponent, MessageComponent, PictureComponent, ProductCardComponent, QuantityComponent, SizesComponent],
   template: `
     @if (problem() === 'gone') {
       <shop-message title="This product is no longer for sale" text="The seller may have run out or taken it down."><a routerLink="/search" class="btn btn-primary btn-lg">See everything</a></shop-message>
@@ -46,28 +47,34 @@ import { QuantityComponent } from '../parts/quantity.component';
             <p class="price">{{ p.price | currency: p.currencyCode }}</p>
             @if (p.description) { <p class="about">{{ p.description }}</p> }
             @if (p.inStock) {
-              <p class="stock" [class.low]="p.onlyLeft"><i aria-hidden="true"></i>{{ p.onlyLeft ? 'Only ' + p.onlyLeft + ' left' : 'In stock' }}</p>
-              @if (room() > 0) {
+              @if (p.sizes?.length) { <shop-sizes [sizes]="p.sizes!" [chosen]="size()" [asked]="asked()" (picked)="pick($event)" /> }
+              @if (!p.sizes?.length || size()) {
+                <p class="stock" [class.low]="few()"><i aria-hidden="true"></i>{{ few() ? 'Only ' + few() + ' left' + (size() && size() !== 'ONE' ? ' in ' + size() : '') : 'In stock' }}</p>
+              }
+              @if (room() > 0 || needsSize()) {
                 <div class="act">
-                  <shop-quantity [value]="quantity()" [max]="room()" [of]="p.name" (changed)="quantity.set($event)" />
+                  <shop-quantity [value]="quantity()" [max]="needsSize() ? 1 : room()" [of]="p.name" (changed)="quantity.set($event)" />
                   <button type="button" class="btn btn-primary btn-lg add" [class.added]="added()" (click)="add(p)">
                     <span class="swap"><span>Add to bag</span><span aria-hidden="true"><app-icon name="check" [size]="20" />In your bag</span></span>
                   </button>
                   <shop-heart [id]="p.referenceId" [name]="p.name" />
                 </div>
               } @else {
-                <div class="act"><p>All that can be ordered right now is in your bag.</p><shop-heart [id]="p.referenceId" [name]="p.name" /></div>
+                <div class="act"><p>{{ size() ? 'All that is left in this size is in your bag.' : 'All that can be ordered right now is in your bag.' }}</p><shop-heart [id]="p.referenceId" [name]="p.name" /></div>
               }
             } @else {
               <div class="act"><p class="gone">Sold out</p><shop-heart [id]="p.referenceId" [name]="p.name" /></div>
             }
             <div class="note" aria-live="polite">@if (inCart()) { <button type="button" class="link" (click)="panels.open.set('bag')">{{ inCart() }} in your bag. Open it</button> }</div>
             <div class="know">
-              @if (p.details?.length) {
+              @if (p.details?.length || p.audienceCode) {
                 <details class="fold" open>
                   <summary>Details<app-icon name="plus" [size]="18" /></summary>
                   <table>
                     <tbody>
+                      @if (p.audienceCode; as who) {
+                        <tr><th scope="row">Made for</th><td><a routerLink="/search" [queryParams]="{ category: p.categoryReferenceId, options: 'AUDIENCE-' + who }" [attr.aria-label]="audiences[who] + ', see more like this'">{{ audiences[who] }}</a></td></tr>
+                      }
                       @for (d of p.details; track d.attributeReferenceId) {
                         <tr>
                           <th scope="row">{{ d.name }}</th>
@@ -177,8 +184,20 @@ export class ProductPage {
   readonly lens = signal('');
   readonly added = signal(false);
   readonly quantity = signal(1);
-  readonly inCart = computed(() => this.cart.quantityOf(this.id()));
-  readonly room = computed(() => (this.product()?.maxQuantity ?? 0) - this.inCart());
+  readonly audiences = AUDIENCES;
+  readonly size = signal<string | undefined>(undefined);
+  readonly asked = signal(false);
+  readonly needsSize = computed(() => !!this.product()?.sizes?.length && !this.size());
+  /** Units left when there are only a few, in the chosen size if there is one. */
+  readonly few = computed(() => {
+    const p = this.product();
+    return this.size() ? p?.sizes?.find((s) => s.sizeCode === this.size())?.onlyLeft : p?.onlyLeft;
+  });
+  readonly inCart = computed(() => this.cart.totalOf(this.id()));
+  readonly room = computed(() => {
+    const p = this.product();
+    return p ? limitOf(p, this.size()) - this.cart.quantityOf(p.referenceId, this.size()) : 0;
+  });
 
   constructor() {
     effect(() => {
@@ -196,10 +215,14 @@ export class ProductPage {
     this.problem.set('');
     this.shown.set(0);
     this.quantity.set(1);
+    this.size.set(undefined);
+    this.asked.set(false);
+    this.presetSize();
     this.shop.product(id).subscribe({
       next: (product) => {
         if (id !== this.id()) return;
         this.product.set(product);
+        this.presetSize();
         this.title.setTitle(product.name);
         this.shop.search({ categoryReferenceId: product.categoryReferenceId, size: 5 }).subscribe({
           next: (page) => id === this.id() && this.similar.set(page.items.filter((p) => p.referenceId !== id).slice(0, 4)),
@@ -221,8 +244,25 @@ export class ProductPage {
     this.lens.set(`${((event.clientX - box.left) / box.width) * 100}% ${((event.clientY - box.top) / box.height) * 100}%`);
   }
 
+  /** With a single size there is nothing to choose. */
+  private presetSize(): void {
+    const sizes = this.product()?.sizes ?? [];
+    if (!this.size() && sizes.length === 1 && sizes[0].inStock) this.size.set(sizes[0].sizeCode);
+  }
+
+  pick(size: string): void {
+    this.size.set(size);
+    this.asked.set(false);
+    this.quantity.set(1);
+  }
+
   add(product: Product): void {
-    if (!this.cart.add(product, this.quantity())) return;
+    if (this.needsSize()) {
+      this.asked.set(false);
+      setTimeout(() => this.asked.set(true)); // Off and on again, so that asking twice shakes twice.
+      return;
+    }
+    if (!this.cart.add(product, this.quantity(), this.size())) return;
     this.quantity.set(1);
     this.motion.toBag(this.host.nativeElement.querySelector('.stage'));
     this.added.set(true);

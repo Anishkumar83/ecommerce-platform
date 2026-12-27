@@ -2,7 +2,7 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { countryName } from '../core/countries';
-import { Order, OrderStatus, problem, STATUS_WORDS } from '../core/models';
+import { Order, OrderStatus, problem, sizeName, STATUS_WORDS } from '../core/models';
 import { ShopService } from '../core/shop.service';
 import { MessageComponent } from '../parts/message.component';
 import { ParcelComponent } from '../parts/parcel.component';
@@ -41,10 +41,10 @@ const STEPS: OrderStatus[] = ['PLACED', 'PACKED', 'SHIPPED', 'DELIVERED'];
         <div class="two-col">
           <section>
             <ul class="lines">
-              @for (line of o.lines; track line.productReferenceId) {
+              @for (line of o.lines; track $index) {
                 <li class="line">
                   <shop-picture [image]="line.imageReferenceId" />
-                  <span><a [routerLink]="['/product', line.productReferenceId]">{{ line.productName }}</a><small>{{ line.quantity }} × {{ line.unitPrice | currency: o.currencyCode }}</small></span>
+                  <span><a [routerLink]="['/product', line.productReferenceId]">{{ line.productName }}</a><small>@if (line.sizeCode) {Size {{ size(line.sizeCode) }}, }{{ line.quantity }} × {{ line.unitPrice | currency: o.currencyCode }}</small></span>
                   <span class="price">{{ line.unitPrice * line.quantity | currency: o.currencyCode }}</span>
                 </li>
               }
@@ -115,6 +115,7 @@ export class OrderPage {
   readonly placed = input<string>();
   readonly words = STATUS_WORDS;
   readonly country = countryName;
+  readonly size = sizeName;
 
   readonly order = signal<Order | null>(null);
   readonly missing = signal(false);

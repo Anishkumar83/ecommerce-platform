@@ -27,6 +27,8 @@ public class CategoryRepositoryImpl implements CategoryRepository {
             .name(rs.getString("name"))
             .description(rs.getString("description"))
             .sortOrder(rs.getInt("sort_order"))
+            .audienceCode(rs.getString("audience_code"))
+            .sizeScaleCode(rs.getString("size_scale_code"))
             .activeCode(rs.getString("active_code"))
             .version(rs.getLong("version"))
             .createdAt(rs.getTimestamp("created_at").toInstant())
@@ -37,18 +39,20 @@ public class CategoryRepositoryImpl implements CategoryRepository {
 
     @Override
     public Category save(Category c) {
-        jdbcUpdateExecutor.update("INSERT INTO product.category (reference_id, parent_id, name, description, sort_order, active_code, created_by, updated_by) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                c.getReferenceId(), c.getParentId(), c.getName(), c.getDescription(), c.getSortOrder(), c.getActiveCode(), c.getCreatedBy(), c.getUpdatedBy());
+        jdbcUpdateExecutor.update("INSERT INTO product.category (reference_id, parent_id, name, description, sort_order, active_code, created_by, updated_by, audience_code, size_scale_code) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                c.getReferenceId(), c.getParentId(), c.getName(), c.getDescription(), c.getSortOrder(), c.getActiveCode(), c.getCreatedBy(), c.getUpdatedBy(),
+                c.getAudienceCode(), c.getSizeScaleCode());
         return findByReferenceId(c.getReferenceId()).orElseThrow();
     }
 
     @Override
     public void update(Category c) {
         OptimisticLockException.requireUpdated(jdbcUpdateExecutor.update(
-                "UPDATE product.category SET parent_id = ?, name = ?, description = ?, sort_order = ?, active_code = ?, updated_by = ?, "
+                "UPDATE product.category SET parent_id = ?, name = ?, description = ?, sort_order = ?, active_code = ?, audience_code = ?, size_scale_code = ?, updated_by = ?, "
                         + "updated_at = CURRENT_TIMESTAMP, version = version + 1 WHERE id = ? AND version = ?",
-                c.getParentId(), c.getName(), c.getDescription(), c.getSortOrder(), c.getActiveCode(), c.getUpdatedBy(), c.getId(), c.getVersion()),
+                c.getParentId(), c.getName(), c.getDescription(), c.getSortOrder(), c.getActiveCode(), c.getAudienceCode(), c.getSizeScaleCode(),
+                c.getUpdatedBy(), c.getId(), c.getVersion()),
                 "category", c.getId());
     }
 
@@ -61,6 +65,13 @@ public class CategoryRepositoryImpl implements CategoryRepository {
     public boolean nameTaken(String name, Long parentId, Long exceptId) {
         return !jdbcQueryExecutor.queryForList("SELECT * FROM product.category WHERE COALESCE(parent_id, 0) = ? AND LOWER(name) = LOWER(?) AND id <> ?",
                 ROW_MAPPER, parentId == null ? 0L : parentId, name, exceptId == null ? -1L : exceptId).isEmpty();
+    }
+
+    @Override
+    public void spreadAudience(Long id, String audienceCode, String updatedBy) {
+        jdbcUpdateExecutor.update("UPDATE product.product SET audience_code = ?, updated_by = ?, updated_at = CURRENT_TIMESTAMP, version = version + 1 "
+                + "WHERE audience_code IS DISTINCT FROM ? AND category_id IN (SELECT id FROM product.category WHERE id = ? OR (parent_id = ? AND audience_code IS NULL))",
+                audienceCode, updatedBy, audienceCode, id, id);
     }
 
     @Override

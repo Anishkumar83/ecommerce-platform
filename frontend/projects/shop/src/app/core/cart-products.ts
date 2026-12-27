@@ -27,7 +27,7 @@ export class CartProducts {
       this.products.set([]);
       return;
     }
-    this.shop.products(this.cart.items().map((item) => item.referenceId)).subscribe({
+    this.shop.products([...new Set(this.cart.items().map((item) => item.referenceId))]).subscribe({
       next: (products) => this.products.set(products),
       error: () => this.failed.set(true),
     });

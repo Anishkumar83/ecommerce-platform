@@ -9,7 +9,7 @@ public interface ProductClient {
 
     /** A product as it was when its stock was taken. */
     record ReservedLine(String productReferenceId, String name, String sku, BigDecimal price, String currencyCode, int quantity,
-                        String sellerPartyReferenceId, String sellerName, String imageReferenceId) {
+                        String sellerPartyReferenceId, String sellerName, String imageReferenceId, String sizeCode) {
     }
 
     /** Takes the stock for a checkout: all of it, or none. */

@@ -11,7 +11,7 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
 import { SkeletonComponent } from '../../../shared/components/skeleton/skeleton.component';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
 import { productCategoryPath } from '../catalogue';
-import { productStatus, reasonLabel, stockState } from '../product-labels';
+import { audienceLabel, productStatus, reasonLabel, stockState, sizeLabel } from '../product-labels';
 import { ProductImagesComponent } from '../product-images/product-images.component';
 import { StockDialogComponent } from '../stock-dialog/stock-dialog.component';
 
@@ -57,6 +57,9 @@ import { StockDialogComponent } from '../stock-dialog/stock-dialog.component';
               <dl class="facts">
                 <div><dt>Price</dt><dd class="price">{{ p.price | currency: p.currencyCode }}</dd></div>
                 <div><dt>Category</dt><dd>{{ categoryPath(p) }}</dd></div>
+                @if (p.audienceCode) {
+                  <div><dt>Made for</dt><dd>{{ audience(p.audienceCode) }}</dd></div>
+                }
                 @for (d of p.details ?? []; track d.attributeReferenceId) {
                   <div>
                     <dt>{{ d.name }}</dt>
@@ -93,6 +96,13 @@ import { StockDialogComponent } from '../stock-dialog/stock-dialog.component';
             <div class="panel-body flex flex-col gap-4">
               <p class="units"><b>{{ p.stockQuantity }}</b> units</p>
               <app-status-badge [status]="stockState(p.stockState).badge" [customLabel]="stockState(p.stockState).label" />
+              @if (p.sizes?.length) {
+                <ul class="sizes" aria-label="Stock per size">
+                  @for (z of p.sizes; track z.sizeCode) {
+                    <li [class.none]="!z.stockQuantity"><b>{{ sizeName(z.sizeCode) }}</b>{{ z.stockQuantity }}</li>
+                  }
+                </ul>
+              }
               <p class="form-hint">Counts as low at {{ p.lowStockThreshold }} or fewer.</p>
               @if (canEdit && p.statusCode !== 'ARCHIVED') {
                 <button type="button" class="btn btn-secondary" (click)="adjusting.set(p)">Change stock</button>
@@ -126,7 +136,7 @@ import { StockDialogComponent } from '../stock-dialog/stock-dialog.component';
             <ng-template #cellTemplate let-val let-row="row" let-col="column">
               @switch (col.key) {
                 @case ('reasonCode') {
-                  <span class="cell-main">{{ reasonLabel(val) }}</span>
+                  <span class="cell-main">{{ reasonLabel(val) }}@if (row.sizeCode) { <span class="tag">{{ sizeName(row.sizeCode) }}</span> }</span>
                   @if (row.note) {
                     <span class="cell-sub">{{ row.note }}</span>
                   }
@@ -172,6 +182,9 @@ import { StockDialogComponent } from '../stock-dialog/stock-dialog.component';
       .description { margin: 0; max-width: 70ch; white-space: pre-line; }
       .price { font-weight: 620; }
       .units { margin: 0; color: var(--text-secondary); }
+      .sizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+      .sizes li { display: grid; justify-items: center; padding: 5px 2px; border-radius: var(--radius-md); background: var(--bg-inset); color: var(--text-secondary); font-size: var(--font-size-sm); font-variant-numeric: tabular-nums; }
+      .sizes b { color: var(--text-primary); } .sizes .none { background: var(--color-danger-bg); color: var(--color-danger); }
       .units b { font-size: 2.6rem; font-weight: 680; font-stretch: 84%; line-height: 1; color: var(--text-primary); }
       .options { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
       .option { display: inline-flex; align-items: center; gap: 6px; }
@@ -189,6 +202,8 @@ export class ProductDetailComponent implements OnInit {
   readonly canEdit = this.auth.hasPermission('PRODUCT_WRITE');
   readonly canSeeParties = this.auth.hasPermission('PARTY_READ');
   readonly categoryPath = productCategoryPath;
+  readonly audience = audienceLabel;
+  readonly sizeName = sizeLabel;
   readonly productStatus = productStatus;
   readonly stockState = stockState;
   readonly reasonLabel = reasonLabel;

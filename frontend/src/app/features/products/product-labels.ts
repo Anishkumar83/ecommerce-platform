@@ -27,3 +27,27 @@ export const stockState = (code: string) => STOCK_STATES.find((s) => s.value ===
 const SHOP_REASONS: Record<string, string> = { SOLD: 'Sold', CANCELLED: 'Order cancelled' };
 
 export const reasonLabel = (code: string) => SHOP_REASONS[code] ?? STOCK_REASONS.find((r) => r.value === code)?.label ?? code;
+
+export const AUDIENCES = [
+  { referenceId: 'WOMEN', name: 'Women' },
+  { referenceId: 'MEN', name: 'Men' },
+  { referenceId: 'UNISEX', name: 'Unisex' },
+];
+export const audienceLabel = (code: string) => AUDIENCES.find((a) => a.referenceId === code)?.name ?? code;
+
+export const sizeLabel = (code: string) => (code === 'ONE' ? 'One size' : code);
+export const sizeChips = (codes: string[]) => codes.map((code) => ({ referenceId: code, name: sizeLabel(code) }));
+
+/** What a category can say about its products. An empty value follows the main category. */
+export const CATEGORY_AUDIENCES = [
+  { value: 'NONE', label: 'It does not matter' },
+  { value: 'WOMEN', label: 'All for women' },
+  { value: 'MEN', label: 'All for men' },
+  { value: 'CHOOSE', label: 'The seller says it for each product' },
+];
+export const SIZE_SCALES = [
+  { value: 'NONE', label: 'No sizes' },
+  { value: 'CLOTHES', label: 'Clothes, XS to XXL' },
+  { value: 'WAIST', label: 'Trousers, waist 28 to 40' },
+  { value: 'SHOES', label: 'Shoes, EU 36 to 46' },
+];

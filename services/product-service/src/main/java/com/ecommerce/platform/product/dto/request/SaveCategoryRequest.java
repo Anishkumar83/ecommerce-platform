@@ -32,6 +32,12 @@ public class SaveCategoryRequest {
     private String activeCode;
     /** Empty for a category at the top. */
     private String parentReferenceId;
+    /** Null leaves it as it is, empty means as in the parent category. */
+    @Pattern(regexp = "|WOMEN|MEN|CHOOSE|NONE", message = "Unknown audience")
+    private String audienceCode;
+    /** Null leaves it as it is, empty means as in the parent category. */
+    @Pattern(regexp = "|CLOTHES|WAIST|SHOES|NONE", message = "Unknown kind of sizes")
+    private String sizeScaleCode;
     /** In display order. Null leaves them as they are. */
     private List<@Valid @NotNull(message = "An attribute is empty") CategoryAttributeLink> attributes;
 }

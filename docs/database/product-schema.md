@@ -6,6 +6,8 @@
 
 | Column | Type | Notes |
 |---|---|---|
+| `audience_code` | VARCHAR(10) | Who its products are for: `WOMEN`, `MEN`, `CHOOSE` (the seller says it per product), `NONE`. Null: as in the parent |
+| `size_scale_code` | VARCHAR(20) | `CLOTHES`, `WAIST`, `SHOES`, `NONE`. The sizes themselves are in `SizeScale.java`. Null: as in the parent |
 | `parent_id` | BIGINT | → `category`. Null at the top. Two levels at most, checked by the service |
 | `name` | VARCHAR(100) | Unique under the same parent, ignoring case |
 | `description` | VARCHAR(500) | |
@@ -57,7 +59,8 @@ The options chosen for a product. Replaced as a whole when the product is saved,
 | `name`, `description` | VARCHAR(200), TEXT | |
 | `price` | NUMERIC(12,2) | More than zero |
 | `currency_code` | CHAR(3) | |
-| `stock_quantity` | INTEGER | Never below zero |
+| `stock_quantity` | INTEGER | Never below zero. For a product with sizes, always the sum of `product_size` |
+| `audience_code` | VARCHAR(10) | `WOMEN`, `MEN`, `UNISEX`, or null when it does not matter |
 | `low_stock_threshold` | INTEGER | At this level or below, the product counts as running low |
 | `status_code` | VARCHAR(30) | `DRAFT`, `ACTIVE` (on sale), `ARCHIVED` |
 
@@ -85,3 +88,15 @@ A picture never changes, so it has no `version`: replacing one means a new row.
 | `position` | INTEGER | Lowest is the main picture |
 | `content_type` | VARCHAR(50) | `image/jpeg`, `image/png`, `image/webp`, found from the file's first bytes |
 | `data` | BYTEA | The file, at most 5 MB |
+
+## `product_size`
+
+One row per size a product comes in. Products without sizes have none.
+
+| Column | Type | Notes |
+|---|---|---|
+| `product_id`, `size_code` | BIGINT, VARCHAR(10) | Primary key. Such as `M`, `42`, or `ONE` for one size |
+| `sort_order` | INTEGER | Small to large |
+| `stock_quantity` | INTEGER | Never below zero. No `version`: changes are single statements under the lock of the product row |
+
+`stock_movement.size_code` says which size a change belongs to; `quantity_after` counts all sizes together.

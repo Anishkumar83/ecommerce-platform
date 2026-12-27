@@ -30,7 +30,8 @@ public class ProductClientImpl implements ProductClient {
                 result.add(new ReservedLine(n.path("productReferenceId").asText(), n.path("name").asText(), n.path("sku").asText(),
                         n.path("price").decimalValue(), n.path("currencyCode").asText(), n.path("quantity").asInt(),
                         n.path("sellerPartyReferenceId").asText(), n.path("sellerName").asText(),
-                        n.hasNonNull("imageReferenceId") ? n.path("imageReferenceId").asText() : null));
+                        n.hasNonNull("imageReferenceId") ? n.path("imageReferenceId").asText() : null,
+                        n.hasNonNull("sizeCode") ? n.path("sizeCode").asText() : null));
             }
             return result;
         } catch (HttpClientErrorException.Conflict ex) {

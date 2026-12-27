@@ -591,6 +591,12 @@ Schema: `product`.
 - Creates `attribute`, `attribute_option`, `category_attribute` and `product_attribute_option`.
 - Structure only: existing categories stay at the top and existing products have no options.
 
+## V4 — Add Audience and Sizes
+
+**File:** `V4__add_audience_and_sizes.sql`
+- `category` gets `audience_code` and `size_scale_code`, `product` gets `audience_code`, `stock_movement` gets `size_code`. All are null for existing rows, which behave as before.
+- Creates `product_size`.
+
 ---
 
 # Order Service — SQL Changelog
@@ -601,3 +607,8 @@ Schema: `orders`.
 
 **File:** `V1__create_orders_schema.sql`
 - Creates `checkout`, `customer_order`, `order_line` and `order_event` with their checks, indexes and comments.
+
+## V2 — Add Order Line Size
+
+**File:** `V2__add_order_line_size.sql`
+- `order_line` gets `size_code`. Null for existing orders.

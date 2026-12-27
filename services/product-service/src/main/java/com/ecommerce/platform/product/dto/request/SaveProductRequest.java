@@ -49,4 +49,12 @@ public class SaveProductRequest {
     private Integer lowStockThreshold;
     /** The chosen details, such as cotton. Null leaves them as they are. */
     private List<String> optionReferenceIds;
+
+    /** Needed where the category leaves it open. Null keeps what the product has. */
+    @Pattern(regexp = "WOMEN|MEN|UNISEX", message = "Choose women, men or unisex")
+    private String audienceCode;
+
+    /** The sizes it comes in. Null keeps them as they are. */
+    @Size(max = 20, message = "Choose at most 20 sizes")
+    private List<String> sizeCodes;
 }

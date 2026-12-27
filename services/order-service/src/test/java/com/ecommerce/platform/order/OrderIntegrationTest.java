@@ -74,8 +74,8 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
         speaker = "P1-" + id;
         when(partyClient.findOwnSellers()).thenReturn(Set.of("S1-" + id));
         when(productClient.reserve(any(), any())).thenReturn(List.of(
-                new ReservedLine(speaker, "Speaker", "SP", new BigDecimal("10.50"), "USD", 2, "S1-" + id, "Shop One", "IMG-1"),
-                new ReservedLine("P2-" + id, "Lamp", "LA", new BigDecimal("5.00"), "USD", 1, "S2-" + id, "Shop Two", null)));
+                new ReservedLine(speaker, "Speaker", "SP", new BigDecimal("10.50"), "USD", 2, "S1-" + id, "Shop One", "IMG-1", "M"),
+                new ReservedLine("P2-" + id, "Lamp", "LA", new BigDecimal("5.00"), "USD", 1, "S2-" + id, "Shop Two", null, null)));
     }
 
     private ResultActions call(String path, String body, String user, String... permissions) throws Exception {
@@ -117,7 +117,8 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
     void aCartBecomesOneOrderPerSeller() throws Exception {
         buy(ann).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(2))
                 .andExpect(jsonPath("$.data[0].totalAmount").value(21.0)).andExpect(jsonPath("$.data[0].lines[0].productName").value("Speaker"))
-                .andExpect(jsonPath("$.data[1].sellerName").value("Shop Two"));
+                .andExpect(jsonPath("$.data[1].sellerName").value("Shop Two"))
+                .andExpect(jsonPath("$.data[0].lines[0].sizeCode").value("M")).andExpect(jsonPath("$.data[1].lines[0].sizeCode").isEmpty());
         mine(ann).andExpect(jsonPath("$.data.totalElements").value(2));
     }
 

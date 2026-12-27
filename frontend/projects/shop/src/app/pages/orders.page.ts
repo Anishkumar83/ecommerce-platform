@@ -25,7 +25,7 @@ import { PictureComponent } from '../parts/product-picture.component';
         <ul class="lines">
           @for (o of orders(); track o.referenceId) {
             <li>
-              <div class="pics">@for (line of o.lines.slice(0, 3); track line.productReferenceId) { <shop-picture [image]="line.imageReferenceId" /> }</div>
+              <div class="pics">@for (line of o.lines.slice(0, 3); track $index) { <shop-picture [image]="line.imageReferenceId" /> }</div>
               <div class="what">
                 <a [class]="o.statusCode.toLowerCase()" [routerLink]="['/orders', o.referenceId]">{{ words[o.statusCode] }}</a>
                 <span>{{ o.lines[0].productName }}{{ o.lines.length > 1 ? ' and ' + (o.lines.length - 1) + ' more' : '' }}</span>

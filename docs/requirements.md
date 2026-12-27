@@ -74,7 +74,8 @@ A Party may hold several of these roles concurrently; an identity-service `iam_u
 | FR-UI-07 | Product, category and inventory UI | **Implemented** — backed by product-service |
 | FR-UI-08 | Back office for orders: dashboard, list, detail, packing, shipping, cancelling | **Implemented** — backed by order-service |
 | FR-UI-09 | Customer shop: browse, search, cart, create account, pay-on-delivery checkout, follow and cancel own orders | **Implemented** — `frontend/projects/shop` |
-| FR-UI-10 | Subcategories and product details (fabric, pattern, fit…): staff manage them, sellers choose them, customers browse and filter by them | **Implemented** — product-service V3. Sizes and stock per size are not included |
+| FR-UI-10 | Subcategories and product details (fabric, pattern, fit…): staff manage them, sellers choose them, customers browse and filter by them | **Implemented** — product-service V3 |
+| FR-UI-11 | Products for women, men or unisex, and sizes with their own stock, from the product form to the order | **Implemented** — product-service V4, order-service V2 |
 | FR-UI-05 | Payment, campaign, and reporting UIs | **Not implemented** — scaffolded placeholders only, no live API wiring confirmed |
 | FR-UI-06 | Audit-log REST consumption and an aggregated dashboard-stats endpoint | **Not implemented on the backend** — frontend already has graceful fallbacks for both (mock audit data; client-side `forkJoin` of 4 separate searches instead of one stats call), documented in `frontend/README.md` §4 "Rule 40 Compliance" |
 

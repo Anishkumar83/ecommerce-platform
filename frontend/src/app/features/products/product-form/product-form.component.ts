@@ -2,14 +2,14 @@ import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { forkJoin, of, Subscription } from 'rxjs';
-import { CategoryAttribute, Product, ProductCategory, ProductSeller } from '../../../core/models/product.models';
+import { Audience, CategoryAttribute, Product, ProductCategory, ProductSeller } from '../../../core/models/product.models';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ProductService } from '../../../core/services/product.service';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { SkeletonComponent } from '../../../shared/components/skeleton/skeleton.component';
 import { CategoryPickerComponent } from '../category-picker.component';
 import { ChipPickerComponent } from '../chip-picker.component';
-import { CURRENCIES } from '../product-labels';
+import { AUDIENCES, sizeChips, CURRENCIES } from '../product-labels';
 
 /** Adds a product, or edits one when the address names it. */
 @Component({
@@ -87,6 +87,29 @@ import { CURRENCIES } from '../product-labels';
                 [invalid]="invalid('categoryReferenceId')"
                 (valueChange)="setCategory($event)"
               />
+              @if (asksAudience()) {
+                <div class="detail field-wide" [class.is-invalid]="lacksAudience()" [attr.tabindex]="lacksAudience() ? -1 : null">
+                  <span class="form-label">Made for<span class="required" title="Needed before it goes on sale">*</span></span>
+                  <app-chip-picker label="Made for" [required]="true" [chips]="audiences" [selected]="audience() ? [audience()!] : []" (selectedChange)="audience.set($any($event[0]))" />
+                  @if (lacksAudience()) {
+                    <span class="form-error">Choose who it is made for. A product on sale needs it.</span>
+                  }
+                </div>
+              }
+              @if (possibleSizes().length) {
+                <div class="detail field-wide" [class.is-invalid]="lacksSizes()" [attr.tabindex]="lacksSizes() ? -1 : null">
+                  <div class="detail-head">
+                    <span class="form-label">Sizes<span class="required" title="Needed before it goes on sale">*</span></span>
+                    <span class="form-hint">Every size it comes in. Each one gets its own stock.</span>
+                  </div>
+                  <app-chip-picker label="Sizes" [required]="true" [multiple]="true" [chips]="possibleSizes()" [selected]="sizes()" (selectedChange)="chooseSizes($event)" />
+                  @if (lacksSizes()) {
+                    <span class="form-error">Choose at least one size. A product on sale needs it.</span>
+                  } @else if (uncounted()) {
+                    <span class="form-hint">There are {{ uncounted() }} units in stock without a size. Set the stock to 0 first, then choose the sizes and count each one.</span>
+                  }
+                </div>
+              }
               @if (attributesLoading()) {
                 <app-skeleton class="field-wide" [lines]="2" height="34px" gap="12px" />
               } @else if (attributesError()) {
@@ -271,8 +294,27 @@ export class ProductFormComponent implements OnInit {
   private readonly loadedAttributes = new Map<string, CategoryAttribute[]>();
   private attributesRequest?: Subscription;
 
+  readonly audiences = AUDIENCES;
+  readonly audience = signal<Audience | undefined>(undefined);
+  /** In all categories together, so going back to one brings its sizes back. */
+  private readonly chosenSizes = signal<string[]>([]);
+  private readonly sizesTouched = signal(false);
+  private readonly place = computed(() => this.categories().find((c) => c.referenceId === this.category()));
+  readonly asksAudience = computed(() => this.place()?.productAudience === 'CHOOSE');
+  readonly possibleSizes = computed(() => sizeChips(this.place()?.productSizes ?? []));
+  readonly sizes = computed(() => (this.place()?.productSizes ?? []).filter((size) => this.chosenSizes().includes(size)));
+  /** Units from before the product had sizes. */
+  readonly uncounted = computed(() => (this.product()?.sizes?.length ? 0 : (this.product()?.stockQuantity ?? 0)));
+  private readonly live = computed(() => this.submitted() && this.product()?.statusCode === 'ACTIVE');
+  readonly lacksAudience = computed(() => this.live() && this.asksAudience() && !this.audience());
+  readonly lacksSizes = computed(() => this.live() && !!this.possibleSizes().length && !this.sizes().length);
+
   readonly needed = computed(() => {
-    const names = this.attributes().filter((a) => a.required && !this.selectedOf(a).length).map((a) => a.name.toLowerCase());
+    const names = [
+      ...(this.asksAudience() && !this.audience() ? ['who it is made for'] : []),
+      ...(this.possibleSizes().length && !this.sizes().length ? ['sizes'] : []),
+      ...this.attributes().filter((a) => a.required && !this.selectedOf(a).length).map((a) => a.name.toLowerCase()),
+    ];
     if (!names.length || this.product()?.statusCode === 'ACTIVE') return '';
     return `Still needed before it goes on sale: ${names.join(', ')}. You can save the draft without.`;
   });
@@ -319,6 +361,8 @@ export class ProductFormComponent implements OnInit {
           }
           this.product.set(p);
           this.chosen.set(Object.fromEntries((p.details ?? []).map((d) => [d.attributeReferenceId, d.options.map((o) => o.referenceId)])));
+          this.audience.set(p.audienceCode ?? undefined);
+          this.chosenSizes.set((p.sizes ?? []).map((z) => z.sizeCode));
           this.form.patchValue({ ...p, description: p.description ?? '' });
           this.form.controls.sellerPartyReferenceId.disable();
           this.setCategory(p.categoryReferenceId);
@@ -386,6 +430,11 @@ export class ProductFormComponent implements OnInit {
     this.chosen.update((all) => ({ ...all, [attribute.referenceId]: optionReferenceIds }));
   }
 
+  chooseSizes(sizes: string[]): void {
+    this.sizesTouched.set(true);
+    this.chosenSizes.set(sizes);
+  }
+
   /** Drafts may be incomplete, products on sale may not. */
   missing(attribute: CategoryAttribute): boolean {
     return this.submitted() && this.product()?.statusCode === 'ACTIVE' && attribute.required && !this.selectedOf(attribute).length;
@@ -402,7 +451,7 @@ export class ProductFormComponent implements OnInit {
 
   save(): void {
     this.submitted.set(true);
-    if (this.form.invalid || this.attributes().some((a) => this.missing(a))) {
+    if (this.form.invalid || this.lacksAudience() || this.lacksSizes() || this.attributes().some((a) => this.missing(a))) {
       this.form.markAllAsTouched();
       setTimeout(() => document.querySelector<HTMLElement>('form .is-invalid')?.focus());
       return;
@@ -416,6 +465,8 @@ export class ProductFormComponent implements OnInit {
         price: value.price!,
         referenceId: this.refId || undefined,
         version: this.product()?.version,
+        audienceCode: this.asksAudience() ? this.audience() : undefined,
+        sizeCodes: !this.refId || this.sizesTouched() || value.categoryReferenceId !== this.product()?.categoryReferenceId ? this.sizes() : undefined,
         // Without the list of details there is nothing safe to send, so the product keeps what it has.
         optionReferenceIds: detailsChanged && !this.attributesError() ? this.attributes().flatMap((a) => this.selectedOf(a)) : undefined,
       })

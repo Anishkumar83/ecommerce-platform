@@ -24,6 +24,7 @@ public class Product {
     private String categoryName;        // Read from the joined category
     private String parentCategoryReferenceId; // Null when the category is at the top
     private String parentCategoryName;
+    private String audienceCode; // WOMEN, MEN, UNISEX, or null when it does not matter
     private String sku;
     private String name;
     private String description;

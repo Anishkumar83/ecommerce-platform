@@ -19,6 +19,9 @@ public interface CategoryRepository {
 
     boolean hasChildren(Long id);
 
+    /** Marks every product of this category, and of the children that follow it, as made for women or men. */
+    void spreadAudience(Long id, String audienceCode, String updatedBy);
+
     List<Category> findAll();
 
     /** Products in each category that are not archived, by category id. */

@@ -14,6 +14,7 @@ import { ProductThumbComponent } from '../../products/product-thumb.component';
 import { orderStatus } from '../order-labels';
 
 const STEPS: OrderStatus[] = ['PLACED', 'PACKED', 'SHIPPED', 'DELIVERED'];
+import { sizeLabel } from '../../products/product-labels';
 
 @Component({
   selector: 'app-order-detail',
@@ -55,11 +56,11 @@ const STEPS: OrderStatus[] = ['PLACED', 'PACKED', 'SHIPPED', 'DELIVERED'];
             <section class="panel">
               <div class="panel-head"><h2>Items</h2><span class="cell-sub">Sold by {{ o.sellerName }}</span></div>
               <ul class="row-list">
-                @for (line of o.lines; track line.productReferenceId) {
+                @for (line of o.lines; track $index) {
                   <li>
                     <span class="person">
                       <app-product-thumb [image]="line.imageReferenceId" [size]="48" />
-                      <span><a class="cell-main" [routerLink]="['/product/list', line.productReferenceId]">{{ line.productName }}</a><span class="cell-sub ref">{{ line.sku }}</span></span>
+                      <span><a class="cell-main" [routerLink]="['/product/list', line.productReferenceId]">{{ line.productName }}</a><span class="cell-sub ref">{{ line.sku }}</span>@if (line.sizeCode) { <span class="tag">Size {{ size(line.sizeCode) }}</span> }</span>
                     </span>
                     <span class="amount"><b>{{ line.unitPrice * line.quantity | currency: o.currencyCode }}</b><span class="cell-sub">{{ line.quantity }} × {{ line.unitPrice | currency: o.currencyCode }}</span></span>
                   </li>
@@ -147,6 +148,7 @@ const STEPS: OrderStatus[] = ['PLACED', 'PACKED', 'SHIPPED', 'DELIVERED'];
   ],
 })
 export class OrderDetailComponent implements OnInit {
+  readonly size = sizeLabel;
   private readonly orderService = inject(OrderService);
   private readonly notification = inject(NotificationService);
   private readonly refId = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';

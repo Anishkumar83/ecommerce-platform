@@ -7,6 +7,7 @@ export interface OrderLine {
   imageReferenceId: string | null;
   unitPrice: number;
   quantity: number;
+  sizeCode?: string | null;
 }
 
 export interface OrderEvent {

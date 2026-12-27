@@ -61,4 +61,14 @@ describe('CheckoutPage', () => {
     expect(page.error()).toContain('not enough units');
     http.expectOne('/api/v1/shop/products/list');
   });
+
+  it('sends the size along', () => {
+    const { http, page, cart, press } = open();
+    cart.clear();
+    cart.set('A', 1, 'M');
+    page.data.load();
+    http.expectOne('/api/v1/shop/products/list').flush({ data: [{ ...PRODUCT, sizes: [{ sizeCode: 'M', inStock: true, onlyLeft: null, maxQuantity: 5 }] }] });
+    page.form.patchValue(address);
+    expect(press().request.body.lines).toEqual([{ productReferenceId: 'A', sizeCode: 'M', quantity: 1, expectedPrice: 10 }]);
+  });
 });

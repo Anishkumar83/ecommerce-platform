@@ -1,6 +1,6 @@
 import { Component, inject, input, linkedSignal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Category, Product } from '../core/models';
+import { Category, Product, Related } from '../core/models';
 import { MotionService } from '../core/motion.service';
 import { ShopService } from '../core/shop.service';
 import { PictureComponent } from './product-picture.component';
@@ -12,9 +12,12 @@ import { PictureComponent } from './product-picture.component';
   host: { '[class.split]': 'category().children.length' },
   template: `
     @if (category().children.length) {
-      <ul class="lines" [class.long]="category().children.length > 7">
+      <ul class="lines" [class.long]="category().children.length + (category().related?.length ?? 0) > 7">
         @for (c of category().children; track c.referenceId) {
           <li [style.--i]="$index"><a routerLink="/search" [queryParams]="{ category: c.referenceId }" [class.on]="shown() === c.referenceId" (pointerenter)="point(c)" (focus)="point(c)">{{ c.name }}</a></li>
+        }
+        @for (r of category().related ?? []; track r.referenceId) {
+          <li class="more" [class.first]="!$index" [style.--i]="category().children.length + $index"><a routerLink="/search" [queryParams]="{ category: r.referenceId, options: 'AUDIENCE-' + category().audienceCode }" [class.on]="shown() === r.referenceId" (pointerenter)="point(r, category().audienceCode)" (focus)="point(r, category().audienceCode)">{{ r.name }}</a></li>
         }
         <li class="all" [style.--i]="category().children.length"><a routerLink="/search" [queryParams]="{ category: category().referenceId }" (pointerenter)="point(category())" (focus)="point(category())">All {{ category().name.toLowerCase() }}</a></li>
       </ul>
@@ -33,6 +36,7 @@ import { PictureComponent } from './product-picture.component';
       li { break-inside: avoid; animation: letters 520ms calc(var(--i) * 35ms) var(--swift) backwards; }
       li a { display: block; padding-block: 5px; color: var(--text-primary); font: 400 1.65rem/1.2 var(--font-display); transition: color 200ms, padding-left 460ms var(--swift); }
       li a:hover, li .on { padding-left: var(--space-4); color: var(--color-primary); }
+      .more a { color: var(--text-secondary); font-size: 1.25rem; } .more.first { margin-top: var(--space-3); }
       .all { margin-top: var(--space-3); } .all a { font: 500 1rem/1.6 var(--font-family); text-decoration: underline; text-underline-offset: 5px; }
       .pictures { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-4); align-content: start; }
       :host(.split) .pictures { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -52,9 +56,9 @@ export class AislePanelComponent {
   readonly pictures = linkedSignal(() => this.products());
   readonly shown = linkedSignal(() => this.category().referenceId);
 
-  point({ referenceId }: Category): void {
+  point({ referenceId }: Related, audience?: string | null): void {
     this.shown.set(referenceId);
-    this.shop.taste(referenceId).subscribe({
+    this.shop.taste(referenceId, audience).subscribe({
       next: (products) => this.shown() === referenceId && this.pictures.set(products),
       error: () => undefined, // The pictures from before stay.
     });

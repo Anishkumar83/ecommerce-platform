@@ -178,4 +178,18 @@ class ShopIntegrationTest extends AbstractIntegrationTest {
         assertEquals("Renamed", after.substring(0, 7));
         assertEquals(after, jdbc.queryForObject(state, String.class));
     }
+
+    @Test
+    void demoProductsFromBeforeSizesAreCountedAgainOnce() {
+        seeder.run();
+        String where = " WHERE product_id = (SELECT id FROM product.product WHERE reference_id = 'PRD-DEMO-13')";
+        jdbc.update("DELETE FROM product.product_size" + where);
+        jdbc.update("UPDATE product.product SET stock_quantity = 7, audience_code = NULL WHERE reference_id = 'PRD-DEMO-13'");
+        for (int i = 0; i < 2; i++) {
+            seeder.run();
+            assertEquals(7, jdbc.queryForObject("SELECT SUM(stock_quantity) FROM product.product_size" + where, Integer.class));
+            assertEquals(7, jdbc.queryForObject("SELECT stock_quantity FROM product.product WHERE reference_id = 'PRD-DEMO-13'", Integer.class));
+        }
+        assertEquals("MEN", jdbc.queryForObject("SELECT audience_code FROM product.product WHERE reference_id = 'PRD-DEMO-13'", String.class));
+    }
 }

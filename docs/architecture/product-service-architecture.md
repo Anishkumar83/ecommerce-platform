@@ -43,6 +43,15 @@ Open to everybody, under `/api/v1/shop`: `/products/search`, `/products/filters`
 
 In development, `ProductDemoSeeder` adds what is missing from `demo-catalogue.json` at every start and changes nothing that exists. There are two exceptions. A demo product that still sits in its original top category without options gets its subcategory and options. A demo category without any attributes gets those from the file, so remove them from the file to get rid of them for good.
 
+## Audience and sizes
+
+- A category says who its products are for and which sizes there are. A subcategory follows its parent unless it says otherwise. Making a category "all for women" also marks the products already in it.
+- A product on sale needs an audience where the category leaves it open, and at least one size where the category has sizes.
+- Every size has its own stock. `product.stock_quantity` is their sum, changed in the same transaction, so lists and dashboards need not know about sizes.
+- Units without a size cannot be guessed into one: the stock has to go to 0 before a product gets its first sizes. A size leaves only when it has no stock.
+- Released stock goes back to the size it came from. If the seller has dropped that size since, it goes to the smallest one left, so that no unit gets lost.
+- In shop searches, audience and size travel in `optionReferenceIds` like any other choice: `AUDIENCE-MEN`, `SIZE-M`. Choosing women or men includes unisex.
+
 ## Not included
 
-Variants with their own stock (sizes, for example: a colour is only a detail), reviews, several warehouses, tiered prices, and per-field change history.
+Variants by colour, a price or SKU per size, reviews, several warehouses, tiered prices, and per-field change history.

@@ -1,5 +1,8 @@
 package com.ecommerce.platform.product.service;
 
+import com.ecommerce.platform.product.dto.response.ProductSizeResponse;
+import com.ecommerce.platform.product.domain.ProductRules;
+import com.ecommerce.platform.product.constants.SizeScale;
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.product.client.PartyClient;
 import com.ecommerce.platform.product.constants.ReferenceIdPrefix;
@@ -48,6 +51,7 @@ public class ProductServiceImpl implements ProductService {
     private CategoryRepository categoryRepository;
     private AttributeRepository attributeRepository;
     private AttributeService attributeService;
+    private CategoryService categoryService;
     private PartyClient partyClient;
 
     @Override
@@ -63,6 +67,7 @@ public class ProductServiceImpl implements ProductService {
         Category category = apply(request, seller, product);
         Product saved = productRepository.save(product);
         attributeService.chooseOptions(saved.getId(), category, request.getOptionReferenceIds(), true, false);
+        chooseSizes(saved, category, request.getSizeCodes());
         return toResponse(saved);
     }
 
@@ -81,6 +86,10 @@ public class ProductServiceImpl implements ProductService {
         product.setVersion(request.getVersion());
         productRepository.update(product);
         attributeService.chooseOptions(product.getId(), category, request.getOptionReferenceIds(), categoryChanged, "ACTIVE".equals(product.getStatusCode()));
+        chooseSizes(product, category, request.getSizeCodes());
+        if ("ACTIVE".equals(product.getStatusCode())) {
+            requireAudienceAndSizes(product, category);
+        }
         return getDetail(product.getReferenceId());
     }
 
@@ -101,6 +110,12 @@ public class ProductServiceImpl implements ProductService {
             throw ProductException.conflict(seller.name() + " already has a product with SKU " + sku + ".");
         }
         product.setSellerName(seller.name());
+        String audience = categoryService.rulesFor(category).audience();
+        if (!"CHOOSE".equals(audience)) {
+            product.setAudienceCode(audience);
+        } else if (request.getAudienceCode() != null) {
+            product.setAudienceCode(request.getAudienceCode());
+        }
         product.setCategoryId(category.getId());
         product.setSku(sku);
         product.setName(request.getName().trim());
@@ -122,9 +137,49 @@ public class ProductServiceImpl implements ProductService {
             }
             Category category = categoryRepository.findByReferenceId(product.getCategoryReferenceId()).orElseThrow();
             attributeService.chooseOptions(product.getId(), category, null, false, true);
+            requireAudienceAndSizes(product, category);
         }
         productRepository.updateStatus(product.getId(), request.getStatusCode(), Caller.current().subject(), request.getVersion());
         return getDetail(product.getReferenceId());
+    }
+
+    /** @param wanted null keeps the current sizes, as far as the category allows any */
+    private void chooseSizes(Product product, Category category, List<String> wanted) {
+        SizeScale scale = categoryService.rulesFor(category).scale();
+        List<String> possible = scale == null ? List.of() : scale.sizes();
+        List<ProductSizeResponse> current = sizesOf(product);
+        List<String> chosen = wanted != null ? wanted : current.stream().map(ProductSizeResponse::sizeCode).toList();
+        if (wanted == null && scale == null) {
+            chosen = List.of();
+        }
+        for (String size : chosen) {
+            if (!possible.contains(size)) {
+                throw ProductException.invalid("Size " + size + " does not exist in " + category.getName() + ". Choose the sizes again.");
+            }
+        }
+        if (current.isEmpty() && !chosen.isEmpty() && product.getStockQuantity() > 0) {
+            throw ProductException.conflict("The " + product.getStockQuantity() + " units in stock have no size yet. Set the stock to 0 first, then count each size.");
+        }
+        for (ProductSizeResponse size : current) {
+            if (!chosen.contains(size.sizeCode()) && !productRepository.removeSize(product.getId(), size.sizeCode())) {
+                throw ProductException.conflict("Size " + size.sizeCode() + " is still in stock. Set its stock to 0 before removing it.");
+            }
+        }
+        chosen.forEach(size -> productRepository.addSize(product.getId(), size));
+    }
+
+    private void requireAudienceAndSizes(Product product, Category category) {
+        ProductRules rules = categoryService.rulesFor(category);
+        if ("CHOOSE".equals(rules.audience()) && product.getAudienceCode() == null) {
+            throw ProductException.invalid("Choose who it is made for before putting this product on sale.");
+        }
+        if (rules.scale() != null && sizesOf(product).isEmpty()) {
+            throw ProductException.invalid("Choose the sizes before putting this product on sale.");
+        }
+    }
+
+    private List<ProductSizeResponse> sizesOf(Product product) {
+        return productRepository.findSizes(List.of(product.getId())).getOrDefault(product.getId(), List.of());
     }
 
     @Override
@@ -151,12 +206,17 @@ public class ProductServiceImpl implements ProductService {
             throw ProductException.invalid("Enter how many units to add or remove.");
         }
         Product product = requireProduct(request.getReferenceId());
+        List<String> sizes = sizesOf(product).stream().map(ProductSizeResponse::sizeCode).toList();
+        String size = request.getSizeCode();
+        if (sizes.isEmpty() ? size != null : !sizes.contains(size)) {
+            throw ProductException.invalid(sizes.isEmpty() ? "This product has no sizes." : "Choose one of the sizes: " + String.join(", ", sizes) + ".");
+        }
         String user = Caller.current().subject();
-        if (!productRepository.adjustStock(product.getId(), change, user)) {
+        if (!productRepository.adjustStock(product.getId(), size, change, user)) {
             throw ProductException.conflict("There are not that many units in stock.");
         }
-        productRepository.addMovement(product.getId(), ReferenceIdGenerator.generate(ReferenceIdPrefix.STOCK_MOVEMENT),
-                change, request.getReasonCode(), request.getNote(), user);
+        productRepository.addMovement(product.getId(), size, ReferenceIdGenerator.generate(ReferenceIdPrefix.STOCK_MOVEMENT),
+                change, request.getReasonCode(), request.getNote(), user, null);
         return getDetail(product.getReferenceId());
     }
 
@@ -256,14 +316,15 @@ public class ProductServiceImpl implements ProductService {
         List<Long> ids = products.stream().map(Product::getId).toList();
         Map<Long, List<String>> images = productImageRepository.findReferences(ids);
         Map<Long, List<ProductDetailResponse>> details = attributeRepository.findDetails(ids);
-        return p -> toResponse(p, images.getOrDefault(p.getId(), List.of()), details.getOrDefault(p.getId(), List.of()));
+        Map<Long, List<ProductSizeResponse>> sizes = productRepository.findSizes(ids);
+        return p -> toResponse(p, images.getOrDefault(p.getId(), List.of()), details.getOrDefault(p.getId(), List.of()), sizes.getOrDefault(p.getId(), List.of()));
     }
 
-    private static ProductResponse toResponse(Product p, List<String> images, List<ProductDetailResponse> details) {
+    private static ProductResponse toResponse(Product p, List<String> images, List<ProductDetailResponse> details, List<ProductSizeResponse> sizes) {
         String stock = p.getStockQuantity() == 0 ? "OUT" : p.getStockQuantity() <= p.getLowStockThreshold() ? "LOW" : "IN";
         return new ProductResponse(p.getReferenceId(), p.getSellerPartyReferenceId(), p.getSellerName(), p.getCategoryReferenceId(), p.getCategoryName(),
                 p.getSku(), p.getName(), p.getDescription(), p.getPrice(), p.getCurrencyCode(), p.getStockQuantity(), p.getLowStockThreshold(), stock,
                 p.getStatusCode(), p.getVersion(), p.getCreatedAt(), p.getUpdatedAt(), p.getUpdatedBy(), images,
-                p.getParentCategoryReferenceId(), p.getParentCategoryName(), details);
+                p.getParentCategoryReferenceId(), p.getParentCategoryName(), details, p.getAudienceCode(), sizes);
     }
 }

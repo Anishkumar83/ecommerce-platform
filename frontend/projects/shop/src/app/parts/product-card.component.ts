@@ -17,8 +17,15 @@ import { PictureComponent } from './product-picture.component';
       <shop-picture [image]="product().imageReferences[0]" />
       @if (product().imageReferences[1]; as closer) { <img class="closer" loading="lazy" alt="" [src]="url(closer)" /> }
       <shop-heart [id]="product().referenceId" [name]="product().name" />
-      @if (product().inStock) {
-        <button type="button" class="add btn btn-primary" [disabled]="full()" [attr.aria-label]="(full() ? 'No more available: ' : 'Add to bag: ') + product().name" (click)="add()">
+      @if (product().inStock && choices().length) {
+        <div class="quick" role="group" [attr.aria-label]="'Add to bag: ' + product().name">
+          @for (s of choices(); track s.sizeCode) {
+            <button type="button" [disabled]="!s.inStock || cart.quantityOf(product().referenceId, s.sizeCode) >= s.maxQuantity" [class.has]="cart.quantityOf(product().referenceId, s.sizeCode)" [attr.aria-label]="'Size ' + s.sizeCode + (s.inStock ? '' : ', sold out')" (click)="add(s.sizeCode)">{{ s.sizeCode }}</button>
+          }
+        </div>
+        <a class="add touch btn btn-primary" [routerLink]="['/product', product().referenceId]" [attr.aria-label]="'Choose a size: ' + product().name"><app-icon name="bag" [size]="18" /></a>
+      } @else if (product().inStock) {
+        <button type="button" class="add btn btn-primary" [disabled]="full()" [attr.aria-label]="(full() ? 'No more available: ' : 'Add to bag: ') + product().name" (click)="add(onlySize())">
           <app-icon name="bag" [size]="18" /><span>{{ full() ? 'All in your bag' : inCart() ? inCart() + ' in your bag' : 'Add to bag' }}</span>
         </button>
       }
@@ -47,13 +54,22 @@ import { PictureComponent } from './product-picture.component';
       .foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); margin-top: 2px; }
       shop-heart { position: absolute; top: var(--space-3); right: var(--space-3); z-index: 1; }
       .add { position: absolute; inset: auto 0 0; z-index: 1; height: 50px; font-size: var(--font-size-md); font-weight: 600; }
+      /* Pointing at the card offers its sizes: one press and it is in the bag. */
+      .quick { position: absolute; inset: auto 0 0; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; padding: 6px; background: var(--bg-surface); }
+      .quick button { flex: 1 0 40px; min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--text-primary); font: 550 var(--font-size-md) var(--font-family); font-variant-numeric: tabular-nums; cursor: pointer; transition: background 220ms, color 220ms; }
+      .quick button:hover:not(:disabled) { background: var(--color-primary); color: var(--on-primary); }
+      .quick .has { box-shadow: inset 0 -2px 0 var(--color-primary); }
+      .quick button:disabled { color: var(--border-strong); text-decoration: line-through; cursor: default; }
+      .touch { display: none; }
       @media (hover: hover) {
+        .quick { transform: translateY(101%); transition: transform 420ms var(--swift); } :host(:hover) .quick, .quick:focus-within { transform: none; }
         :host(:hover) .closer { clip-path: inset(0); scale: 1; }
         :host(:hover) h3 a { background-size: 100% 1px; }
         .add { transform: translateY(101%); transition: transform 420ms var(--swift); }
         :host(:hover) .add, .add:focus-visible { transform: none; }
       }
       @media (hover: none) {
+        .quick { display: none; } .touch { display: grid; place-items: center; }
         .add { inset: auto var(--space-2) var(--space-2) auto; width: 44px; height: 44px; padding: 0; border-radius: 50%; }
         .add span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
         shop-heart { top: var(--space-2); right: var(--space-2); }
@@ -67,14 +83,17 @@ export class ProductCardComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly product = input.required<Product>();
   readonly url = imageUrl;
-  readonly inCart = computed(() => this.cart.quantityOf(this.product().referenceId));
+  /** Sizes to choose from. A single one needs no choice. */
+  readonly choices = computed(() => ((this.product().sizes?.length ?? 0) > 1 ? this.product().sizes! : []));
+  readonly onlySize = computed(() => this.product().sizes?.[0]?.sizeCode);
+  readonly inCart = computed(() => this.cart.totalOf(this.product().referenceId));
   readonly full = computed(() => this.inCart() >= this.product().maxQuantity);
 
   picture(): Element | null {
     return this.host.nativeElement.querySelector('shop-picture');
   }
 
-  add(): void {
-    if (this.cart.add(this.product())) this.motion.toBag(this.picture());
+  add(size?: string): void {
+    if (this.cart.add(this.product(), 1, size)) this.motion.toBag(this.picture());
   }
 }

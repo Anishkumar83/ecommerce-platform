@@ -29,9 +29,13 @@ public record CheckoutRequest(
             @NotBlank(message = "Enter the country") @Pattern(regexp = "[A-Z]{2,3}", message = "Enter the country as 2 or 3 letters") String countryCode) {
     }
 
-    /** @param expectedPrice what the customer saw */
+    /**
+     * @param sizeCode null for products without sizes
+     * @param expectedPrice what the customer saw
+     */
     public record Line(
             @NotBlank(message = "A product is missing") String productReferenceId,
+            @Size(max = 10, message = "Unknown size") String sizeCode,
             @Min(value = 1, message = "Order at least one") @Max(value = 99, message = "Order at most 99 of each product") int quantity,
             @NotNull(message = "A price is missing") BigDecimal expectedPrice) {
     }

@@ -1,5 +1,8 @@
 package com.ecommerce.platform.product.repository;
 
+import java.util.function.Function;
+import com.ecommerce.platform.product.dto.response.ProductSizeResponse;
+import com.ecommerce.platform.product.constants.SizeScale;
 import com.ecommerce.platform.data.jdbc.query.JdbcQueryExecutor;
 import com.ecommerce.platform.data.jdbc.update.JdbcUpdateExecutor;
 import com.ecommerce.platform.data.pagination.PageRequest;
@@ -40,6 +43,11 @@ public class ProductRepositoryImpl implements ProductRepository {
             + "parent.reference_id AS parent_category_reference_id, parent.name AS parent_category_name" + FROM;
     private static final String IS_LOW = "p.stock_quantity > 0 AND p.stock_quantity <= p.low_stock_threshold";
 
+    private static final String ATTRIBUTE = "ATTRIBUTE";
+    private static final String AUDIENCE = "AUDIENCE";
+    private static final String SIZE = "SIZE";
+    private static final Map<String, String> AUDIENCES = Map.of("WOMEN", "Women", "MEN", "Men", "UNISEX", "Unisex");
+
     private JdbcQueryExecutor jdbcQueryExecutor;
     private JdbcUpdateExecutor jdbcUpdateExecutor;
     private PaginationExecutor paginationExecutor;
@@ -54,6 +62,7 @@ public class ProductRepositoryImpl implements ProductRepository {
             .categoryName(rs.getString("category_name"))
             .parentCategoryReferenceId(rs.getString("parent_category_reference_id"))
             .parentCategoryName(rs.getString("parent_category_name"))
+            .audienceCode(rs.getString("audience_code"))
             .sku(rs.getString("sku"))
             .name(rs.getString("name"))
             .description(rs.getString("description"))
@@ -73,9 +82,9 @@ public class ProductRepositoryImpl implements ProductRepository {
     @Override
     public Product save(Product p) {
         jdbcUpdateExecutor.update("INSERT INTO product.product (reference_id, seller_party_reference_id, seller_name, category_id, sku, name, description, "
-                        + "price, currency_code, low_stock_threshold, status_code, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        + "price, currency_code, low_stock_threshold, status_code, created_by, updated_by, audience_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 p.getReferenceId(), p.getSellerPartyReferenceId(), p.getSellerName(), p.getCategoryId(), p.getSku(), p.getName(), p.getDescription(),
-                p.getPrice(), p.getCurrencyCode(), p.getLowStockThreshold(), p.getStatusCode(), p.getCreatedBy(), p.getUpdatedBy());
+                p.getPrice(), p.getCurrencyCode(), p.getLowStockThreshold(), p.getStatusCode(), p.getCreatedBy(), p.getUpdatedBy(), p.getAudienceCode());
         return findByReferenceId(p.getReferenceId()).orElseThrow();
     }
 
@@ -83,9 +92,9 @@ public class ProductRepositoryImpl implements ProductRepository {
     public void update(Product p) {
         OptimisticLockException.requireUpdated(jdbcUpdateExecutor.update(
                 "UPDATE product.product SET seller_name = ?, category_id = ?, sku = ?, name = ?, description = ?, price = ?, currency_code = ?, "
-                        + "low_stock_threshold = ?, updated_by = ?, updated_at = CURRENT_TIMESTAMP, version = version + 1 WHERE id = ? AND version = ?",
+                        + "low_stock_threshold = ?, audience_code = ?, updated_by = ?, updated_at = CURRENT_TIMESTAMP, version = version + 1 WHERE id = ? AND version = ?",
                 p.getSellerName(), p.getCategoryId(), p.getSku(), p.getName(), p.getDescription(), p.getPrice(), p.getCurrencyCode(),
-                p.getLowStockThreshold(), p.getUpdatedBy(), p.getId(), p.getVersion()), "product", p.getId());
+                p.getLowStockThreshold(), p.getAudienceCode(), p.getUpdatedBy(), p.getId(), p.getVersion()), "product", p.getId());
     }
 
     @Override
@@ -137,33 +146,51 @@ public class ProductRepositoryImpl implements ProductRepository {
     }
 
     @Override
-    public boolean adjustStock(Long productId, int change, String updatedBy) {
-        return jdbcUpdateExecutor.update("UPDATE product.product SET stock_quantity = stock_quantity + ?, updated_by = ?, "
+    public boolean adjustStock(Long productId, String sizeCode, int change, String updatedBy) {
+        // The product row comes first: it is the lock that every change of its sizes waits for.
+        boolean fits = jdbcUpdateExecutor.update("UPDATE product.product SET stock_quantity = stock_quantity + ?, updated_by = ?, "
                         + "updated_at = CURRENT_TIMESTAMP, version = version + 1 WHERE id = ? AND stock_quantity + ? >= 0",
                 change, updatedBy, productId, change) == 1;
+        return fits && (sizeCode == null || jdbcUpdateExecutor.update("UPDATE product.product_size SET stock_quantity = stock_quantity + ? "
+                + "WHERE product_id = ? AND size_code = ? AND stock_quantity + ? >= 0", change, productId, sizeCode, change) == 1);
     }
 
     @Override
-    public void addMovement(Long productId, String referenceId, int change, String reasonCode, String note, String createdBy) {
-        addMovement(productId, referenceId, change, reasonCode, note, createdBy, null);
-    }
-
-    @Override
-    public void addMovement(Long productId, String referenceId, int change, String reasonCode, String note, String createdBy, String sourceReference) {
+    public void addMovement(Long productId, String sizeCode, String referenceId, int change, String reasonCode, String note, String createdBy, String sourceReference) {
         // Reads the quantity back under the row lock the update took in the same transaction.
-        jdbcUpdateExecutor.update("INSERT INTO product.stock_movement (reference_id, product_id, quantity_change, quantity_after, reason_code, note, created_by, source_reference) "
-                + "SELECT ?, id, ?, stock_quantity, ?, ?, ?, ? FROM product.product WHERE id = ?", referenceId, change, reasonCode, note, createdBy, sourceReference, productId);
+        jdbcUpdateExecutor.update("INSERT INTO product.stock_movement (reference_id, product_id, size_code, quantity_change, quantity_after, reason_code, note, created_by, source_reference) "
+                + "SELECT ?, id, ?, ?, stock_quantity, ?, ?, ?, ? FROM product.product WHERE id = ?", referenceId, sizeCode, change, reasonCode, note, createdBy, sourceReference, productId);
     }
 
     @Override
-    public Map<Long, Integer> lockUnitsTakenBy(String sourceReference) {
+    public List<TakenUnits> lockUnitsTakenBy(String sourceReference) {
         RowMapper<Long> id = (rs, rowNum) -> rs.getLong("id");
         jdbcQueryExecutor.queryForList("SELECT id FROM product.product WHERE id IN (SELECT product_id FROM product.stock_movement WHERE source_reference = ?) "
                 + "ORDER BY id FOR UPDATE", id, sourceReference);
-        RowMapper<long[]> taken = (rs, rowNum) -> new long[]{rs.getLong("product_id"), rs.getLong("taken")};
-        return jdbcQueryExecutor.queryForList("SELECT product_id, -SUM(quantity_change) AS taken FROM product.stock_movement WHERE source_reference = ? "
-                        + "GROUP BY product_id HAVING SUM(quantity_change) < 0", taken, sourceReference)
-                .stream().collect(Collectors.toMap(r -> r[0], r -> (int) r[1]));
+        RowMapper<TakenUnits> taken = (rs, rowNum) -> new TakenUnits(rs.getLong("product_id"), rs.getString("size_code"), rs.getInt("taken"));
+        return jdbcQueryExecutor.queryForList("SELECT product_id, size_code, -SUM(quantity_change) AS taken FROM product.stock_movement WHERE source_reference = ? "
+                + "GROUP BY product_id, size_code HAVING SUM(quantity_change) < 0 ORDER BY product_id, size_code", taken, sourceReference);
+    }
+
+    @Override
+    public Map<Long, List<ProductSizeResponse>> findSizes(Collection<Long> productIds) {
+        if (productIds.isEmpty()) {
+            return Map.of();
+        }
+        RowMapper<Map.Entry<Long, ProductSizeResponse>> row = (rs, rowNum) ->
+                Map.entry(rs.getLong("product_id"), new ProductSizeResponse(rs.getString("size_code"), rs.getInt("stock_quantity")));
+        return jdbcQueryExecutor.queryForList("SELECT * FROM product.product_size WHERE product_id IN (" + marks(productIds) + ") ORDER BY sort_order", row, productIds.toArray())
+                .stream().collect(Collectors.groupingBy(Map.Entry::getKey, Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
+    }
+
+    @Override
+    public void addSize(Long productId, String sizeCode) {
+        jdbcUpdateExecutor.update("INSERT INTO product.product_size (product_id, size_code, sort_order) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", productId, sizeCode, SizeScale.positionOf(sizeCode));
+    }
+
+    @Override
+    public boolean removeSize(Long productId, String sizeCode) {
+        return jdbcUpdateExecutor.update("DELETE FROM product.product_size WHERE product_id = ? AND size_code = ? AND stock_quantity = 0", productId, sizeCode) == 1;
     }
 
     @Override
@@ -176,7 +203,7 @@ public class ProductRepositoryImpl implements ProductRepository {
     public PageResult<Product> searchShop(ShopSearchRequest request, Collection<String> sellers) {
         StringBuilder sql = new StringBuilder(SELECT);
         List<Object> params = new ArrayList<>();
-        addShopConditions(request, sellers, findChosenOptions(request), false, sql, params);
+        addShopConditions(request, sellers, findChosenOptions(request), null, sql, params);
         addPriceLimits(request, sql, params);
         sql.append(switch (request.getSort() == null ? "" : request.getSort()) {
             case "PRICE_LOW" -> " ORDER BY p.price, p.id DESC";
@@ -189,11 +216,14 @@ public class ProductRepositoryImpl implements ProductRepository {
     @Override
     public ShopFiltersResponse findShopFilters(ShopSearchRequest request, Collection<String> sellers) {
         Map<Long, List<Long>> chosen = findChosenOptions(request);
-        List<Filter> filters = findFilters(request, sellers, chosen);
+        List<Filter> filters = new ArrayList<>();
+        filters.addAll(findAudiences(request, sellers, chosen));
+        filters.addAll(findSizeFilter(request, sellers, chosen));
+        filters.addAll(findFilters(request, sellers, chosen));
         StringBuilder sql = new StringBuilder("SELECT MIN(p.price) AS lowest, MAX(p.price) AS highest, MIN(p.currency_code) AS currency, "
                 + "COUNT(DISTINCT p.currency_code) AS currencies" + FROM);
         List<Object> params = new ArrayList<>();
-        addShopConditions(request, sellers, chosen, false, sql, params);
+        addShopConditions(request, sellers, chosen, null, sql, params);
         RowMapper<ShopFiltersResponse> row = (rs, rowNum) -> rs.getInt("currencies") > 1 ? new ShopFiltersResponse(null, null, null, filters)
                 : new ShopFiltersResponse(rs.getBigDecimal("lowest"), rs.getBigDecimal("highest"), rs.getString("currency"), filters);
         return jdbcQueryExecutor.queryForObject(sql.toString(), row, params.toArray());
@@ -204,7 +234,7 @@ public class ProductRepositoryImpl implements ProductRepository {
                 + "a.sort_order AS attribute_order, o.id, o.reference_id, o.name, o.color_hex, o.sort_order, (SELECT COUNT(*)" + FROM
                 + " AND p.id IN (SELECT po.product_id FROM product.product_attribute_option po WHERE po.option_id = o.id)");
         List<Object> params = new ArrayList<>();
-        addShopConditions(request, sellers, chosen, true, sql, params);
+        addShopConditions(request, sellers, chosen, ATTRIBUTE, sql, params);
         addPriceLimits(request, sql, params);
         sql.append(") AS n FROM product.attribute a JOIN product.attribute_option o ON o.attribute_id = a.id "
                 + "WHERE a.active_code = 'ACTV' AND o.active_code = 'ACTV') f WHERE n > 0");
@@ -225,9 +255,10 @@ public class ProductRepositoryImpl implements ProductRepository {
     /**
      * What decides whether customers find a product, apart from the price. Search and filters both use it, so their numbers agree.
      *
-     * @param perAttribute ignore what is chosen in attribute a of the surrounding query, to count what another option of it would give
+     * @param counting the filter whose own choices are ignored, to count what another option of it would give:
+     *                 ATTRIBUTE for attribute a of the surrounding query, AUDIENCE, SIZE, or null for none
      */
-    private static void addShopConditions(ShopSearchRequest request, Collection<String> sellers, Map<Long, List<Long>> chosen, boolean perAttribute,
+    private static void addShopConditions(ShopSearchRequest request, Collection<String> sellers, Map<Long, List<Long>> chosen, String counting,
                                           StringBuilder sql, List<Object> params) {
         sql.append(" AND p.status_code = 'ACTIVE'");
         limitTo(sellers, sql, params);
@@ -244,15 +275,66 @@ public class ProductRepositoryImpl implements ProductRepository {
         if (Boolean.TRUE.equals(request.getInStockOnly())) {
             sql.append(" AND p.stock_quantity > 0");
         }
+        List<String> audiences = chosenBuiltIn(request, AUDIENCE);
+        if (!audiences.isEmpty() && !AUDIENCE.equals(counting)) {
+            // Something for everybody is also for women, and for men.
+            List<String> suitable = Stream.concat(audiences.stream(), Stream.of("UNISEX")).distinct().toList();
+            sql.append(" AND p.audience_code IN (").append(marks(suitable)).append(")");
+            params.addAll(suitable);
+        }
+        List<String> sizes = chosenBuiltIn(request, SIZE);
+        if (!sizes.isEmpty() && !SIZE.equals(counting)) {
+            sql.append(" AND p.id IN (SELECT product_id FROM product.product_size WHERE stock_quantity > 0 AND size_code IN (").append(marks(sizes)).append("))");
+            params.addAll(sizes);
+        }
         chosen.forEach((attributeId, optionIds) -> {
             sql.append(" AND (");
-            if (perAttribute) {
+            if (ATTRIBUTE.equals(counting)) {
                 sql.append("a.id = ? OR ");
                 params.add(attributeId);
             }
             sql.append("p.id IN (SELECT product_id FROM product.product_attribute_option WHERE option_id IN (").append(marks(optionIds)).append(")))");
             params.addAll(optionIds);
         });
+    }
+
+    /** Audience and size are not attributes, but customers choose them in the same list: AUDIENCE-MEN, SIZE-M. */
+    private static List<String> chosenBuiltIn(ShopSearchRequest request, String filter) {
+        return request.getOptionReferenceIds() == null ? List.of()
+                : request.getOptionReferenceIds().stream().filter(o -> o != null && o.startsWith(filter + "-")).map(o -> o.substring(filter.length() + 1)).toList();
+    }
+
+    private List<Filter> findAudiences(ShopSearchRequest request, Collection<String> sellers, Map<Long, List<Long>> chosen) {
+        StringBuilder sql = new StringBuilder("SELECT p.audience_code AS code, COUNT(*) AS n" + FROM + " AND p.audience_code IS NOT NULL");
+        List<Object> params = new ArrayList<>();
+        addShopConditions(request, sellers, chosen, AUDIENCE, sql, params);
+        addPriceLimits(request, sql, params);
+        RowMapper<NamedCount> row = (rs, rowNum) -> new NamedCount(rs.getString("code"), null, rs.getLong("n"));
+        Map<String, Long> counts = jdbcQueryExecutor.queryForList(sql + " GROUP BY p.audience_code", row, params.toArray())
+                .stream().collect(Collectors.toMap(NamedCount::referenceId, NamedCount::count));
+        List<String> picked = chosenBuiltIn(request, AUDIENCE);
+        long unisex = counts.getOrDefault("UNISEX", 0L);
+        List<ShopFiltersResponse.Option> options = Stream.of("WOMEN", "MEN", "UNISEX")
+                .map(code -> new ShopFiltersResponse.Option(AUDIENCE + "-" + code, AUDIENCES.get(code), null,
+                        "UNISEX".equals(code) ? unisex : counts.getOrDefault(code, 0L) + unisex))
+                .filter(o -> o.count() > 0 || picked.contains(o.referenceId().substring(AUDIENCE.length() + 1))).toList();
+        // With products for one group only, there is nothing to choose.
+        return counts.size() < 2 && picked.isEmpty() ? List.of() : List.of(new Filter(AUDIENCE, "Made for", options));
+    }
+
+    private List<Filter> findSizeFilter(ShopSearchRequest request, Collection<String> sellers, Map<Long, List<Long>> chosen) {
+        StringBuilder sql = new StringBuilder("SELECT s.size_code AS code, COUNT(*) AS n FROM product.product_size s WHERE s.stock_quantity > 0 AND s.product_id IN (SELECT p.id" + FROM);
+        List<Object> params = new ArrayList<>();
+        addShopConditions(request, sellers, chosen, SIZE, sql, params);
+        addPriceLimits(request, sql, params);
+        RowMapper<NamedCount> row = (rs, rowNum) -> new NamedCount(rs.getString("code"), null, rs.getLong("n"));
+        Map<String, Long> counts = jdbcQueryExecutor.queryForList(sql + ") GROUP BY s.size_code", row, params.toArray())
+                .stream().collect(Collectors.toMap(NamedCount::referenceId, NamedCount::count));
+        List<String> picked = chosenBuiltIn(request, SIZE);
+        List<ShopFiltersResponse.Option> options = Stream.of(SizeScale.values()).flatMap(scale -> scale.sizes().stream()).distinct()
+                .filter(code -> counts.containsKey(code) || picked.contains(code))
+                .map(code -> new ShopFiltersResponse.Option(SIZE + "-" + code, "ONE".equals(code) ? "One size" : code, null, counts.getOrDefault(code, 0L))).toList();
+        return options.isEmpty() ? List.of() : List.of(new Filter(SIZE, "Size", options));
     }
 
     private static void addPriceLimits(ShopSearchRequest request, StringBuilder sql, List<Object> params) {
@@ -291,29 +373,44 @@ public class ProductRepositoryImpl implements ProductRepository {
         return jdbcQueryExecutor.queryForList(sql.toString(), ROW_MAPPER, params.toArray());
     }
 
+    private record Shelf(NamedCount own, NamedCount top, String topAudience, String audience, long count) {
+    }
+
     @Override
     public List<ShopCategoryResponse> findShopCategories(Collection<String> sellers) {
-        StringBuilder sql = new StringBuilder("SELECT c.reference_id, c.name, parent.reference_id AS parent_reference, parent.name AS parent_name, COUNT(*) AS n"
-                + FROM + " AND p.status_code = 'ACTIVE'");
+        StringBuilder sql = new StringBuilder("SELECT c.reference_id, c.name, parent.reference_id AS parent_reference, parent.name AS parent_name, "
+                + "COALESCE(parent.audience_code, c.audience_code) AS top_audience, p.audience_code, COUNT(*) AS n" + FROM + " AND p.status_code = 'ACTIVE'");
         List<Object> params = new ArrayList<>();
         limitTo(sellers, sql, params);
-        sql.append(" GROUP BY c.id, parent.id ORDER BY COALESCE(parent.sort_order, c.sort_order), COALESCE(parent.name, c.name), c.sort_order, c.name");
-        RowMapper<ShopCategoryResponse> row = (rs, rowNum) -> {
-            NamedCount own = new NamedCount(rs.getString("reference_id"), rs.getString("name"), rs.getLong("n"));
+        sql.append(" GROUP BY c.id, parent.id, p.audience_code ORDER BY COALESCE(parent.sort_order, c.sort_order), COALESCE(parent.name, c.name), c.sort_order, c.name");
+        RowMapper<Shelf> row = (rs, rowNum) -> {
+            NamedCount own = new NamedCount(rs.getString("reference_id"), rs.getString("name"), 0);
             String parent = rs.getString("parent_reference");
-            return parent == null ? new ShopCategoryResponse(own.referenceId(), own.name(), own.count(), List.of())
-                    : new ShopCategoryResponse(parent, rs.getString("parent_name"), own.count(), List.of(own));
+            NamedCount top = parent == null ? own : new NamedCount(parent, rs.getString("parent_name"), 0);
+            return new Shelf(own, top, rs.getString("top_audience"), rs.getString("audience_code"), rs.getLong("n"));
         };
-        Map<String, ShopCategoryResponse> tree = new LinkedHashMap<>();
-        jdbcQueryExecutor.queryForList(sql.toString(), row, params.toArray()).forEach(shelf -> tree.merge(shelf.referenceId(), shelf, (x, y) ->
-                new ShopCategoryResponse(x.referenceId(), x.name(), x.count() + y.count(), Stream.concat(x.children().stream(), y.children().stream()).toList())));
-        return List.copyOf(tree.values());
+        List<Shelf> shelves = jdbcQueryExecutor.queryForList(sql.toString(), row, params.toArray());
+        Map<NamedCount, List<Shelf>> tops = shelves.stream().collect(Collectors.groupingBy(Shelf::top, LinkedHashMap::new, Collectors.toList()));
+        return tops.entrySet().stream().map(e -> {
+            String topAudience = e.getValue().getFirst().topAudience();
+            String audience = "WOMEN".equals(topAudience) || "MEN".equals(topAudience) ? topAudience : null;
+            return new ShopCategoryResponse(e.getKey().referenceId(), e.getKey().name(), e.getValue().stream().mapToLong(Shelf::count).sum(),
+                    counted(e.getValue().stream().filter(s -> !s.own().equals(s.top())), Shelf::own), audience,
+                    audience == null ? List.of() : counted(shelves.stream().filter(s -> !s.top().equals(e.getKey()))
+                            .filter(s -> audience.equals(s.audience()) || "UNISEX".equals(s.audience())), Shelf::top));
+        }).toList();
+    }
+
+    /** Adds the products up by category, in the order they come. */
+    private static List<NamedCount> counted(Stream<Shelf> shelves, Function<Shelf, NamedCount> by) {
+        return shelves.collect(Collectors.groupingBy(by, LinkedHashMap::new, Collectors.summingLong(Shelf::count))).entrySet().stream()
+                .map(e -> new NamedCount(e.getKey().referenceId(), e.getKey().name(), e.getValue())).toList();
     }
 
     @Override
     public PageResult<StockMovementResponse> findMovements(Long productId, int page, int size) {
         RowMapper<StockMovementResponse> row = (rs, rowNum) -> new StockMovementResponse(rs.getString("reference_id"), rs.getInt("quantity_change"),
-                rs.getInt("quantity_after"), rs.getString("reason_code"), rs.getString("note"), rs.getTimestamp("created_at").toInstant(), rs.getString("created_by"));
+                rs.getInt("quantity_after"), rs.getString("reason_code"), rs.getString("note"), rs.getTimestamp("created_at").toInstant(), rs.getString("created_by"), rs.getString("size_code"));
         return paginationExecutor.paginate("SELECT * FROM product.stock_movement WHERE product_id = ? ORDER BY id DESC", PageRequest.of(page, size), row, productId);
     }
 

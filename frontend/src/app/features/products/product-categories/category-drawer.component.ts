@@ -5,6 +5,7 @@ import { Attribute, ProductCategory } from '../../../core/models/product.models'
 import { NotificationService } from '../../../core/services/notification.service';
 import { ProductService } from '../../../core/services/product.service';
 import { DrawerComponent } from '../../../shared/components/drawer/drawer.component';
+import { CATEGORY_AUDIENCES, SIZE_SCALES } from '../product-labels';
 
 type Use = 'NONE' | 'OPTIONAL' | 'REQUIRED';
 
@@ -26,7 +27,7 @@ type Use = 'NONE' | 'OPTIONAL' | 'REQUIRED';
         <div class="pair">
           <div class="form-group">
             <label for="categoryParent" class="form-label">Part of</label>
-            <select id="categoryParent" class="form-control form-select" formControlName="parentReferenceId" (change)="parentId.set(form.getRawValue().parentReferenceId)">
+            <select id="categoryParent" class="form-control form-select" formControlName="parentReferenceId" (change)="setParent()">
               <option value="">Nothing, it is a main category</option>
               @for (p of parents(); track p.referenceId) {
                 <option [value]="p.referenceId">{{ p.name }}</option>
@@ -45,6 +46,23 @@ type Use = 'NONE' | 'OPTIONAL' | 'REQUIRED';
         <div class="form-group">
           <label for="categoryDescription" class="form-label">Description</label>
           <textarea id="categoryDescription" class="form-control description" rows="2" maxlength="500" formControlName="description"></textarea>
+        </div>
+
+        <div class="halves">
+          <div class="form-group">
+            <label for="categoryAudience" class="form-label">Who its products are for</label>
+            <select id="categoryAudience" class="form-control form-select" formControlName="audienceCode">
+              @if (parent(); as p) { <option value="">As in {{ p.name }}</option> }
+              @for (a of audiences; track a.value) { <option [value]="a.value">{{ a.label }}</option> }
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="categorySizes" class="form-label">Sizes</label>
+            <select id="categorySizes" class="form-control form-select" formControlName="sizeScaleCode">
+              @if (parent(); as p) { <option value="">As in {{ p.name }}</option> }
+              @for (z of scales; track z.value) { <option [value]="z.value">{{ z.label }}</option> }
+            </select>
+          </div>
         </div>
 
         <section aria-labelledby="detailsHeading">
@@ -103,6 +121,7 @@ type Use = 'NONE' | 'OPTIONAL' | 'REQUIRED';
   styles: [
     `
       .pair { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: var(--space-4); align-items: start; }
+      .halves { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-4); }
       .description { min-height: 60px; }
       .details { margin: var(--space-3) 0; }
       ul.details { padding: 0; list-style: none; border: 1px solid var(--border-default); border-radius: var(--radius-md); }
@@ -125,6 +144,8 @@ export class CategoryDrawerComponent {
   readonly closed = output<void>();
   readonly saved = output<ProductCategory>();
 
+  readonly audiences = CATEGORY_AUDIENCES;
+  readonly scales = SIZE_SCALES;
   readonly saving = signal(false);
   readonly parentId = signal('');
   private readonly uses = signal<Record<string, Use>>({});
@@ -171,6 +192,8 @@ export class CategoryDrawerComponent {
     description: [''],
     parentReferenceId: [''],
     sortOrder: [0],
+    audienceCode: ['NONE'],
+    sizeScaleCode: ['NONE'],
     inUse: [true],
   });
 
@@ -188,6 +211,8 @@ export class CategoryDrawerComponent {
       description: category?.description ?? '',
       parentReferenceId,
       sortOrder: category?.sortOrder ?? nextPosition(this.categories(), null),
+      audienceCode: category?.audienceCode ?? (parentReferenceId ? '' : 'NONE'),
+      sizeScaleCode: category?.sizeScaleCode ?? (parentReferenceId ? '' : 'NONE'),
       inUse: category?.activeCode !== 'INACTV',
     });
     const parentControl = this.form.controls.parentReferenceId;
@@ -195,6 +220,16 @@ export class CategoryDrawerComponent {
     else parentControl.enable();
     this.parentId.set(parentReferenceId);
     this.uses.set(Object.fromEntries((category?.attributes ?? []).map((a) => [a.attributeReferenceId, a.required ? 'REQUIRED' : 'OPTIONAL'])));
+  }
+
+  /** Only a subcategory can follow another one. */
+  setParent(): void {
+    const parent = this.form.getRawValue().parentReferenceId;
+    this.parentId.set(parent);
+    const follows = parent ? '' : 'NONE';
+    for (const control of [this.form.controls.audienceCode, this.form.controls.sizeScaleCode]) {
+      if (control.value === (parent ? 'NONE' : '')) control.setValue(follows);
+    }
   }
 
   nameInvalid(): boolean {

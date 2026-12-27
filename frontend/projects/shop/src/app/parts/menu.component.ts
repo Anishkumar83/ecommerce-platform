@@ -39,6 +39,9 @@ import { PictureComponent } from './product-picture.component';
             @for (child of c.children; track child.referenceId) {
               <li [style.--i]="$index + 1"><a routerLink="/search" [queryParams]="{ category: child.referenceId }"><shop-picture [image]="pictures()[child.referenceId]" [eager]="true" />{{ child.name }}</a></li>
             }
+            @for (r of c.related ?? []; track r.referenceId) {
+              <li [style.--i]="c.children.length + $index + 1"><a routerLink="/search" [queryParams]="{ category: r.referenceId, options: 'AUDIENCE-' + c.audienceCode }"><shop-picture [image]="pictures()[r.referenceId]" [eager]="true" />{{ r.name }}</a></li>
+            }
           </ul>
         }
       }
@@ -74,15 +77,15 @@ export class MenuComponent {
   readonly pictures = signal<Record<string, string | undefined>>({});
   private readonly wanted = computed(() => {
     const c = this.chosen();
-    return c ? [c, ...c.children] : [];
+    return c ? [...[c, ...c.children].map(({ referenceId }) => ({ referenceId, audience: null })), ...(c.related ?? []).map(({ referenceId }) => ({ referenceId, audience: c.audienceCode }))] : [];
   });
 
   constructor() {
     effect(() => {
       const wanted = this.wanted();
       untracked(() => {
-        for (const { referenceId } of wanted) {
-          this.shop.cover(referenceId).subscribe({
+        for (const { referenceId, audience } of wanted) {
+          this.shop.cover(referenceId, audience).subscribe({
             next: (picture) => this.pictures.update((all) => ({ ...all, [referenceId]: picture })),
             error: () => undefined, // The names are what matters here.
           });

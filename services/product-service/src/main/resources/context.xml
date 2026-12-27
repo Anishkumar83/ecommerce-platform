@@ -50,6 +50,7 @@
         <property name="categoryRepository" ref="categoryRepository"/>
         <property name="attributeRepository" ref="attributeRepository"/>
         <property name="attributeService" ref="attributeService"/>
+        <property name="categoryService" ref="categoryService"/>
         <property name="partyClient" ref="partyClient"/>
     </bean>
 

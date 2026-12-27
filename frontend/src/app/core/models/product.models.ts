@@ -26,7 +26,13 @@ export interface Product {
   parentCategoryReferenceId?: string | null;
   parentCategoryName?: string | null;
   details?: ProductDetail[];
+  /** Null when it does not matter, as for a lamp. */
+  audienceCode?: Audience | null;
+  /** Smallest first. Empty for a product without sizes; otherwise their stock adds up to stockQuantity. */
+  sizes?: { sizeCode: string; stockQuantity: number }[];
 }
+
+export type Audience = 'WOMEN' | 'MEN' | 'UNISEX';
 
 /** What a product says about one attribute, such as its fabric. */
 export interface ProductDetail {
@@ -93,6 +99,10 @@ export interface SaveProductRequest {
   lowStockThreshold: number;
   /** Left out: the product keeps the options it has. */
   optionReferenceIds?: string[];
+  /** Asked for where the category leaves it open. Left out: the product keeps what it has. */
+  audienceCode?: Audience;
+  /** Left out: the product keeps the sizes it has. */
+  sizeCodes?: string[];
 }
 
 export interface ProductSearchRequest {
@@ -120,6 +130,12 @@ export interface ProductCategory {
   childCount?: number;
   /** Its own, without those it inherits. */
   attributes?: AttributeLink[];
+  /** Its own settings. Null: as in the main category. */
+  audienceCode?: string | null;
+  sizeScaleCode?: string | null;
+  /** What goes for its products: WOMEN, MEN, CHOOSE, or null when it does not matter. */
+  productAudience?: string | null;
+  productSizes?: string[];
 }
 
 export interface SaveCategoryRequest {
@@ -133,6 +149,9 @@ export interface SaveCategoryRequest {
   parentReferenceId: string | null;
   /** Left out: the category keeps the attributes it has. */
   attributes?: AttributeLink[];
+  /** Empty: as in the main category. Left out: unchanged. */
+  audienceCode?: string;
+  sizeScaleCode?: string;
 }
 
 export interface ProductSeller {
@@ -150,6 +169,7 @@ export interface StockMovement {
   note: string | null;
   createdAt: string;
   createdBy: string;
+  sizeCode?: string | null;
 }
 
 export interface ProductStats {

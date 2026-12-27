@@ -33,7 +33,7 @@ What one customer bought from one seller in one currency. A checkout can make se
 
 ## `order_line`
 
-Products as they were when bought: `product_reference_id`, `product_name`, `sku`, `image_reference_id`, `unit_price`, `quantity`. Never changes.
+Products as they were when bought: `product_reference_id`, `product_name`, `sku`, `image_reference_id`, `unit_price`, `quantity`, `size_code` (null for products without sizes). Never changes.
 
 ## `order_event`
 

@@ -1,5 +1,7 @@
 package com.ecommerce.platform.product.service;
 
+import com.ecommerce.platform.product.domain.ProductRules;
+import com.ecommerce.platform.product.constants.SizeScale;
 import com.ecommerce.platform.product.constants.ReferenceIdPrefix;
 import com.ecommerce.platform.product.domain.Attribute;
 import com.ecommerce.platform.product.domain.Category;
@@ -44,6 +46,12 @@ public class CategoryServiceImpl implements CategoryService {
         category.setName(name);
         category.setDescription(request.getDescription());
         category.setSortOrder(request.getSortOrder() == null ? 0 : request.getSortOrder());
+        if (request.getAudienceCode() != null) {
+            category.setAudienceCode(request.getAudienceCode().isEmpty() ? null : request.getAudienceCode());
+        }
+        if (request.getSizeScaleCode() != null) {
+            category.setSizeScaleCode(request.getSizeScaleCode().isEmpty() ? null : request.getSizeScaleCode());
+        }
         category.setActiveCode(request.getActiveCode() == null ? "ACTV" : request.getActiveCode());
         category.setUpdatedBy(user);
         if (isNew) {
@@ -58,7 +66,24 @@ public class CategoryServiceImpl implements CategoryService {
         if (request.getAttributes() != null) {
             attributeRepository.replaceCategoryAttributes(category.getId(), findAttributes(request.getAttributes(), category.getId()));
         }
+        String audience = rulesFor(category).audience();
+        if ("WOMEN".equals(audience) || "MEN".equals(audience)) {
+            categoryRepository.spreadAudience(category.getId(), audience, user);
+        }
         return list().stream().filter(c -> c.referenceId().equals(category.getReferenceId())).findFirst().orElseThrow();
+    }
+
+    @Override
+    public ProductRules rulesFor(Category category) {
+        Category parent = category.getParentId() == null ? null
+                : categoryRepository.findAll().stream().filter(c -> c.getId().equals(category.getParentId())).findFirst().orElseThrow();
+        return rules(category, parent);
+    }
+
+    private static ProductRules rules(Category category, Category parent) {
+        String audience = category.getAudienceCode() != null || parent == null ? category.getAudienceCode() : parent.getAudienceCode();
+        String scale = category.getSizeScaleCode() != null || parent == null ? category.getSizeScaleCode() : parent.getSizeScaleCode();
+        return new ProductRules("NONE".equals(audience) ? null : audience, scale == null || "NONE".equals(scale) ? null : SizeScale.valueOf(scale));
     }
 
     /** Categories have two levels at most. */
@@ -105,9 +130,11 @@ public class CategoryServiceImpl implements CategoryService {
                         Collectors.mapping(a -> new CategoryAttributeLink(a.attributeReferenceId(), a.required()), Collectors.toList())));
         return categories.stream().map(c -> {
             Category parent = c.getParentId() == null ? null : byId.get(c.getParentId());
+            ProductRules rules = rules(c, parent);
             return new CategoryResponse(c.getReferenceId(), c.getName(), c.getDescription(), c.getSortOrder(), c.getActiveCode(), c.getVersion(),
                     products.getOrDefault(c.getId(), 0L), parent == null ? null : parent.getReferenceId(), parent == null ? null : parent.getName(),
-                    children.getOrDefault(c.getId(), 0L), attributes.getOrDefault(c.getId(), List.of()));
+                    children.getOrDefault(c.getId(), 0L), attributes.getOrDefault(c.getId(), List.of()),
+                    c.getAudienceCode(), c.getSizeScaleCode(), rules.audience(), rules.scale() == null ? List.of() : rules.scale().sizes());
         }).toList();
     }
 }

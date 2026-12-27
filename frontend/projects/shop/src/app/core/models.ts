@@ -20,11 +20,21 @@ export interface Product {
   parentCategoryReferenceId?: string | null;
   parentCategoryName?: string | null;
   details?: ProductDetail[];
+  /** Null when it does not matter, as for a lamp. */
+  audienceCode?: Audience | null;
+  /** Smallest first. Without any, the product comes as it is. */
+  sizes?: ProductSize[];
 }
+export type Audience = 'WOMEN' | 'MEN' | 'UNISEX';
+export interface ProductSize { sizeCode: string; inStock: boolean; onlyLeft: number | null; maxQuantity: number }
+export const AUDIENCES: Record<Audience, string> = { WOMEN: 'Women', MEN: 'Men', UNISEX: 'Women and men' };
+export const sizeName = (code: string) => (code === 'ONE' ? 'One size' : code);
 export interface ProductDetail { attributeReferenceId: string; name: string; options: { referenceId: string; name: string; colorHex: string | null }[] }
 
 /** Two levels at most. The count of a parent includes its children. */
-export interface Category { referenceId: string; name: string; count: number; children: Category[] }
+export interface Category { referenceId: string; name: string; count: number; children: Category[]; audienceCode?: 'WOMEN' | 'MEN' | null; related?: Related[] }
+/** Another main category with something for the same people, such as shoes for men. */
+export interface Related { referenceId: string; name: string; count: number }
 export type Sort = 'NEWEST' | 'PRICE_LOW' | 'PRICE_HIGH';
 export interface ProductFilter { query?: string; categoryReferenceId?: string; inStockOnly?: boolean; optionReferenceIds?: string[]; minPrice?: number; maxPrice?: number }
 export interface ProductSearch extends ProductFilter { sort?: Sort; page?: number; size?: number }
@@ -46,7 +56,7 @@ export interface Address {
 }
 
 export type OrderStatus = 'PLACED' | 'PACKED' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
-export interface OrderLine { productReferenceId: string; productName: string; imageReferenceId: string | null; unitPrice: number; quantity: number }
+export interface OrderLine { productReferenceId: string; productName: string; imageReferenceId: string | null; unitPrice: number; quantity: number; sizeCode?: string | null }
 export interface OrderEvent { statusCode: OrderStatus; note: string | null; createdAt: string }
 export interface Order {
   referenceId: string;

@@ -17,14 +17,15 @@ export class ShopService {
     return this.remember('', { size: 60 });
   }
 
-  /** A few products of one category, for menus and suggestions. */
-  taste(categoryReferenceId: string): Observable<Product[]> {
-    return this.remember(categoryReferenceId, { categoryReferenceId, size: 6 });
+  /** A few products of one category, for menus and suggestions. With an audience, only what suits them. */
+  taste(categoryReferenceId: string, audience?: string | null): Observable<Product[]> {
+    const optionReferenceIds = audience ? ['AUDIENCE-' + audience] : undefined;
+    return this.remember(`${categoryReferenceId} ${audience ?? ''}`, { categoryReferenceId, optionReferenceIds, size: 6 });
   }
 
   /** The picture that stands for a category: the one of its newest product. */
-  cover(categoryReferenceId: string): Observable<string | undefined> {
-    return this.taste(categoryReferenceId).pipe(map((products) => products.find((p) => p.imageReferences.length)?.imageReferences[0]));
+  cover(categoryReferenceId: string, audience?: string | null): Observable<string | undefined> {
+    return this.taste(categoryReferenceId, audience).pipe(map((products) => products.find((p) => p.imageReferences.length)?.imageReferences[0]));
   }
 
   /** What is already known about a product, so its page can open without waiting. */
@@ -86,7 +87,7 @@ export class ShopService {
   }
 
   /** `requestId` names this purchase. Sending it twice buys once. */
-  checkout(requestId: string, address: Address, lines: { productReferenceId: string; quantity: number; expectedPrice: number }[]) {
+  checkout(requestId: string, address: Address, lines: { productReferenceId: string; sizeCode?: string; quantity: number; expectedPrice: number }[]) {
     return this.post<Order[]>('order/checkout', { requestId, address, lines });
   }
 

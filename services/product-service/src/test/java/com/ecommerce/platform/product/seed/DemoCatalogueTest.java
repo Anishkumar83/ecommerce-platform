@@ -1,5 +1,6 @@
 package com.ecommerce.platform.product.seed;
 
+import com.ecommerce.platform.product.constants.SizeScale;
 import com.ecommerce.platform.product.seed.DemoCatalogue.DemoAttribute;
 import com.ecommerce.platform.product.seed.DemoCatalogue.DemoCategory;
 import com.ecommerce.platform.product.seed.DemoCatalogue.DemoLink;
@@ -46,6 +47,15 @@ class DemoCatalogueTest {
                 assertTrue(attributes.get(code).multiple() || options.size() == 1, product.reference() + " has several of " + code);
                 options.forEach(o -> assertEquals(1, attributes.get(code).options().stream().filter(x -> x.code().equals(o)).count(), product.reference() + " " + code + ":" + o));
             });
+            DemoCategory top = category.parent() == null ? category : categories.get(category.parent());
+            assertEquals(top.audience() == null, product.audience() == null, product.reference() + " says who it is for when it should not, or the other way round");
+            assertTrue(top.audience() == null || "CHOOSE".equals(top.audience()) || top.audience().equals(product.audience()), product.reference() + " is for the wrong people");
+            String scale = category.sizes() == null ? top.sizes() : category.sizes();
+            assertEquals(scale == null, product.sizes() == null, product.reference() + " and its sizes");
+            if (scale != null) {
+                assertTrue(SizeScale.valueOf(scale).sizes().containsAll(product.sizes().keySet()), product.reference() + " has unknown sizes");
+                assertEquals(product.stock(), product.sizes().values().stream().mapToInt(Integer::intValue).sum(), product.reference() + " sizes and stock");
+            }
             required.forEach((code, needed) -> assertTrue(!needed || chosen.containsKey(code), product.reference() + " lacks " + code));
         }
     }

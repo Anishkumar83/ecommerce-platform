@@ -41,8 +41,13 @@ import { ProductCardComponent } from '../parts/product-card.component';
         </div>
       </div>
       @if (here(); as c) {
-        @if (c.children.length) {
+        @if (c.children.length && !forSomebody()) {
           <shop-aisle-tiles [category]="c" />
+          @if (c.related?.length) {
+            <nav class="beside" [attr.aria-label]="'More for ' + c.name.toLowerCase()">
+              @for (r of c.related; track r.referenceId) { <a routerLink="/search" [queryParams]="{ category: r.referenceId, options: 'AUDIENCE-' + c.audienceCode }">{{ r.name }}</a> }
+            </nav>
+          }
         } @else if (path().length > 1) {
           <nav class="beside" [attr.aria-label]="'In ' + path()[0].name">
             <a routerLink="/search" [queryParams]="{ category: path()[0].referenceId, page: null }" queryParamsHandling="merge">All {{ path()[0].name.toLowerCase() }}</a>
@@ -183,6 +188,8 @@ export class SearchPage {
   });
   readonly pageNumber = computed(() => Math.max(0, Math.trunc(Number(this.page())) || 0));
   readonly chosenOptions = computed(() => readOptions(this.options()));
+  /** The tiles cannot tell what suits whom, so they step aside when somebody shops for women or for men. */
+  readonly forSomebody = computed(() => this.chosenOptions().some((o) => o.startsWith('AUDIENCE-')));
   readonly lowest = computed(() => readPrice(this.min()));
   readonly highest = computed(() => readPrice(this.max()));
   private readonly priced = computed(() => this.lowest() !== undefined || this.highest() !== undefined);
