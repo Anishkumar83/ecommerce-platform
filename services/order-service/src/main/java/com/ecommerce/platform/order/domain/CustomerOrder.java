@@ -36,6 +36,7 @@ public class CustomerOrder {
     private String postalCode;
     private String countryCode;
     private String trackingNumber;
+    private boolean exchange; // Replaces returned goods. Nothing to pay
     private Long version;
     private Instant createdAt;
     private Instant updatedAt;

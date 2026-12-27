@@ -1,5 +1,7 @@
 package com.ecommerce.platform.order.repository;
 
+import com.ecommerce.platform.order.dto.response.AddressResponse;
+import com.ecommerce.platform.order.dto.response.CustomerSummaryResponse;
 import com.ecommerce.platform.data.jdbc.query.JdbcQueryExecutor;
 import com.ecommerce.platform.data.jdbc.update.JdbcUpdateExecutor;
 import com.ecommerce.platform.data.pagination.PageRequest;
@@ -38,6 +40,9 @@ public class OrderRepositoryImpl implements OrderRepository {
             + "JOIN orders.checkout c ON c.id = o.checkout_id WHERE 1=1";
     private static final String RECENT = " AND o.created_at >= CURRENT_DATE - 29 AND o.status_code <> 'CANCELLED'";
 
+    /** Money of order o that went back, or is about to, because the goods are back. */
+    private static final String PAID_BACK = "COALESCE((SELECT SUM(r.refund_amount) FROM orders.return_request r WHERE r.order_id = o.id AND r.status_code IN ('RECEIVED', 'COMPLETED')), 0)";
+
     private JdbcQueryExecutor jdbcQueryExecutor;
     private JdbcUpdateExecutor jdbcUpdateExecutor;
     private PaginationExecutor paginationExecutor;
@@ -70,6 +75,7 @@ public class OrderRepositoryImpl implements OrderRepository {
             .postalCode(rs.getString("postal_code"))
             .countryCode(rs.getString("country_code"))
             .trackingNumber(rs.getString("tracking_number"))
+            .exchange(rs.getBoolean("exchange"))
             .version(rs.getLong("version"))
             .createdAt(rs.getTimestamp("created_at").toInstant())
             .updatedAt(rs.getTimestamp("updated_at").toInstant())
@@ -105,12 +111,12 @@ public class OrderRepositoryImpl implements OrderRepository {
     public CustomerOrder save(CustomerOrder o, List<OrderLineResponse> lines) {
         jdbcUpdateExecutor.update("INSERT INTO orders.customer_order (reference_id, checkout_id, customer_user_reference_id, customer_login, "
                         + "seller_party_reference_id, seller_name, currency_code, total_amount, payment_method, status_code, recipient_name, phone, "
-                        + "address_line1, address_line2, city, state, postal_code, country_code, created_by, updated_by) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        + "address_line1, address_line2, city, state, postal_code, country_code, created_by, updated_by, exchange) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 o.getReferenceId(), o.getCheckoutId(), o.getCustomerUserReferenceId(), o.getCustomerLogin(),
                 o.getSellerPartyReferenceId(), o.getSellerName(), o.getCurrencyCode(), o.getTotalAmount(), o.getPaymentMethod(), o.getStatusCode(),
                 o.getRecipientName(), o.getPhone(), o.getAddressLine1(), o.getAddressLine2(), o.getCity(), o.getState(), o.getPostalCode(),
-                o.getCountryCode(), o.getUpdatedBy(), o.getUpdatedBy());
+                o.getCountryCode(), o.getUpdatedBy(), o.getUpdatedBy(), o.isExchange());
         CustomerOrder saved = findByReferenceId(o.getReferenceId()).orElseThrow();
         for (OrderLineResponse line : lines) {
             jdbcUpdateExecutor.update("INSERT INTO orders.order_line (order_id, product_reference_id, product_name, sku, image_reference_id, unit_price, quantity, size_code) "
@@ -162,6 +168,10 @@ public class OrderRepositoryImpl implements OrderRepository {
             sql.append(" AND o.status_code = ?");
             params.add(request.getStatusCode());
         }
+        if (request.getCustomerUserReferenceId() != null && !request.getCustomerUserReferenceId().isBlank()) {
+            sql.append(" AND o.customer_user_reference_id = ?");
+            params.add(request.getCustomerUserReferenceId());
+        }
         sql.append(" ORDER BY o.id DESC");
         return paginationExecutor.paginate(sql.toString(), PageRequest.of(request.getPage(), request.getSize()), ORDER, params.toArray());
     }
@@ -172,8 +182,10 @@ public class OrderRepositoryImpl implements OrderRepository {
             return Map.of();
         }
         RowMapper<LineOfOrder> row = (rs, rowNum) -> new LineOfOrder(rs.getLong("order_id"), new OrderLineResponse(rs.getString("product_reference_id"),
-                rs.getString("product_name"), rs.getString("sku"), rs.getString("image_reference_id"), rs.getBigDecimal("unit_price"), rs.getInt("quantity"), rs.getString("size_code")));
-        return jdbcQueryExecutor.queryForList("SELECT * FROM orders.order_line WHERE order_id IN (" + marks(orderIds) + ") ORDER BY id", row, orderIds.toArray())
+                rs.getString("product_name"), rs.getString("sku"), rs.getString("image_reference_id"), rs.getBigDecimal("unit_price"), rs.getInt("quantity"), rs.getString("size_code"), rs.getInt("quantity") - rs.getInt("sent_back")));
+        return jdbcQueryExecutor.queryForList("SELECT l.*, (SELECT COALESCE(SUM(rl.quantity), 0) FROM orders.return_line rl JOIN orders.return_request r ON r.id = rl.return_id "
+                        + "WHERE rl.order_line_id = l.id AND r.status_code NOT IN ('REJECTED', 'CANCELLED')) AS sent_back "
+                        + "FROM orders.order_line l WHERE l.order_id IN (" + marks(orderIds) + ") ORDER BY l.id", row, orderIds.toArray())
                 .stream().collect(Collectors.groupingBy(LineOfOrder::orderId, Collectors.mapping(LineOfOrder::line, Collectors.toList())));
     }
 
@@ -213,14 +225,54 @@ public class OrderRepositoryImpl implements OrderRepository {
                 + " GROUP BY d.day ORDER BY d.day", day, args);
 
         RowMapper<CurrencyTotal> total = (rs, rowNum) -> new CurrencyTotal(rs.getString("currency_code"), rs.getBigDecimal("amount"));
-        List<CurrencyTotal> sales = jdbcQueryExecutor.queryForList("SELECT o.currency_code, SUM(o.total_amount) AS amount FROM orders.customer_order o WHERE 1=1"
+        List<CurrencyTotal> sales = jdbcQueryExecutor.queryForList("SELECT o.currency_code, SUM(o.total_amount - " + PAID_BACK + ") AS amount FROM orders.customer_order o WHERE 1=1"
                 + RECENT + limit + " GROUP BY o.currency_code ORDER BY amount DESC", total, args);
 
         RowMapper<TopProduct> top = (rs, rowNum) -> new TopProduct(rs.getString("product_reference_id"), rs.getString("name"), rs.getLong("units"));
         List<TopProduct> topProducts = jdbcQueryExecutor.queryForList("SELECT l.product_reference_id, MAX(l.product_name) AS name, SUM(l.quantity) AS units "
-                + "FROM orders.order_line l JOIN orders.customer_order o ON o.id = l.order_id WHERE 1=1" + RECENT + limit
+                + "FROM orders.order_line l JOIN orders.customer_order o ON o.id = l.order_id WHERE NOT o.exchange" + RECENT + limit
                 + " GROUP BY l.product_reference_id ORDER BY units DESC, name LIMIT 6", top, args);
-        return new OrderStatsResponse(byStatus, daily, sales, topProducts);
+        RowMapper<Long> waiting = (rs, rowNum) -> rs.getLong("n");
+        long returnsWaiting = jdbcQueryExecutor.queryForObject("SELECT COUNT(*) AS n FROM orders.return_request r JOIN orders.customer_order o ON o.id = r.order_id "
+                + "WHERE r.status_code IN ('REQUESTED', 'RECEIVED')" + limit, waiting, args);
+        return new OrderStatsResponse(byStatus, daily, sales, topProducts, returnsWaiting);
+    }
+
+    private record Spent(String customer, CurrencyTotal total) {
+    }
+
+    @Override
+    public List<CustomerSummaryResponse> findCustomers(Collection<String> customers) {
+        if (customers.isEmpty()) {
+            return List.of();
+        }
+        String among = " o.customer_user_reference_id IN (" + marks(customers) + ")";
+        RowMapper<Spent> money = (rs, rowNum) -> new Spent(rs.getString("customer"), new CurrencyTotal(rs.getString("currency_code"), rs.getBigDecimal("amount")));
+        Map<String, List<CurrencyTotal>> spent = jdbcQueryExecutor.queryForList("SELECT o.customer_user_reference_id AS customer, o.currency_code, SUM(o.total_amount - " + PAID_BACK
+                        + ") AS amount FROM orders.customer_order o WHERE o.status_code <> 'CANCELLED' AND" + among + " GROUP BY 1, 2 ORDER BY 3 DESC", money, customers.toArray())
+                .stream().collect(Collectors.groupingBy(Spent::customer, Collectors.mapping(Spent::total, Collectors.toList())));
+        RowMapper<CustomerSummaryResponse> row = (rs, rowNum) -> new CustomerSummaryResponse(rs.getString("customer_user_reference_id"), rs.getString("customer_login"),
+                rs.getString("recipient_name"), new AddressResponse(rs.getString("recipient_name"), rs.getString("phone"), rs.getString("address_line1"), rs.getString("address_line2"),
+                rs.getString("city"), rs.getString("state"), rs.getString("postal_code"), rs.getString("country_code")),
+                rs.getLong("orders"), rs.getLong("cancelled"), rs.getLong("returns"), spent.getOrDefault(rs.getString("customer_user_reference_id"), List.of()),
+                rs.getTimestamp("first_at").toInstant(), rs.getTimestamp("last_at").toInstant());
+        return jdbcQueryExecutor.queryForList("SELECT latest.*, t.orders, t.cancelled, t.first_at, t.last_at, t.returns FROM (SELECT o.customer_user_reference_id AS customer, MAX(o.id) AS last_id, "
+                + "COUNT(*) FILTER (WHERE o.status_code <> 'CANCELLED' AND NOT o.exchange) AS orders, COUNT(*) FILTER (WHERE o.status_code = 'CANCELLED') AS cancelled, "
+                + "MIN(o.created_at) AS first_at, MAX(o.created_at) AS last_at, "
+                + "SUM((SELECT COUNT(*) FROM orders.return_request r WHERE r.order_id = o.id AND r.status_code <> 'CANCELLED')) AS returns "
+                + "FROM orders.customer_order o WHERE" + among + " GROUP BY 1) t JOIN orders.customer_order latest ON latest.id = t.last_id", row, customers.toArray());
+    }
+
+    @Override
+    public List<String> findBestCustomers(String query, int count) {
+        boolean all = query == null || query.isBlank();
+        // Phone numbers are typed with and without spaces.
+        String pattern = all ? "%" : "%" + query.replaceAll("\\s", "").replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        RowMapper<String> row = (rs, rowNum) -> rs.getString("customer");
+        // Currencies cannot be compared, so the number of orders decides first.
+        return jdbcQueryExecutor.queryForList("SELECT o.customer_user_reference_id AS customer FROM orders.customer_order o WHERE NOT o.exchange " + (all ? "AND o.status_code <> 'CANCELLED' " : "")
+                + "AND (REPLACE(o.recipient_name, ' ', '') ILIKE ? OR REPLACE(o.phone, ' ', '') ILIKE ? OR o.customer_login ILIKE ?) "
+                + "GROUP BY 1 ORDER BY COUNT(*) DESC, SUM(o.total_amount) DESC LIMIT ?", row, pattern, pattern, pattern, count);
     }
 
     private static void limitTo(Collection<String> sellers, StringBuilder sql, List<Object> params) {

@@ -133,6 +133,42 @@
         <property name="sessionService" ref="sessionService"/>
         <property name="auditService" ref="auditService"/>
         <property name="jwtTokenProvider" ref="jwtTokenProvider"/>
+        <property name="mailSender" ref="mailSender"/>
+        <property name="shopUrl" value="${shop.url}"/>
+        <property name="officeUrl" value="${office.url}"/>
+    </bean>
+
+    <bean id="signUpRepository" class="com.ecommerce.platform.identity.repository.SignUpRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+    </bean>
+
+    <bean id="attemptLimiter" class="com.ecommerce.platform.identity.service.AttemptLimiter">
+        <property name="signUpRepository" ref="signUpRepository"/>
+    </bean>
+
+    <bean id="clientAddress" class="com.ecommerce.platform.identity.security.ClientAddress">
+        <property name="trustedProxies" value="${security.trusted-proxies}"/>
+    </bean>
+
+    <bean id="mailSender" class="com.ecommerce.platform.identity.service.MailSenderImpl" init-method="start">
+        <property name="host" value="${mail.host}"/>
+        <property name="port" value="${mail.port}"/>
+        <property name="username" value="${mail.username}"/>
+        <property name="password" value="${mail.password}"/>
+        <property name="from" value="${mail.from}"/>
+        <property name="folder" value="${mail.folder}"/>
+    </bean>
+
+    <bean id="signUpService" class="com.ecommerce.platform.identity.service.SignUpServiceImpl">
+        <property name="signUpRepository" ref="signUpRepository"/>
+        <property name="userRepository" ref="userRepository"/>
+        <property name="userService" ref="userService"/>
+        <property name="passwordService" ref="passwordService"/>
+        <property name="mailSender" ref="mailSender"/>
+        <property name="transactionTemplate" ref="transactionTemplate"/>
+        <property name="shopName" value="${shop.name}"/>
+        <property name="shopUrl" value="${shop.url}"/>
     </bean>
 
     <bean id="dashboardService" class="com.ecommerce.platform.identity.service.DashboardServiceImpl">
@@ -144,7 +180,9 @@
     <!-- ======================================================== -->
 
     <bean id="authController" class="com.ecommerce.platform.identity.controller.AuthController">
-        <property name="userService" ref="userService"/>
+        <property name="signUpService" ref="signUpService"/>
+        <property name="attemptLimiter" ref="attemptLimiter"/>
+        <property name="clientAddress" ref="clientAddress"/>
         <property name="authenticationService" ref="authenticationService"/>
     </bean>
 

@@ -25,7 +25,7 @@ const within = (product: Product, category: Category) => [product.categoryRefere
 
       <ul class="promises wrap" aria-label="How buying works here">
         <li><app-icon name="credit-card" [size]="24" /><span><b>Pay when it arrives</b>No card needed to order.</span></li>
-        <li><app-icon name="undo" [size]="24" /><span><b>Cancel it yourself</b>Any time until the seller has packed it.</span></li>
+        <li><app-icon name="undo" [size]="24" /><span><b>Send it back within 30 days</b>For your money, or another size.</span></li>
         <li><app-icon name="truck" [size]="24" /><span><b>Follow every step</b>From the seller's table to your door.</span></li>
       </ul>
 

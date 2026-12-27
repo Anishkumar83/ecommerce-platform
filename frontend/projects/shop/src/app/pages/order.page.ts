@@ -2,9 +2,10 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { countryName } from '../core/countries';
-import { Order, OrderStatus, problem, sizeName, STATUS_WORDS } from '../core/models';
+import { Order, OrderStatus, problem, Return, sizeName, STATUS_WORDS } from '../core/models';
 import { ShopService } from '../core/shop.service';
 import { MessageComponent } from '../parts/message.component';
+import { SendBackComponent } from '../parts/send-back.component';
 import { ParcelComponent } from '../parts/parcel.component';
 import { PictureComponent } from '../parts/product-picture.component';
 
@@ -12,7 +13,7 @@ const STEPS: OrderStatus[] = ['PLACED', 'PACKED', 'SHIPPED', 'DELIVERED'];
 
 @Component({
   selector: 'shop-order',
-  imports: [CurrencyPipe, DatePipe, RouterLink, MessageComponent, ParcelComponent, PictureComponent],
+  imports: [CurrencyPipe, DatePipe, RouterLink, MessageComponent, ParcelComponent, PictureComponent, SendBackComponent],
   template: `
     @if (missing()) {
       <shop-message title="We could not find this order" text="It may belong to another account."><a routerLink="/orders" class="btn btn-primary btn-lg">Your orders</a></shop-message>
@@ -38,6 +39,21 @@ const STEPS: OrderStatus[] = ['PLACED', 'PACKED', 'SHIPPED', 'DELIVERED'];
         }
         @if (o.trackingNumber) { <p>Tracking number <b class="font-mono">{{ o.trackingNumber }}</b></p> }
         @if (note()) { <div class="notice notice-info">{{ note() }}</div> }
+        @for (r of o.returns ?? []; track r.referenceId) {
+          <section class="back" [class.over]="r.statusCode === 'REJECTED' || r.statusCode === 'CANCELLED'">
+            <div>
+              <h2>{{ backWords(r) }}</h2>
+              <p>@for (l of r.lines; track $index) { {{ $index ? ', ' : '' }}{{ l.quantity > 1 ? l.quantity + ' × ' : '' }}{{ l.productName }}@if (l.newSizeCode) {, {{ size(l.sizeCode!) }} for {{ size(l.newSizeCode) }}} }</p>
+              @if (r.events.at(-1)?.note && r.events.at(-1)?.statusCode !== 'REQUESTED') { <p>The seller says: “{{ r.events.at(-1)!.note }}”</p> }
+              @if (r.replacementOrderReferenceId) { <a class="link" [routerLink]="['/orders', r.replacementOrderReferenceId]">Follow your new size</a> }
+            </div>
+            <div class="side">
+              @if (r.kindCode === 'RETURN' && r.statusCode !== 'REJECTED' && r.statusCode !== 'CANCELLED') { <span class="price">{{ r.refundAmount | currency: o.currencyCode }}</span> }
+              @if (r.statusCode === 'REQUESTED' || r.statusCode === 'APPROVED') { <button type="button" class="link" [disabled]="busy()" (click)="keep(r)">Keep it after all</button> }
+            </div>
+          </section>
+        }
+        @if (sendingBack()) { <shop-send-back [order]="o" (closed)="sendingBack.set(false)" (sent)="sendingBack.set(false); load(id())" /> }
         <div class="two-col">
           <section>
             <ul class="lines">
@@ -49,12 +65,16 @@ const STEPS: OrderStatus[] = ['PLACED', 'PACKED', 'SHIPPED', 'DELIVERED'];
                 </li>
               }
             </ul>
-            <p class="total"><span>{{ o.statusCode === 'CANCELLED' ? 'Nothing to pay' : o.statusCode === 'DELIVERED' ? 'Paid on delivery' : 'To pay on delivery' }}</span>@if (o.statusCode !== 'CANCELLED') {<span class="price">{{ o.totalAmount | currency: o.currencyCode }}</span>}</p>
+            <p class="total"><span>{{ o.exchange ? 'Exchange, nothing to pay' : o.statusCode === 'CANCELLED' ? 'Nothing to pay' : o.statusCode === 'DELIVERED' ? 'Paid on delivery' : 'To pay on delivery' }}</span>@if (o.statusCode !== 'CANCELLED' && !o.exchange) {<span class="price">{{ o.totalAmount | currency: o.currencyCode }}</span>}</p>
           </section>
           <aside>
             <h2>Delivery address</h2>
             <address>{{ o.address.recipientName }}<br />{{ o.address.line1 }}<br />@if (o.address.line2) { {{ o.address.line2 }}<br /> }{{ o.address.postalCode }} {{ o.address.city }}<br />@if (o.address.state) { {{ o.address.state }}<br /> }{{ country(o.address.countryCode) }}<br />{{ o.address.phone }}</address>
-            @if (o.statusCode === 'PLACED') {
+            @if (canSendBack() && !sendingBack()) {
+              <button type="button" class="btn btn-secondary btn-lg" (click)="sendingBack.set(true)">Return or exchange</button>
+              <p>Possible until {{ o.returnableUntil | date: 'd MMMM y' }}.</p>
+            }
+            @if (o.statusCode === 'PLACED' && !o.exchange) {
               @if (asking()) {
                 <p>Cancel this order? This cannot be undone.</p>
                 <div class="ask">
@@ -96,6 +116,9 @@ const STEPS: OrderStatus[] = ['PLACED', 'PACKED', 'SHIPPED', 'DELIVERED'];
       .line a { color: var(--text-primary); font-weight: 550; }
       .total { display: flex; align-items: baseline; justify-content: space-between; max-width: none; padding-top: var(--space-5); }
       .total .price { font: 400 2.3rem/1 var(--font-display); }
+      .back { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-4) var(--space-8); padding: var(--space-6) var(--space-8); border-left: 3px solid var(--color-primary); background: var(--color-primary-light); }
+      .back h2 { margin-bottom: var(--space-2); font-size: 1.6rem; } .back.over { border-color: var(--border-strong); background: var(--bg-inset); }
+      .side { display: grid; justify-items: end; gap: var(--space-2); } .side .price { font: 400 1.8rem/1 var(--font-display); }
       aside { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); padding: var(--space-8); background: var(--bg-inset); }
       aside h2 { font-size: 1.6rem; }
       address { font-style: normal; line-height: 1.65; }
@@ -141,6 +164,37 @@ export class OrderPage {
       next: (order) => this.order.set(order),
       error: (err) => (err.status === 404 ? this.missing.set(true) : this.failed.set(true)),
     });
+  }
+
+  readonly sendingBack = signal(false);
+  readonly canSendBack = computed(() => {
+    const o = this.order();
+    return !!o?.returnableUntil && new Date(o.returnableUntil) > new Date() && o.lines.some((l) => l.returnable);
+  });
+
+  backWords(r: Return): string {
+    const exchange = r.kindCode === 'EXCHANGE';
+    switch (r.statusCode) {
+      case 'REQUESTED': return exchange ? 'You asked for another size' : 'You asked to send this back';
+      case 'APPROVED': return exchange ? 'Your new size is set aside. Send yours back' : 'The seller agrees. Send it back';
+      case 'RECEIVED': return 'It has arrived. Your money is on its way';
+      case 'COMPLETED': return exchange ? 'Exchanged' : 'You got your money back';
+      case 'REJECTED': return exchange ? 'The seller cannot exchange this' : 'The seller cannot take this back';
+      case 'CANCELLED': return 'You decided to keep this';
+    }
+  }
+
+  keep(r: Return): void {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    this.shop.cancelReturn(r.referenceId).subscribe({
+      next: () => this.busy.set(false),
+      error: (err) => {
+        this.busy.set(false);
+        this.error.set(problem(err, 'That did not work. Try again.'));
+      },
+    }).add(() => this.load(this.id()));
   }
 
   cancel(): void {

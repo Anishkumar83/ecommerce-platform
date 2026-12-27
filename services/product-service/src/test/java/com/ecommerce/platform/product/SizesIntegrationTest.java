@@ -195,6 +195,22 @@ class SizesIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void returnedGoodsAreCountedOnceAndApartFromTheirReplacement() throws Exception {
+        String shirt = create("SHIRTS", "null", "[\"M\",\"L\"]");
+        stock(shirt, "L", 2);
+        publish(shirt).andExpect(status().isOk());
+        String take = "{\"sourceReference\":\"RET%s\",\"lines\":[{\"productReferenceId\":\"%s\",\"sizeCode\":\"%s\",\"quantity\":1}]}";
+        call("/stock/reserve", take.formatted(id, shirt, "L"), STAFF).andExpect(status().isOk());
+        call("/stock/return", take.formatted(id, shirt, "M"), SELLER).andExpect(status().isForbidden());
+        for (int i = 0; i < 2; i++) {
+            call("/stock/return", take.formatted(id, shirt, "M"), STAFF).andExpect(status().isOk());
+        }
+        assertEquals("M1 L1 =2", counted(shirt));
+        call("/stock/release", "{\"sourceReference\":\"RET" + id + "\"}", STAFF).andExpect(status().isOk());
+        assertEquals("M1 L2 =3", counted(shirt));
+    }
+
+    @Test
     void stockWithoutASizeHasToBeCountedAgainFirst() throws Exception {
         String shirt = create("SHIRTS", "null", "null");
         stock(shirt, null, 5).andExpect(status().isOk());

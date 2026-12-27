@@ -1,5 +1,7 @@
 package com.ecommerce.platform.identity.controller;
 
+import com.ecommerce.platform.identity.security.ClientAddress;
+import com.ecommerce.platform.identity.service.AttemptLimiter;
 import com.ecommerce.platform.identity.dto.request.ForgotPasswordRequest;
 import com.ecommerce.platform.identity.dto.request.LoginRequest;
 import com.ecommerce.platform.identity.dto.response.LoginResponse;
@@ -17,6 +19,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import static org.mockito.Mockito.mock;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -38,6 +41,8 @@ class AuthControllerTest {
     void setUp() {
         AuthController controller = new AuthController();
         controller.setAuthenticationService(authenticationService);
+        controller.setAttemptLimiter(mock(AttemptLimiter.class));
+        controller.setClientAddress(new ClientAddress());
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();

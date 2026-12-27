@@ -1,5 +1,6 @@
 package com.ecommerce.platform.identity.service;
 
+import com.ecommerce.platform.identity.exception.IdentityException;
 import com.ecommerce.platform.identity.domain.IamPermission;
 import com.ecommerce.platform.identity.domain.IamRefreshToken;
 import com.ecommerce.platform.identity.domain.IamRole;
@@ -49,12 +50,17 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     private SessionService sessionService;
     private AuditService auditService;
     private JwtTokenProvider jwtTokenProvider;
+    private MailSender mailSender;
+    private String shopUrl;
+    private String officeUrl;
 
     private static final int MAX_FAILED_ATTEMPTS = 5;
     private static final long LOCK_DURATION_SECONDS = 900; // 15 mins
+    private static final String LOCKED = "Too many wrong passwords. Wait 15 minutes, or choose a new password.";
 
+    /** A failed sign-in must not roll back: the count of wrong passwords is what locks the account. */
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = IdentityException.class)
     public LoginResponse login(LoginRequest request, String ipAddress, String userAgent) {
         String identifier = request.getUsername().trim().toLowerCase();
         log.info("Processing login request for identifier: {}", identifier);
@@ -76,7 +82,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
             if (auditService != null) {
                 auditService.logLoginAttempt(identifier, ipAddress, userAgent, false, "Account locked until " + user.getLockedUntil());
             }
-            throw new AccountLockedException("Account is locked until " + user.getLockedUntil());
+            throw new AccountLockedException(LOCKED);
         }
 
         // Check active status
@@ -102,7 +108,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                     auditService.logAuthEvent(user.getId(), user.getReferenceId(), "ACCOUNT_LOCKED", "FAILURE",
                             ipAddress, userAgent, "Account locked due to 5 consecutive failed login attempts");
                 }
-                throw new AccountLockedException("Maximum login attempts exceeded. Account is locked for 15 minutes.");
+                throw new AccountLockedException(LOCKED);
             } else {
                 userRepository.incrementFailedLogin(user.getId(), null);
                 log.warn("Invalid password for user {} (failed attempt count: {})", identifier, failedAttempts);
@@ -113,7 +119,16 @@ public class AuthenticationServiceImpl implements AuthenticationService {
             }
         }
 
-        // Login successful
+        return signIn(user, request.getDeviceId(), ipAddress, userAgent);
+    }
+
+    @Override
+    @Transactional
+    public LoginResponse signInConfirmed(String email, String deviceId, String ipAddress, String userAgent) {
+        return signIn(userRepository.findByEmail(email).orElseThrow(), deviceId, ipAddress, userAgent);
+    }
+
+    private LoginResponse signIn(IamUser user, String deviceId, String ipAddress, String userAgent) {
         userRepository.updateLastLogin(user.getId(), Instant.now());
         log.info("User {} successfully authenticated with referenceId: {}", user.getUsername(), user.getReferenceId());
 
@@ -128,14 +143,14 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 .collect(Collectors.toList());
 
         String accessToken = jwtTokenProvider.generateAccessToken(user.getUsername(), user.getReferenceId(), roles, permissions);
-        String refreshToken = tokenService.createRefreshToken(user.getId(), request.getDeviceId(), ipAddress);
+        String refreshToken = tokenService.createRefreshToken(user.getId(), deviceId, ipAddress);
 
         if (sessionService != null) {
             sessionService.createSession(user.getId(), ipAddress, userAgent);
         }
 
         if (auditService != null) {
-            auditService.logLoginAttempt(identifier, ipAddress, userAgent, true, null);
+            auditService.logLoginAttempt(user.getUsername(), ipAddress, userAgent, true, null);
             auditService.logAuthEvent(user.getId(), user.getReferenceId(), "LOGIN_SUCCESS", "SUCCESS",
                     ipAddress, userAgent, "User logged in successfully");
         }
@@ -164,8 +179,9 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 .build();
     }
 
+    /** A stolen token ends all sessions and is then refused, so the refusal must not roll that back. */
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = IdentityException.class)
     public LoginResponse refreshToken(RefreshTokenRequest request, String ipAddress, String userAgent) {
         log.info("Processing refresh token request for device: {}", request.getDeviceId());
         String newRawRefreshToken = UUID.randomUUID().toString().replace("-", "") + UUID.randomUUID().toString().replace("-", "");
@@ -289,8 +305,8 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 .build();
     }
 
+    /** Without a transaction of its own: the link has to be saved before the mail is out. */
     @Override
-    @Transactional
     public void forgotPassword(ForgotPasswordRequest request) {
         String identifier = request.getUsernameOrEmail().trim().toLowerCase();
         log.info("Processing forgot password request for identifier: {}", identifier);
@@ -298,7 +314,16 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         if (userOpt.isPresent()) {
             IamUser user = userOpt.get();
             if ("ACTIVE".equalsIgnoreCase(user.getStatusCode()) && ("ACTV".equalsIgnoreCase(user.getActiveCode()) || "Y".equalsIgnoreCase(user.getActiveCode()))) {
-                passwordService.generatePasswordResetToken(user);
+                String token = passwordService.generatePasswordResetToken(user);
+                boolean shops = roleRepository.findRolesByUserId(user.getId()).stream().anyMatch(r -> "CUSTOMER".equals(r.getCode()));
+                String link = (shops ? shopUrl : officeUrl) + "/reset-password?token=" + token;
+                // In the background, because waiting for the mail server would tell a stranger that the account exists.
+                Thread.startVirtualThread(() -> mailSender.send(user.getEmail(), "Choose a new password", """
+                        Open this link to choose a new password. It works once, for 15 minutes.
+
+                        %s
+
+                        If you did not ask for this, ignore this email. Your password stays as it is.""".formatted(link)));
                 log.info("Password reset token generated for user: {}", user.getUsername());
             } else {
                 log.warn("Forgot password requested for inactive user: {}", identifier);
@@ -312,7 +337,13 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     @Transactional
     public void resetPassword(ResetPasswordRequest request) {
         log.info("Processing password reset confirmation");
-        passwordService.resetPassword(request.getResetToken().trim(), request.getNewPassword());
+        Long userId = passwordService.resetPassword(request.getResetToken().trim(), request.getNewPassword());
+        // Whoever had got in with the old password is out, and the right person is not kept waiting by a lock.
+        tokenService.revokeAllUserTokens(userId);
+        if (sessionService != null) {
+            sessionService.revokeAllUserSessions(userId);
+        }
+        userRepository.resetFailedLogin(userId);
         log.info("Password successfully reset via token");
     }
 }

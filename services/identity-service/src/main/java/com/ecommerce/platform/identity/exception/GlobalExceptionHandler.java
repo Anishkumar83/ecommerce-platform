@@ -77,6 +77,21 @@ public class GlobalExceptionHandler extends GlobalExceptionHandlerBase {
                 .body(ApiResponse.error(ex.getErrorCode(), ex.getMessage(), getExecutionId(), getCorrelationId()));
     }
 
+    /** Whatever has no handler of its own: a wrong code, or a mail that could not be sent. */
+    @ExceptionHandler(IdentityException.class)
+    public ResponseEntity<ApiResponse<Void>> handleIdentityException(IdentityException ex) {
+        log.warn("Request refused: {}", ex.getMessage());
+        return ResponseEntity.status("MAIL_FAILED".equals(ex.getErrorCode()) ? HttpStatus.BAD_GATEWAY : HttpStatus.BAD_REQUEST)
+                .body(ApiResponse.error(ex.getErrorCode(), ex.getMessage(), getExecutionId(), getCorrelationId()));
+    }
+
+    @ExceptionHandler(TooManyAttemptsException.class)
+    public ResponseEntity<ApiResponse<Void>> handleTooManyAttempts(TooManyAttemptsException ex) {
+        log.warn("Too many attempts: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .body(ApiResponse.error(ex.getErrorCode(), ex.getMessage(), getExecutionId(), getCorrelationId()));
+    }
+
     @ExceptionHandler(AccountLockedException.class)
     public ResponseEntity<ApiResponse<Void>> handleAccountLocked(AccountLockedException ex) {
         log.warn("Account locked: {}", ex.getMessage());

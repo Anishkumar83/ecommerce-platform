@@ -1,5 +1,6 @@
 package com.ecommerce.platform.order.service;
 
+import com.ecommerce.platform.order.dto.response.CustomerSummaryResponse;
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.order.dto.request.CheckoutRequest;
 import com.ecommerce.platform.order.dto.request.OrderSearchRequest;
@@ -28,4 +29,10 @@ public interface OrderService {
     OrderResponse updateStatus(OrderStatusRequest request);
 
     OrderStatsResponse getStats();
+
+    /** Those of them who have ordered something. */
+    List<CustomerSummaryResponse> getCustomers(List<String> userReferenceIds);
+
+    /** By name, phone number or email. Without a query, the best customers. */
+    List<CustomerSummaryResponse> findCustomers(String query);
 }

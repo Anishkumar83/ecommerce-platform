@@ -67,13 +67,16 @@ Full dictionary: [`workflow-schema.md`](workflow-schema.md). **Gap**: that doc a
 
 Full dictionary: [`product-schema.md`](product-schema.md).
 
-## 3b. Schema: `orders` (4 tables, V2)
+## 3b. Schema: `orders` (7 tables, V3)
 
 | Table | Purpose | Key | Foreign keys | Versioned |
 |---|---|---|---|---|
 | `checkout` | One press of "Place order" | `id` | — | No, guarded by its status |
 | `customer_order` | What one customer bought from one seller | `id` | `checkout_id→checkout` | Yes |
 | `order_line` | Products as they were when bought | `id` | `order_id→customer_order` | No |
+| `return_request` | Goods a customer sends back | `id` | `order_id→customer_order`, `replacement_order_id→customer_order` | Yes |
+| `return_line` | Which order lines, and the new size | `return_id, order_line_id` | both | No |
+| `return_event` | Append-only return history | `id` | `return_id→return_request` | No |
 | `order_event` | Append-only order history | `id` | `order_id→customer_order` | No |
 
 Full dictionary: [`order-schema.md`](order-schema.md).

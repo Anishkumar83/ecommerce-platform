@@ -14,6 +14,8 @@ export const routes: Routes = [
   { path: 'cart', title: 'Your bag', loadComponent: () => import('./pages/cart.page').then((m) => m.CartPage) },
   { path: 'checkout', title: 'Checkout', canActivate: [signedIn], loadComponent: () => import('./pages/checkout.page').then((m) => m.CheckoutPage) },
   { path: 'sign-in', title: 'Sign in', loadComponent: () => import('./pages/sign-in.page').then((m) => m.SignInPage) },
+  { path: 'forgot-password', title: 'Forgot your password?', loadComponent: () => import('./pages/password.page').then((m) => m.PasswordPage) },
+  { path: 'reset-password', title: 'New password', loadComponent: () => import('./pages/password.page').then((m) => m.PasswordPage) },
   { path: 'orders', title: 'Your orders', canActivate: [signedIn], loadComponent: () => import('./pages/orders.page').then((m) => m.OrdersPage) },
   { path: 'orders/:id', title: 'Your order', canActivate: [signedIn], loadComponent: () => import('./pages/order.page').then((m) => m.OrderPage) },
   { path: '**', title: 'Page not found', loadComponent: () => import('./pages/not-found.page').then((m) => m.NotFoundPage) },

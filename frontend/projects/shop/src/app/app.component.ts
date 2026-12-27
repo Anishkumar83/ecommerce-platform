@@ -66,7 +66,7 @@ import { SearchPanelComponent } from './parts/search-panel.component';
     <main id="main" tabindex="-1"><div [class.wrap]="!home()"><router-outlet /></div></main>
     <footer>
       <div class="wrap">
-        <p class="promise">You pay when it arrives. Until the seller has packed it, you can cancel it yourself.</p>
+        <p class="promise">You pay when it arrives. If it does not fit, send it back within 30 days.</p>
         <nav aria-label="More">
           <div>@for (c of categories(); track c.referenceId) { <a routerLink="/search" [queryParams]="{ category: c.referenceId }">{{ c.name }}</a> }</div>
           <div><a routerLink="/orders">Your orders</a><a routerLink="/saved">Saved</a><a routerLink="/cart">Your bag</a>@if (account.signedIn()) { <button type="button" (click)="signOut()">Sign out</button> }</div>

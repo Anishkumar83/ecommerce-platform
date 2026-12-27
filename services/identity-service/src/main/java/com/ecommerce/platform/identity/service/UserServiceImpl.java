@@ -5,7 +5,6 @@ import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.identity.constants.ReferenceIdPrefix;
 import com.ecommerce.platform.identity.domain.IamRole;
 import com.ecommerce.platform.identity.domain.IamUser;
-import com.ecommerce.platform.identity.dto.request.RegisterCustomerRequest;
 import com.ecommerce.platform.identity.dto.request.AssignUserRoleRequest;
 import com.ecommerce.platform.identity.dto.request.CreateUserRequest;
 import com.ecommerce.platform.identity.dto.request.GetUserRolesRequest;
@@ -45,8 +44,12 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public UserResponse createUser(CreateUserRequest request) {
-        String username = request.getUsername().trim().toLowerCase();
-        String email = request.getEmail().trim().toLowerCase();
+        passwordService.validatePasswordPolicy(request.getPassword());
+        return create(request.getUsername().trim().toLowerCase(), request.getEmail().trim().toLowerCase(),
+                passwordService.hashPassword(request.getPassword()), request.isEmailVerified());
+    }
+
+    private UserResponse create(String username, String email, String passwordHash, boolean emailVerified) {
         log.info("Creating user: username={}, email={}", username, email);
 
         if (userRepository.existsByUsername(username)) {
@@ -58,9 +61,6 @@ public class UserServiceImpl implements UserService {
             throw new ResourceAlreadyExistsException("User", "email", email);
         }
 
-        passwordService.validatePasswordPolicy(request.getPassword());
-        String passwordHash = passwordService.hashPassword(request.getPassword());
-
         IamUser user = IamUser.builder()
                 .referenceId(ReferenceIdGenerator.generate(ReferenceIdPrefix.USER))
                 .username(username)
@@ -68,7 +68,7 @@ public class UserServiceImpl implements UserService {
                 .passwordHash(passwordHash)
                 .statusCode("ACTIVE")
                 .activeCode("ACTV")
-                .emailVerified(request.isEmailVerified())
+                .emailVerified(emailVerified)
                 .failedLoginCount(0)
                 .version(0L)
                 .createdAt(Instant.now())
@@ -98,7 +98,8 @@ public class UserServiceImpl implements UserService {
                 pageRequest,
                 request.getSearchText(),
                 request.getStatusCode(),
-                request.getActiveCode()
+                request.getActiveCode(),
+                request.getRoleCode()
         );
 
         return users.map(user -> {
@@ -185,12 +186,8 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public void registerCustomer(RegisterCustomerRequest request) {
-        UserResponse created = createUser(CreateUserRequest.builder()
-                .username(request.getEmail())
-                .email(request.getEmail())
-                .password(request.getPassword())
-                .build());
+    public void registerCustomer(String confirmedEmail, String passwordHash) {
+        UserResponse created = create(confirmedEmail, confirmedEmail, passwordHash, true);
         IamUser user = userRepository.findByReferenceId(created.getReferenceId()).orElseThrow();
         IamRole customer = roleRepository.findByCode("CUSTOMER")
                 .orElseThrow(() -> new IllegalStateException("The CUSTOMER role is missing"));

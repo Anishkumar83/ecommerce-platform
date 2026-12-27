@@ -102,6 +102,7 @@ export interface UserSearchRequest {
   searchText?: string;
   statusCode?: string;
   activeCode?: string;
+  roleCode?: string;
   page?: number;
   size?: number;
   sortBy?: string;

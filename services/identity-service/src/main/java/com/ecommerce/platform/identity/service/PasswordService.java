@@ -9,5 +9,6 @@ public interface PasswordService {
     void checkPasswordHistory(Long userId, String rawPassword);
     void recordPasswordHistory(Long userId, String encodedPassword);
     String generatePasswordResetToken(IamUser user);
-    void resetPassword(String rawResetToken, String newPassword);
+    /** Returns the id of the user. */
+    Long resetPassword(String rawResetToken, String newPassword);
 }

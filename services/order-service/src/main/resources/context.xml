@@ -29,14 +29,30 @@
         <property name="transactionTemplate" ref="transactionTemplate"/>
     </bean>
 
+    <bean id="returnRepository" class="com.ecommerce.platform.order.repository.ReturnRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+        <property name="paginationExecutor" ref="paginationExecutor"/>
+    </bean>
+
+    <bean id="returnService" class="com.ecommerce.platform.order.service.ReturnServiceImpl">
+        <property name="orderRepository" ref="orderRepository"/>
+        <property name="returnRepository" ref="returnRepository"/>
+        <property name="productClient" ref="productClient"/>
+        <property name="partyClient" ref="partyClient"/>
+        <property name="transactionTemplate" ref="transactionTemplate"/>
+    </bean>
+
     <bean id="orderService" class="com.ecommerce.platform.order.service.OrderServiceImpl">
         <property name="orderRepository" ref="orderRepository"/>
         <property name="checkoutService" ref="checkoutService"/>
         <property name="partyClient" ref="partyClient"/>
         <property name="transactionTemplate" ref="transactionTemplate"/>
+        <property name="returnService" ref="returnService"/>
     </bean>
 
     <bean id="orderController" class="com.ecommerce.platform.order.controller.OrderController">
         <property name="orderService" ref="orderService"/>
+        <property name="returnService" ref="returnService"/>
     </bean>
 </beans>

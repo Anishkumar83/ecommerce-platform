@@ -56,7 +56,7 @@ export interface Address {
 }
 
 export type OrderStatus = 'PLACED' | 'PACKED' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
-export interface OrderLine { productReferenceId: string; productName: string; imageReferenceId: string | null; unitPrice: number; quantity: number; sizeCode?: string | null }
+export interface OrderLine { productReferenceId: string; productName: string; imageReferenceId: string | null; unitPrice: number; quantity: number; sizeCode?: string | null; /** Units that are not part of a return yet. */ returnable?: number }
 export interface OrderEvent { statusCode: OrderStatus; note: string | null; createdAt: string }
 export interface Order {
   referenceId: string;
@@ -69,7 +69,33 @@ export interface Order {
   createdAt: string;
   lines: OrderLine[];
   events: OrderEvent[];
+  /** Replaces something that was sent back, so there is nothing to pay. */
+  exchange?: boolean;
+  returnableUntil?: string | null;
+  returns?: Return[];
 }
+
+export type ReturnStatus = 'REQUESTED' | 'APPROVED' | 'RECEIVED' | 'COMPLETED' | 'REJECTED' | 'CANCELLED';
+export interface Return {
+  referenceId: string;
+  kindCode: 'RETURN' | 'EXCHANGE';
+  statusCode: ReturnStatus;
+  refundAmount: number;
+  replacementOrderReferenceId: string | null;
+  createdAt: string;
+  lines: { productReferenceId: string; productName: string; quantity: number; sizeCode: string | null; newSizeCode: string | null }[];
+  events: { statusCode: ReturnStatus; note: string | null; createdAt: string }[];
+}
+export interface NewReturn {
+  orderReferenceId: string;
+  kindCode: 'RETURN' | 'EXCHANGE';
+  reasonCode: string;
+  note: string | null;
+  lines: { productReferenceId: string; sizeCode: string | null; quantity: number; newSizeCode?: string }[];
+}
+export const RETURN_REASONS: [string, string][] = [
+  ['TOO_SMALL', 'Too small'], ['TOO_BIG', 'Too big'], ['NOT_AS_SHOWN', 'Looks different from the pictures'], ['DAMAGED', 'It arrived damaged'], ['CHANGED_MIND', 'I changed my mind'], ['OTHER', 'Something else'],
+];
 
 export const STATUS_WORDS: Record<OrderStatus, string> = {
   PLACED: 'Order received', PACKED: 'Packed', SHIPPED: 'On its way', DELIVERED: 'Delivered', CANCELLED: 'Cancelled',

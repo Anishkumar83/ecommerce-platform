@@ -230,6 +230,19 @@ export const APPLICATION_CATALOG: Application[] = [
         icon: 'shopping-cart',
         route: '/order/list',
       },
+      {
+        code: 'order-returns',
+        label: 'Returns',
+        icon: 'returns',
+        route: '/order/returns',
+      },
+      {
+        code: 'order-customers',
+        label: 'Customers',
+        icon: 'users',
+        route: '/order/customers',
+        requiredPermission: 'ORDER_ALL',
+      },
     ],
   },
   {

@@ -15,6 +15,7 @@ public class OrderSearchRequest {
     /** Matches the order reference, customer, recipient or seller. */
     private String query;
     private String statusCode;
+    private String customerUserReferenceId;
     private Integer page;
     private Integer size;
 

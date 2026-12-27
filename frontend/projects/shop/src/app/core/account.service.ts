@@ -26,8 +26,22 @@ export class AccountService {
     return this.start('login', { username: email, password });
   }
 
-  register(email: string, password: string): Observable<void> {
-    return this.start('register', { email, password });
+  /** Sends a code to the address. The account follows once the code is confirmed. */
+  register(email: string, password: string): Observable<unknown> {
+    return this.http.post('/api/v1/auth/register', { email, password });
+  }
+
+  confirm(email: string, code: string): Observable<void> {
+    return this.start('register/confirm', { email, code });
+  }
+
+  /** Answers the same whether or not the account exists. */
+  forgotPassword(email: string): Observable<unknown> {
+    return this.http.post('/api/v1/auth/forgot-password', { usernameOrEmail: email });
+  }
+
+  resetPassword(resetToken: string, newPassword: string): Observable<unknown> {
+    return this.http.post('/api/v1/auth/reset-password', { resetToken, newPassword });
   }
 
   private start(path: string, body: object): Observable<void> {
@@ -45,6 +59,12 @@ export class AccountService {
   refresh(): Observable<string> {
     const session = this.session();
     if (!session) return throwError(() => new Error('Not signed in'));
+    // Another tab may have refreshed already. Its token replaced ours, so ours would be refused.
+    const stored = read();
+    if (stored && stored.refreshToken !== session.refreshToken) {
+      this.session.set(stored);
+      return of(stored.accessToken);
+    }
     this.refreshing ??= this.http.post<ApiResponse<SignedIn>>('/api/v1/auth/refresh-token', { refreshToken: session.refreshToken }).pipe(
       tap(({ data }) => this.store({ ...session, accessToken: data.accessToken, refreshToken: data.refreshToken ?? session.refreshToken })),
       map(({ data }) => data.accessToken),

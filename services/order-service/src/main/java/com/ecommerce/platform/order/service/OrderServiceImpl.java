@@ -1,5 +1,10 @@
 package com.ecommerce.platform.order.service;
 
+import java.util.stream.Collectors;
+import java.util.Comparator;
+import java.time.Instant;
+import com.ecommerce.platform.order.dto.response.CustomerSummaryResponse;
+import com.ecommerce.platform.order.dto.response.ReturnResponse;
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.order.client.PartyClient;
 import com.ecommerce.platform.order.constants.OrderStatus;
@@ -33,6 +38,7 @@ public class OrderServiceImpl implements OrderService {
     private OrderRepository orderRepository;
     private CheckoutService checkoutService;
     private PartyClient partyClient;
+    private ReturnService returnService;
     private TransactionTemplate transactionTemplate;
 
     @Override
@@ -55,7 +61,7 @@ public class OrderServiceImpl implements OrderService {
     @Override
     public OrderResponse cancelMine(String referenceId) {
         CustomerOrder order = requireMine(referenceId);
-        if (!"PLACED".equals(order.getStatusCode())) {
+        if (!"PLACED".equals(order.getStatusCode()) || order.isExchange()) {
             throw OrderException.conflict("This order can no longer be cancelled.");
         }
         return change(order, OrderStatus.CANCELLED, null, "Cancelled by the customer", order.getVersion());
@@ -74,8 +80,7 @@ public class OrderServiceImpl implements OrderService {
     @Override
     public OrderResponse updateStatus(OrderStatusRequest request) {
         CustomerOrder order = requireVisible(request.referenceId());
-        OrderStatus now = OrderStatus.valueOf(order.getStatusCode());
-        if (!now.next().contains(request.statusCode())) {
+        if (!nextOf(order).contains(request.statusCode())) {
             throw OrderException.conflict("This order has moved on in the meantime. Reload it and try again.");
         }
         return change(order, request.statusCode(), blankToNull(request.trackingNumber()), blankToNull(request.note()), request.version());
@@ -84,6 +89,17 @@ public class OrderServiceImpl implements OrderService {
     @Override
     public OrderStatsResponse getStats() {
         return orderRepository.stats(visibleSellers());
+    }
+
+    @Override
+    public List<CustomerSummaryResponse> getCustomers(List<String> userReferenceIds) {
+        return orderRepository.findCustomers(userReferenceIds);
+    }
+
+    @Override
+    public List<CustomerSummaryResponse> findCustomers(String query) {
+        List<String> best = orderRepository.findBestCustomers(query, 5);
+        return orderRepository.findCustomers(best).stream().sorted(Comparator.comparing(c -> best.indexOf(c.userReferenceId()))).toList();
     }
 
     private OrderResponse change(CustomerOrder order, OrderStatus status, String trackingNumber, String note, Long version) {
@@ -133,15 +149,26 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private OrderResponse withDetails(CustomerOrder order) {
-        return toResponse(order, linesOf(List.of(order)).get(order.getId()), orderRepository.findEvents(order.getId()));
+        return toResponse(order, linesOf(List.of(order)).get(order.getId()), orderRepository.findEvents(order.getId()),
+                returnService.returnableUntil(order), returnService.findByOrder(order));
+    }
+
+    /** A replacement cannot be cancelled: the customer has sent the goods back already. */
+    private static Set<OrderStatus> nextOf(CustomerOrder order) {
+        return OrderStatus.valueOf(order.getStatusCode()).next().stream().filter(s -> !order.isExchange() || s != OrderStatus.CANCELLED).collect(Collectors.toSet());
     }
 
     private static OrderResponse toResponse(CustomerOrder o, List<OrderLineResponse> lines, List<OrderEventResponse> events) {
+        return toResponse(o, lines, events, null, List.of());
+    }
+
+    private static OrderResponse toResponse(CustomerOrder o, List<OrderLineResponse> lines, List<OrderEventResponse> events, Instant returnableUntil, List<ReturnResponse> returns) {
         return new OrderResponse(o.getReferenceId(), o.getCustomerLogin(), o.getSellerPartyReferenceId(), o.getSellerName(), o.getCurrencyCode(),
-                o.getTotalAmount(), o.getPaymentMethod(), o.getStatusCode(), OrderStatus.valueOf(o.getStatusCode()).next().stream().sorted().toList(),
+                o.getTotalAmount(), o.getPaymentMethod(), o.getStatusCode(), nextOf(o).stream().sorted().toList(),
                 new AddressResponse(o.getRecipientName(), o.getPhone(), o.getAddressLine1(), o.getAddressLine2(), o.getCity(), o.getState(),
                         o.getPostalCode(), o.getCountryCode()),
-                o.getTrackingNumber(), o.getVersion(), o.getCreatedAt(), o.getUpdatedAt(), lines, events);
+                o.getTrackingNumber(), o.getVersion(), o.getCreatedAt(), o.getUpdatedAt(), lines, events, o.isExchange(), returnableUntil, returns,
+                Caller.current().has(ALL_ORDERS) ? o.getCustomerUserReferenceId() : null);
     }
 
     private static String blankToNull(String value) {

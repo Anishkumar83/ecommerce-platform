@@ -25,6 +25,7 @@ import { SkeletonComponent } from '../../../shared/components/skeleton/skeleton.
       <app-dash-hero title="Orders" [summary]="summary()">
         <ng-container actions>
           <a routerLink="/order/list" [queryParams]="{ status: 'PLACED' }" class="btn btn-signal"><app-icon name="package" />Pack new orders</a>
+          @if (stats()?.returnsWaiting; as n) { <a routerLink="/order/returns" class="btn btn-on-dark"><app-icon name="returns" />{{ n === 1 ? '1 return needs you' : n + ' returns need you' }}</a> }
         </ng-container>
         @if (error()) {
           <div role="alert">

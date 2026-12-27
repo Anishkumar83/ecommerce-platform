@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { catchError, map, Observable, of, shareReplay, tap, throwError } from 'rxjs';
-import { Address, ApiResponse, Category, Facets, Order, Page, Product, ProductFilter, ProductSearch } from './models';
+import { Address, ApiResponse, Category, Facets, NewReturn, Order, Page, Product, ProductFilter, ProductSearch, Return } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ShopService {
@@ -97,6 +97,14 @@ export class ShopService {
 
   order(referenceId: string) {
     return this.post<Order>('order/mine/detail', { referenceId });
+  }
+
+  sendBack(request: NewReturn) {
+    return this.post<Return>('order/mine/return/create', request);
+  }
+
+  cancelReturn(referenceId: string) {
+    return this.post<Return>('order/mine/return/cancel', { referenceId });
   }
 
   cancel(referenceId: string) {

@@ -38,3 +38,19 @@ Products as they were when bought: `product_reference_id`, `product_name`, `sku`
 ## `order_event`
 
 Append-only history: `status_code`, `note` (shown to the customer), `created_at`, `created_by`.
+
+## `return_request`
+
+| Column | Type | Notes |
+|---|---|---|
+| `reference_id` | VARCHAR(100) | `RET...`. Also the reference under which product-service holds and counts stock for it |
+| `order_id` | BIGINT | → `customer_order` |
+| `kind_code` | VARCHAR(20) | `RETURN` (money back) or `EXCHANGE` (another size) |
+| `reason_code`, `note` | VARCHAR | `TOO_SMALL`, `TOO_BIG`, `NOT_AS_SHOWN`, `DAMAGED`, `CHANGED_MIND`, `OTHER` |
+| `status_code` | VARCHAR(20) | `REQUESTED`, `APPROVED`, `RECEIVED`, `COMPLETED`, `REJECTED`, `CANCELLED` |
+| `refund_amount` | NUMERIC(14,2) | 0 for an exchange |
+| `stock_held`, `restock_pending` | BOOLEAN | Work that product-service may still have to do |
+| `replacement_order_id` | BIGINT | → `customer_order` |
+| `version` and the created/updated columns | | As everywhere |
+
+`return_line` says which order lines come back (`quantity`, `new_size_code`), `return_event` is the append-only history. `customer_order.exchange` marks orders that replace returned goods.

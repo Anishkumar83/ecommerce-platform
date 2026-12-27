@@ -1,5 +1,6 @@
 package com.ecommerce.platform.order.repository;
 
+import com.ecommerce.platform.order.dto.response.CustomerSummaryResponse;
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.order.domain.Checkout;
 import com.ecommerce.platform.order.domain.CustomerOrder;
@@ -52,4 +53,10 @@ public interface OrderRepository {
     void markReleased(Long orderId);
 
     OrderStatsResponse stats(Collection<String> sellers);
+
+    /** Customers without orders are missing from the answer. */
+    List<CustomerSummaryResponse> findCustomers(Collection<String> customers);
+
+    /** The customers with most orders, among those whose name, phone number or login contains the query if there is one. */
+    List<String> findBestCustomers(String query, int count);
 }

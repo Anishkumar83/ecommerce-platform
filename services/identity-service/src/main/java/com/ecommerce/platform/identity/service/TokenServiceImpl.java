@@ -19,6 +19,8 @@ import java.util.UUID;
 @NoArgsConstructor
 public class TokenServiceImpl implements TokenService {
 
+    private static final long TWO_TABS_SECONDS = 30;
+
     private RefreshTokenRepository refreshTokenRepository;
     private AuditService auditService;
     private long refreshTokenValiditySeconds = 604800; // 7 days
@@ -46,13 +48,18 @@ public class TokenServiceImpl implements TokenService {
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = InvalidTokenException.class)
     public IamRefreshToken validateAndRotateRefreshToken(String rawRefreshToken, String deviceInfo, String ipAddress, String newRawRefreshToken) {
         String tokenHash = TokenHashUtil.hash(rawRefreshToken);
         IamRefreshToken existingToken = refreshTokenRepository.findByTokenHash(tokenHash)
                 .orElseThrow(() -> new InvalidTokenException("Invalid refresh token"));
 
         if (existingToken.isRevoked()) {
+            Instant revokedAt = existingToken.getRevokedAt();
+            if (revokedAt != null && revokedAt.isAfter(Instant.now().minusSeconds(TWO_TABS_SECONDS))) {
+                // Two tabs of one browser refreshing at the same moment look like this. A thief comes later.
+                throw new InvalidTokenException("This token was just replaced by a newer one");
+            }
             log.error("SECURITY ALERT: Refresh token reuse detected for user ID: {}. Revoking all tokens.", existingToken.getUserId());
             refreshTokenRepository.revokeAllUserTokens(existingToken.getUserId());
             if (auditService != null) {

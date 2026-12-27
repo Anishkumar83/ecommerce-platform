@@ -17,6 +17,8 @@ public class UserSearchRequest {
     private String searchText;
     private String statusCode;
     private String activeCode;
+    /** Only people with this role. */
+    private String roleCode;
 
     @Min(value = 0, message = "Page number must be non-negative")
     @Builder.Default

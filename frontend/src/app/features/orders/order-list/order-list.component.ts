@@ -69,7 +69,7 @@ import { ORDER_STATUSES, orderStatus } from '../order-labels';
                 <span class="cell-sub">{{ units(row) }} {{ units(row) === 1 ? 'item' : 'items' }}{{ val.length > 1 ? ', ' + val.length + ' products' : '' }}</span>
               }
               @case ('totalAmount') {
-                <span class="nowrap">{{ val | currency: row.currencyCode }}</span>
+                <span class="nowrap">{{ row.exchange ? 'Exchange' : (val | currency: row.currencyCode) }}</span>
               }
               @case ('statusCode') {
                 <app-status-badge [status]="orderStatus(val).badge" [customLabel]="orderStatus(val).label" />
@@ -104,7 +104,9 @@ export class OrderListComponent implements OnInit {
   readonly pages = signal(0);
   readonly query = signal('');
   readonly status = signal('');
-  readonly hasFilters = computed(() => !!(this.query() || this.status()));
+  /** Set by the link from a customer's page. */
+  readonly customer = signal('');
+  readonly hasFilters = computed(() => !!(this.query() || this.status() || this.customer()));
 
   readonly columns: TableColumn[] = [
     { key: 'customerLogin', label: 'Customer' },
@@ -119,6 +121,7 @@ export class OrderListComponent implements OnInit {
 
   ngOnInit(): void {
     this.status.set(this.route.snapshot.queryParamMap.get('status') ?? '');
+    this.customer.set(this.route.snapshot.queryParamMap.get('customer') ?? '');
     this.load();
   }
 
@@ -127,7 +130,7 @@ export class OrderListComponent implements OnInit {
     this.loading.set(true);
     this.error.set('');
     this.orderService
-      .search({ query: this.query() || undefined, statusCode: this.status() || undefined, page: this.page(), size: this.size() })
+      .search({ query: this.query() || undefined, statusCode: this.status() || undefined, customerUserReferenceId: this.customer() || undefined, page: this.page(), size: this.size() })
       .subscribe({
         next: (res) => {
           if (request !== this.request) return;
@@ -152,6 +155,7 @@ export class OrderListComponent implements OnInit {
   reset(): void {
     this.query.set('');
     this.status.set('');
+    this.customer.set('');
     this.reload();
   }
 

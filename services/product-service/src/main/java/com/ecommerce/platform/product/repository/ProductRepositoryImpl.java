@@ -168,7 +168,7 @@ public class ProductRepositoryImpl implements ProductRepository {
         jdbcQueryExecutor.queryForList("SELECT id FROM product.product WHERE id IN (SELECT product_id FROM product.stock_movement WHERE source_reference = ?) "
                 + "ORDER BY id FOR UPDATE", id, sourceReference);
         RowMapper<TakenUnits> taken = (rs, rowNum) -> new TakenUnits(rs.getLong("product_id"), rs.getString("size_code"), rs.getInt("taken"));
-        return jdbcQueryExecutor.queryForList("SELECT product_id, size_code, -SUM(quantity_change) AS taken FROM product.stock_movement WHERE source_reference = ? "
+        return jdbcQueryExecutor.queryForList("SELECT product_id, size_code, -SUM(quantity_change) AS taken FROM product.stock_movement WHERE source_reference = ? AND reason_code <> 'RETURNED' "
                 + "GROUP BY product_id, size_code HAVING SUM(quantity_change) < 0 ORDER BY product_id, size_code", taken, sourceReference);
     }
 
@@ -191,6 +191,19 @@ public class ProductRepositoryImpl implements ProductRepository {
     @Override
     public boolean removeSize(Long productId, String sizeCode) {
         return jdbcUpdateExecutor.update("DELETE FROM product.product_size WHERE product_id = ? AND size_code = ? AND stock_quantity = 0", productId, sizeCode) == 1;
+    }
+
+    @Override
+    public Map<String, Long> lockByReference(Collection<String> referenceIds) {
+        RowMapper<NamedCount> row = (rs, rowNum) -> new NamedCount(rs.getString("reference_id"), null, rs.getLong("id"));
+        return jdbcQueryExecutor.queryForList("SELECT id, reference_id FROM product.product WHERE reference_id IN (" + marks(referenceIds) + ") ORDER BY id FOR UPDATE",
+                row, referenceIds.toArray()).stream().collect(Collectors.toMap(NamedCount::referenceId, NamedCount::count));
+    }
+
+    @Override
+    public boolean hasReturned(String sourceReference) {
+        RowMapper<Long> row = (rs, rowNum) -> rs.getLong("id");
+        return !jdbcQueryExecutor.queryForList("SELECT id FROM product.stock_movement WHERE source_reference = ? AND reason_code = 'RETURNED' LIMIT 1", row, sourceReference).isEmpty();
     }
 
     @Override

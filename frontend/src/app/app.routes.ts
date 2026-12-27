@@ -290,6 +290,24 @@ export const routes: Routes = [
           {
             path: 'list/:id',
             loadComponent: () => import('./features/orders/order-detail/order-detail.component').then(m => m.OrderDetailComponent)
+          },
+          {
+            path: 'returns',
+            loadComponent: () => import('./features/orders/return-list/return-list.component').then(m => m.ReturnListComponent)
+          },
+          {
+            path: 'returns/:id',
+            loadComponent: () => import('./features/orders/return-detail/return-detail.component').then(m => m.ReturnDetailComponent)
+          },
+          {
+            path: 'customers',
+            canActivate: [permissionGuard('ORDER_ALL'), permissionGuard('USER_READ')],
+            loadComponent: () => import('./features/orders/customer-list/customer-list.component').then(m => m.CustomerListComponent)
+          },
+          {
+            path: 'customers/:id',
+            canActivate: [permissionGuard('ORDER_ALL'), permissionGuard('USER_READ')],
+            loadComponent: () => import('./features/orders/customer-detail/customer-detail.component').then(m => m.CustomerDetailComponent)
           }
         ]
       },

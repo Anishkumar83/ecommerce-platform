@@ -1,5 +1,6 @@
 package com.ecommerce.platform.product.service;
 
+import com.ecommerce.platform.product.dto.request.ReturnStockRequest;
 import java.util.Arrays;
 import com.ecommerce.platform.product.repository.ProductRepository.TakenUnits;
 import com.ecommerce.platform.product.dto.response.ProductSizeResponse;
@@ -102,7 +103,7 @@ public class ShopServiceImpl implements ShopService {
                 if (possible.isEmpty() ? size != null : !possible.contains(size)) {
                     throw ProductException.conflict((size == null ? p.getName() + " now comes in sizes." : p.getName() + " no longer comes in size " + size + ".") + " Remove it from your bag and choose again.");
                 }
-                if (p.getPrice().compareTo(line.expectedPrice()) != 0) {
+                if (line.expectedPrice() != null && p.getPrice().compareTo(line.expectedPrice()) != 0) {
                     throw ProductException.conflict("The price of " + p.getName() + " has changed. Check your bag and try again.");
                 }
                 if (!productRepository.adjustStock(p.getId(), size, -line.quantity(), user)) {
@@ -126,18 +127,40 @@ public class ShopServiceImpl implements ShopService {
             if (request.productReferenceIds() != null && !request.productReferenceIds().contains(productRepository.findReferenceId(id))) {
                 continue;
             }
-            productRepository.adjustStock(id, sizeToReturnTo(taken), taken.units(), user);
+            productRepository.adjustStock(id, sizeToReturnTo(id, taken.sizeCode()), taken.units(), user);
             // Keeps the size it was taken with, so that repeating the call finds nothing left to give back.
             productRepository.addMovement(id, taken.sizeCode(), ReferenceIdGenerator.generate(ReferenceIdPrefix.STOCK_MOVEMENT), taken.units(),
                     "CANCELLED", "Shop order cancelled", user, request.sourceReference());
         }
     }
 
+    @Override
+    @Transactional
+    public void takeBack(ReturnStockRequest request) {
+        List<String> references = request.lines().stream().map(ReturnStockRequest.Line::productReferenceId).distinct().sorted().toList();
+        // The locks come first, so that sending the same return twice at once cannot count it twice.
+        Map<String, Long> ids = productRepository.lockByReference(references);
+        if (productRepository.hasReturned(request.sourceReference())) {
+            return;
+        }
+        String user = Caller.current().subject();
+        for (ReturnStockRequest.Line line : request.lines()) {
+            Long id = ids.get(line.productReferenceId());
+            if (id == null) {
+                continue; // The product is gone altogether, so there is no shelf to put it on.
+            }
+            String size = sizeToReturnTo(id, line.sizeCode());
+            productRepository.adjustStock(id, size, line.quantity(), user);
+            productRepository.addMovement(id, size, ReferenceIdGenerator.generate(ReferenceIdPrefix.STOCK_MOVEMENT), line.quantity(),
+                    "RETURNED", "Sent back by a customer", user, request.sourceReference());
+        }
+    }
+
     /** The seller may have added or dropped sizes since the units were sold. They still have to be counted somewhere. */
-    private String sizeToReturnTo(TakenUnits taken) {
-        List<String> sizes = productRepository.findSizes(List.of(taken.productId())).getOrDefault(taken.productId(), List.of()).stream()
+    private String sizeToReturnTo(Long productId, String sizeCode) {
+        List<String> sizes = productRepository.findSizes(List.of(productId)).getOrDefault(productId, List.of()).stream()
                 .map(ProductSizeResponse::sizeCode).toList();
-        return sizes.isEmpty() ? null : sizes.contains(taken.sizeCode()) ? taken.sizeCode() : sizes.getFirst();
+        return sizes.isEmpty() ? null : sizes.contains(sizeCode) ? sizeCode : sizes.getFirst();
     }
 
     private Map<Long, List<String>> imagesOf(Collection<Product> products) {

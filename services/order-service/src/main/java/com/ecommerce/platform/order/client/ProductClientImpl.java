@@ -42,6 +42,27 @@ public class ProductClientImpl implements ProductClient {
     }
 
     @Override
+    public void hold(String returnReference, List<Goods> goods) {
+        try {
+            post("/stock/reserve", Map.of("sourceReference", returnReference, "lines", goods));
+        } catch (HttpClientErrorException.Conflict ex) {
+            // The end of the sentence is meant for customers with a bag.
+            throw OrderException.conflict(messageOf(ex).replaceAll(" (Check your bag|Remove it from your bag).*", "") + " Reject the exchange, or ask for another size.");
+        } catch (Exception ex) {
+            throw OrderException.unavailable("The new size could not be set aside. Try again in a moment.", ex);
+        }
+    }
+
+    @Override
+    public void takeBack(String returnReference, List<Goods> goods) {
+        try {
+            post("/stock/return", Map.of("sourceReference", returnReference, "lines", goods));
+        } catch (Exception ex) {
+            throw OrderException.unavailable("The returned goods could not be counted.", ex);
+        }
+    }
+
+    @Override
     public void release(String checkoutReference, List<String> productReferences) {
         Map<String, Object> body = new HashMap<>();
         body.put("sourceReference", checkoutReference);

@@ -567,6 +567,11 @@ Schema: `identity`. V1–V12 are described in `services/identity-service/docs/im
 - Adds the `CUSTOMER` role where it is missing, because shoppers now create their own accounts.
 - Adds `ORDER_PLACE` (granted to `CUSTOMER`) and `ORDER_ALL` (granted to `PLATFORM_ADMIN`, `PLATFORM_OPERATOR` and `SUPPORT`).
 
+## V16 — Add Sign-Up Checks
+
+**File:** `V16__add_sign_up_checks.sql`
+- Creates `iam_sign_up` (sign-ups waiting for the code from the email) and `iam_attempt` (how often something was tried in the current time window). Existing accounts are unchanged.
+
 ---
 
 # Product Service — SQL Changelog
@@ -612,3 +617,8 @@ Schema: `orders`.
 
 **File:** `V2__add_order_line_size.sql`
 - `order_line` gets `size_code`. Null for existing orders.
+
+## V3 — Add Returns
+
+**File:** `V3__add_returns.sql`
+- Creates `return_request`, `return_line` and `return_event`. `customer_order` gets `exchange`, false for existing orders.

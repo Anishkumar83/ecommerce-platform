@@ -1,5 +1,6 @@
 package com.ecommerce.platform.product.controller;
 
+import com.ecommerce.platform.product.dto.request.ReturnStockRequest;
 import com.ecommerce.platform.product.dto.request.AdjustStockRequest;
 import com.ecommerce.platform.product.dto.request.CategoryReferenceRequest;
 import com.ecommerce.platform.product.dto.request.ProductImageRequest;
@@ -124,7 +125,7 @@ public class ProductController {
         return ApiResponse.success(productService.makeMainImage(request), "Main picture changed");
     }
 
-    /** For order-service. Sellers cannot call these two: they lack PRODUCT_ALL. */
+    /** For order-service. Sellers cannot call these three: they lack PRODUCT_ALL. */
     @PostMapping("/stock/reserve")
     @RequiresPermission({"PRODUCT_WRITE", "PRODUCT_ALL"})
     public ApiResponse<List<ReservedLineResponse>> stockReserve(@Valid @RequestBody ReserveStockRequest request) {
@@ -136,6 +137,13 @@ public class ProductController {
     public ApiResponse<Void> stockRelease(@Valid @RequestBody ReleaseStockRequest request) {
         shopService.release(request);
         return ApiResponse.success(null, "Stock released");
+    }
+
+    @PostMapping("/stock/return")
+    @RequiresPermission({"PRODUCT_WRITE", "PRODUCT_ALL"})
+    public ApiResponse<Void> stockReturn(@Valid @RequestBody ReturnStockRequest request) {
+        shopService.takeBack(request);
+        return ApiResponse.success(null, "Returned goods are in stock");
     }
 
     @PostMapping("/category/save")

@@ -91,7 +91,7 @@ import { QuantityComponent } from '../parts/quantity.component';
               }
               <details class="fold" open><summary>Who sends it<app-icon name="plus" [size]="18" /></summary><p>{{ p.sellerName }} packs it and hands it to the carrier. You get the tracking number as soon as it leaves.</p></details>
               <details class="fold"><summary>How you pay<app-icon name="plus" [size]="18" /></summary><p>When it arrives, to the carrier. You do not enter a card here.</p></details>
-              <details class="fold"><summary>If you change your mind<app-icon name="plus" [size]="18" /></summary><p>Open the order and cancel it. That works until the seller has packed it.</p></details>
+              <details class="fold"><summary>If you change your mind<app-icon name="plus" [size]="18" /></summary><p>Cancel the order yourself until the seller has packed it. After it has arrived, you have 30 days to send it back, for your money or for another size.</p></details>
             </div>
           </div>
         </div>

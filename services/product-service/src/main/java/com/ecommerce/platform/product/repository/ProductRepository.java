@@ -55,6 +55,12 @@ public interface ProductRepository {
     /** False when it still has stock. */
     boolean removeSize(Long productId, String sizeCode);
 
+    /** Ids by reference. Locks these products until the transaction ends. */
+    Map<String, Long> lockByReference(Collection<String> referenceIds);
+
+    /** Whether goods of this return have been counted already. */
+    boolean hasReturned(String sourceReference);
+
     String findReferenceId(Long productId);
 
     /** Products on sale from these sellers. */

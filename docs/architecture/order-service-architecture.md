@@ -16,12 +16,32 @@ If step 2 or 3 fails, the checkout moves to `UNDOING`, the stock is released, an
 
 | Permission | Allows |
 |---|---|
-| `ORDER_PLACE` | Customers: `/checkout`, `/mine`, `/mine/detail`, `/mine/cancel`, always limited to their own orders |
-| `ORDER_READ` | Back office: `/search`, `/detail`, `/stats` |
-| `ORDER_WRITE` | Back office: `/status` |
+| `ORDER_PLACE` | Customers: `/checkout`, `/mine`, `/mine/detail`, `/mine/cancel`, `/mine/return/create`, `/mine/return/cancel`, always limited to their own orders |
+| `ORDER_READ` | Back office: `/search`, `/detail`, `/stats`, `/return/search`, `/return/detail` |
+| `ORDER_WRITE` | Back office: `/status`, `/return/status` |
 | `ORDER_ALL` | Staff: orders of every seller. Without it, only those of sellers the login is linked to in party-service |
 
 All `POST` under `/api/v1/order`. Somebody else's order answers 404.
+
+## Returns and exchanges
+
+Within 30 days of delivery, customers send goods back for their money or for another size. A unit can be part of one open return only; the order row is locked while a return is created.
+
+| Step | Return | Exchange |
+|---|---|---|
+| `REQUESTED` | | |
+| `APPROVED` | The customer sends it | product-service holds the new size, under the reference of the return |
+| `RECEIVED` | Goods are back, money is due | skipped |
+| `COMPLETED` | The seller has paid the customer | Goods are back, and a new order with a total of 0 brings the new size |
+
+- `REJECTED` needs a reason. The customer can cancel until the goods are back.
+- Holding stock spans two databases, so `stock_held` is saved before the stock is taken, and `restock_pending` before goods are counted. A job runs every minute and finishes whatever is still marked.
+- The lines of a replacement keep the price that was paid, so it can be sent back for money too. A replacement cannot be cancelled.
+- The shop does not move money. `COMPLETED` only records that the seller has.
+
+## Customers
+
+`/customer/summary` and `/customer/search` say what the orders tell about people, across all sellers, so they need `ORDER_ALL`. The accounts themselves are in identity-service; the back office puts both together.
 
 ## Rules
 
@@ -31,4 +51,4 @@ All `POST` under `/api/v1/order`. Somebody else's order answers 404.
 
 ## Not included
 
-Online payment, returns and refunds, delivery costs and taxes, emails to customers, and splitting one order over several parcels.
+Online payment and refunds, return labels, delivery costs and taxes, emails to customers, and splitting one order over several parcels.

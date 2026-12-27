@@ -1,5 +1,6 @@
 package com.ecommerce.platform.product.service;
 
+import com.ecommerce.platform.product.dto.request.ReturnStockRequest;
 import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.product.domain.ProductImage;
 import com.ecommerce.platform.product.dto.request.ReleaseStockRequest;
@@ -34,4 +35,7 @@ public interface ShopService {
 
     /** Gives back what a checkout took. Doing it twice changes nothing. */
     void release(ReleaseStockRequest request);
+
+    /** Puts goods that customers sent back on the shelf again. Safe to repeat. */
+    void takeBack(ReturnStockRequest request);
 }

@@ -100,7 +100,8 @@ Endpoints are protected by Spring Security method security:
 | Endpoint Path | Required Authority | Description |
 | :--- | :--- | :--- |
 | `POST /api/v1/auth/login` | *Public* | Authenticates credentials. |
-| `POST /api/v1/auth/register` | *Public* | Creates a `CUSTOMER` account and signs it in. No other role can be asked for. |
+| `POST /api/v1/auth/register` | *Public* | Sends a six-digit code to the address. Answers the same if it already has an account. |
+| `POST /api/v1/auth/register/confirm` | *Public* | Creates a `CUSTOMER` account with the right code and signs it in. |
 | `POST /api/v1/auth/refresh-token` | *Public* | Refreshes access token. |
 | `POST /api/v1/auth/forgot-password` | *Public* | Generates reset token. |
 | `POST /api/v1/auth/reset-password` | *Public* | Updates password via reset token. |
@@ -114,3 +115,18 @@ Endpoints are protected by Spring Security method security:
 | `POST /api/v1/roles/**` | `PLATFORM_ADMIN` | Full role lifecycle management. |
 | `POST /api/v1/permissions/**` | `PLATFORM_ADMIN` | Full permission lifecycle management. |
 | `POST /api/v1/sessions/**` | Self or `PLATFORM_ADMIN` | Session inspection and remote revocation. |
+
+## Attempt limits
+
+`AttemptLimiter` counts in `iam_attempt`, so the limits hold across instances. Keys are hashed. Over the limit, the answer is 429 with the time to wait.
+
+| What | Limit |
+|---|---|
+| Sign-up | 20 an hour per network address, 5 an hour per email |
+| Codes and reset links entered | 40 in 15 minutes per network address; a sign-up code allows 5 tries and lasts 15 minutes |
+| Sign-in | 100 in 5 minutes per network address; an account locks for 15 minutes after 5 wrong passwords |
+| Forgotten password | 20 an hour per network address, 3 an hour per account |
+
+The network address is the one that connects. `X-Forwarded-For` only counts when it comes from an address in `TRUSTED_PROXIES`; set that when a proxy is in front, or everybody shares one limit.
+
+A failed sign-in throws, and still has to be counted. `login` and `refreshToken` therefore use `noRollbackFor`; without it the count is rolled back and no account ever locks.

@@ -103,7 +103,7 @@ public class CheckoutServiceImpl implements CheckoutService {
                     .countryCode(address.countryCode())
                     .updatedBy(caller.subject())
                     .build(), lines.stream()
-                    .map(l -> new OrderLineResponse(l.productReferenceId(), l.name(), l.sku(), l.imageReferenceId(), l.price(), l.quantity(), l.sizeCode())).toList());
+                    .map(l -> new OrderLineResponse(l.productReferenceId(), l.name(), l.sku(), l.imageReferenceId(), l.price(), l.quantity(), l.sizeCode(), l.quantity())).toList());
             orderRepository.addEvent(order.getId(), "PLACED", null, caller.subject());
             orders.add(order);
         }

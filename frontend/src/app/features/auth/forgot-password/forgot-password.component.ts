@@ -10,18 +10,17 @@ import { AuthFrameComponent } from '../auth-frame/auth-frame.component';
   imports: [ReactiveFormsModule, RouterModule, AuthFrameComponent],
   template: `
     @if (submitted()) {
-      <app-auth-frame title="Request received">
+      <app-auth-frame title="Check your email">
         <div class="auth-form">
           <p role="status">
             If an active account matches <strong>{{ form.value.usernameOrEmail }}</strong
-            >, a reset token has been created for it. Enter the token to choose a new password.
+            >, a link to choose a new password is on its way to its email address. It works for 15 minutes.
           </p>
-          <a routerLink="/reset-password" class="btn btn-primary btn-lg">Enter reset token</a>
-          <a routerLink="/login" class="btn btn-ghost">Back to sign in</a>
+          <a routerLink="/login" class="btn btn-primary btn-lg">Back to sign in</a>
         </div>
       </app-auth-frame>
     } @else {
-      <app-auth-frame title="Forgot your password?" subtitle="Tell us which account it is and we will create a reset token.">
+      <app-auth-frame title="Forgot your password?" subtitle="Tell us which account it is, and we send you a link.">
         <form class="auth-form" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
           @if (errorMessage()) {
             <div class="notice notice-danger" role="alert">{{ errorMessage() }}</div>
@@ -46,7 +45,7 @@ import { AuthFrameComponent } from '../auth-frame/auth-frame.component';
             @if (loading()) {
               <span class="spinner"></span>
             }
-            Request reset token
+            Send me the link
           </button>
           <a routerLink="/login" class="btn btn-ghost">Back to sign in</a>
         </form>

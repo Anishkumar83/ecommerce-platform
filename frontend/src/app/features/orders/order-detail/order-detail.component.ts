@@ -11,7 +11,7 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
 import { SkeletonComponent } from '../../../shared/components/skeleton/skeleton.component';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
 import { ProductThumbComponent } from '../../products/product-thumb.component';
-import { orderStatus } from '../order-labels';
+import { orderStatus, returnReason, returnStatus } from '../order-labels';
 
 const STEPS: OrderStatus[] = ['PLACED', 'PACKED', 'SHIPPED', 'DELIVERED'];
 import { sizeLabel } from '../../products/product-labels';
@@ -66,8 +66,21 @@ import { sizeLabel } from '../../products/product-labels';
                   </li>
                 }
               </ul>
-              <div class="panel-foot total"><span>To collect on delivery</span><b>{{ o.totalAmount | currency: o.currencyCode }}</b></div>
+              <div class="panel-foot total"><span>{{ o.exchange ? 'Replaces what the customer sent back. Nothing to collect.' : 'To collect on delivery' }}</span>@if (!o.exchange) { <b>{{ o.totalAmount | currency: o.currencyCode }}</b> }</div>
             </section>
+            @if (o.returns?.length) {
+              <section class="panel">
+                <div class="panel-head"><h2>Returns</h2></div>
+                <div class="row-list">
+                  @for (r of o.returns; track r.referenceId) {
+                    <a [routerLink]="['/order/returns', r.referenceId]">
+                      <span><span class="cell-main">{{ r.lines[0].productName }}{{ r.lines.length > 1 ? ' and ' + (r.lines.length - 1) + ' more' : '' }}</span><span class="cell-sub">{{ reason(r.reasonCode) }}</span></span>
+                      <app-status-badge [status]="returnStatus(r.statusCode).badge" [customLabel]="returnStatus(r.statusCode).label" />
+                    </a>
+                  }
+                </div>
+              </section>
+            }
             <section class="panel">
               <div class="panel-head"><h2>History</h2></div>
               <ul class="row-list">
@@ -91,7 +104,7 @@ import { sizeLabel } from '../../products/product-labels';
               </address>
               <dl class="facts">
                 <div><dt>Phone</dt><dd>{{ o.address.phone }}</dd></div>
-                <div><dt>Account</dt><dd>{{ o.customerLogin }}</dd></div>
+                <div><dt>Account</dt><dd>@if (o.customerUserReferenceId) { <a [routerLink]="['/order/customers', o.customerUserReferenceId]">{{ o.customerLogin }}</a> } @else { {{ o.customerLogin }} }</dd></div>
                 @if (o.trackingNumber) { <div><dt>Tracking number</dt><dd class="ref">{{ o.trackingNumber }}</dd></div> }
               </dl>
             </div>
@@ -155,6 +168,8 @@ export class OrderDetailComponent implements OnInit {
 
   readonly canEdit = inject(AuthService).hasPermission('ORDER_WRITE');
   readonly orderStatus = orderStatus;
+  readonly returnStatus = returnStatus;
+  readonly reason = returnReason;
   readonly order = signal<Order | null>(null);
   readonly error = signal('');
   readonly target = signal<OrderStatus | null>(null);
@@ -190,7 +205,7 @@ export class OrderDetailComponent implements OnInit {
     switch (status) {
       case 'PACKED': return 'From here on the customer can no longer cancel the order.';
       case 'SHIPPED': return 'The customer sees that the parcel is on its way.';
-      case 'DELIVERED': return 'This closes the order. It cannot be changed afterwards.';
+      case 'DELIVERED': return 'This closes the order. From now on the customer has 30 days to send something back.';
       default: return 'The items go back into stock. This cannot be undone.';
     }
   }
