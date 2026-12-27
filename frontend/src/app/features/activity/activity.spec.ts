@@ -12,10 +12,10 @@ const at = (minute: number) => `2026-12-01T10:${String(minute).padStart(2, '0')}
 
 describe('ActivityFeed', () => {
   let http: HttpTestingController;
-  function open(filter: ActivityFilter) {
+  function open(...filters: ActivityFilter[]) {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
-    return new ActivityFeed(TestBed.inject(HttpClient), filter);
+    return new ActivityFeed(TestBed.inject(HttpClient), filters);
   }
   const answer = (path: string, items: Activity[], more = false) => {
     const request = http.expectOne(`/api/v1/${path}/search`);
@@ -42,6 +42,16 @@ describe('ActivityFeed', () => {
     feed.next(5).subscribe((next) => seen.push(...next.map((a) => a.key)));
     expect(seen.slice(4)).toEqual(['p5', 'a1']);
     expect(feed.more).toBe(false);
+  });
+
+  it('shows an entry that fits two filters once', () => {
+    const feed = open({ organizationReferenceId: 'P1', kindCode: 'ORGANIZATION' }, { actor: 'ann', kindCode: 'ORGANIZATION' });
+    let seen: string[] = [];
+    feed.next(5).subscribe((next) => (seen = next.map((a) => a.key)));
+    const [mine, byMe] = http.match('/api/v1/party/activity/search');
+    mine.flush({ data: { items: [act('3', at(3)), act('1', at(1))], more: false } });
+    byMe.flush({ data: { items: [act('3', at(3)), act('2', at(2))], more: false } });
+    expect(seen).toEqual(['3', '2', '1']);
   });
 
   it('shows the rest when one service is down, and says what is missing', () => {

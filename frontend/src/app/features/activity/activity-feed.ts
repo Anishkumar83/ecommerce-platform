@@ -31,6 +31,8 @@ export interface ActivityFilter {
   organizationReferenceId?: string;
   /** Only what happened before this time. */
   before?: string;
+  /** Sign-ins would bury everything else, so without this they only come when asked for by kind. */
+  signIns?: boolean;
 }
 
 /** Each service tells about its own part. */
@@ -43,6 +45,7 @@ const SOURCES: { path: string; label: string; kinds: ActivityKind[] }[] = [
 ];
 
 interface Source {
+  filter: ActivityFilter;
   path: string;
   label: string;
   /** Read already, but not shown yet. */
@@ -52,21 +55,24 @@ interface Source {
   failed: boolean;
 }
 
-/** Reads the activities of all services as one list, newest first. */
+/** Reads the activities of all services as one list, newest first: everything that fits at least one of the filters. */
 export class ActivityFeed {
   private readonly sources: Source[];
+  private readonly taken = new Set<string>();
 
-  constructor(private readonly http: HttpClient, private readonly filter: ActivityFilter) {
-    this.sources = SOURCES
-      .filter((s) => !filter.kindCode || s.kinds.includes(filter.kindCode))
-      // Accounts belong to people, so they never match an organization.
-      .filter((s) => !filter.organizationReferenceId || !s.kinds.includes('ACCOUNT'))
-      .map(({ path, label }) => ({ path, label, waiting: [], more: true, failed: false }));
+  constructor(private readonly http: HttpClient, filters: ActivityFilter[]) {
+    this.sources = filters.flatMap((filter) =>
+      SOURCES
+        .filter((s) => !filter.kindCode || s.kinds.includes(filter.kindCode))
+        // Accounts belong to people, so they never match an organization.
+        .filter((s) => !filter.organizationReferenceId || !s.kinds.includes('ACCOUNT'))
+        .map(({ path, label }) => ({ filter, path, label, waiting: [], more: true, failed: false })),
+    );
   }
 
   /** Names of the parts that could not be read. The others are shown anyway. */
   get missing(): string[] {
-    return this.sources.filter((s) => s.failed).map((s) => s.label);
+    return [...new Set(this.sources.filter((s) => s.failed).map((s) => s.label))];
   }
 
   get more(): boolean {
@@ -80,9 +86,8 @@ export class ActivityFeed {
   }
 
   private fill(source: Source, size: number): Observable<unknown> {
-    const { before, ...filter } = this.filter;
-    // Sign-ins would bury everything else, so they only come when asked for.
-    if (source.path === 'activity') filter.kindCode ??= 'ACCOUNT';
+    const { before, signIns, ...filter } = source.filter;
+    if (source.path === 'activity' && !signIns) filter.kindCode ??= 'ACCOUNT';
     const from = source.last ? { before: source.last.at, beforeKey: source.last.key } : { before };
     return this.http.post<ApiResponse<{ items: Activity[]; more: boolean }>>(`/api/v1/${source.path}/search`, { ...filter, ...from, size }).pipe(
       map(({ data }) => {
@@ -102,8 +107,13 @@ export class ActivityFeed {
     const taken: Activity[] = [];
     while (taken.length < size) {
       const next = this.sources.filter((s) => s.waiting.length).sort((a, b) => Date.parse(b.waiting[0].at) - Date.parse(a.waiting[0].at))[0];
-      if (!next) break;
-      taken.push(next.waiting.shift()!);
+      // Whoever has run dry but could have more may have something newer than the others.
+      if (!next || this.sources.some((s) => s.more && !s.waiting.length)) break;
+      const activity = next.waiting.shift()!;
+      const id = `${next.path} ${activity.key}`;
+      if (this.taken.has(id)) continue; // It fits two of the filters.
+      this.taken.add(id);
+      taken.push(activity);
     }
     return taken;
   }
@@ -113,7 +123,7 @@ export class ActivityFeed {
 export class ActivityService {
   private readonly http = inject(HttpClient);
 
-  open(filter: ActivityFilter): ActivityFeed {
-    return new ActivityFeed(this.http, filter);
+  open(filters: ActivityFilter[]): ActivityFeed {
+    return new ActivityFeed(this.http, filters);
   }
 }

@@ -16,6 +16,8 @@ import {
 import { NotificationService } from '../../../core/services/notification.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { PartyService } from '../../../core/services/party.service';
+import { ActivityFilter } from '../../activity/activity-feed';
+import { ActivityListComponent } from '../../activity/activity-list.component';
 import { UserService } from '../../../core/services/user.service';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { DataTableComponent, TableColumn } from '../../../shared/components/data-table/data-table.component';
@@ -62,6 +64,7 @@ const required = (value = '') => [value, [Validators.required, Validators.patter
     IconComponent,
     LabelPipe,
     RecordPickerComponent,
+    ActivityListComponent,
   ],
   template: `
     <div class="page">
@@ -75,9 +78,6 @@ const required = (value = '') => [value, [Validators.required, Validators.patter
             <app-status-badge [status]="p.statusCode" [customLabel]="statusLabel(p.statusCode)" />
             <span class="ref">{{ p.referenceId }}</span>
           </span>
-          @if (can.activity) {
-            <a routerLink="/admin/activity" [queryParams]="{ organization: p.referenceId, name: p.displayName }" class="btn btn-secondary">Activity</a>
-          }
           @if (can.edit) {
             <button type="button" class="btn btn-secondary" (click)="openDetails(p)">Edit names</button>
           }
@@ -403,6 +403,10 @@ const required = (value = '') => [value, [Validators.required, Validators.patter
                 }
               </ng-template>
             </app-data-table>
+          }
+
+          @case ('activity') {
+            <app-activity-list [filters]="activityFilters()" emptyText="What they do, and what is changed about them, appears here." />
           }
 
           @case ('history') {
@@ -848,6 +852,14 @@ export class PartyDetailComponent implements OnInit {
   readonly historyTotal = signal(0);
   readonly historyPages = signal(0);
 
+  /** An organization acts through its members, and that is recorded under the organization. A person acts through a login of their own. */
+  readonly activityFilters = computed<ActivityFilter[]>(() => {
+    const p = this.party();
+    if (!p) return [];
+    const logins = p.typeCode === 'PERSON' ? (p.users ?? []).filter((u) => u.activeCode === 'ACTV' && u.username) : [];
+    return [{ organizationReferenceId: p.referenceId }, ...logins.map((u) => ({ actor: u.username }))];
+  });
+
   readonly tabs = computed<TabItem[]>(() => {
     const p = this.party();
     return [
@@ -860,6 +872,7 @@ export class PartyDetailComponent implements OnInit {
         count: this.relationsLoading() || this.relationsError() ? undefined : this.relations().length,
       },
       { id: 'users', label: 'Users', count: p?.users?.length ?? 0 },
+      ...(this.can.activity ? [{ id: 'activity', label: 'Activity' }] : []),
       { id: 'history', label: 'History' },
     ];
   });
