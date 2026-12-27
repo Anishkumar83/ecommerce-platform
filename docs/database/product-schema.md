@@ -1,14 +1,50 @@
 # Product Service — Database Schema (`product`)
 
-`product` and `category` also carry `reference_id`, `active_code` (`ACTV`/`INACTV`), `version`, and the created/updated columns every service uses.
+`product`, `category`, `attribute` and `attribute_option` also carry `reference_id`, `active_code` (`ACTV`/`INACTV`), `version`, and the created/updated columns every service uses.
 
 ## `category`
 
 | Column | Type | Notes |
 |---|---|---|
-| `name` | VARCHAR(100) | Unique, ignoring case |
+| `parent_id` | BIGINT | → `category`. Null at the top. Two levels at most, checked by the service |
+| `name` | VARCHAR(100) | Unique under the same parent, ignoring case |
 | `description` | VARCHAR(500) | |
 | `sort_order` | INTEGER | Lower comes first |
+
+## `attribute`
+
+| Column | Type | Notes |
+|---|---|---|
+| `name` | VARCHAR(100) | Such as fabric. Unique, ignoring case |
+| `multiple` | BOOLEAN | Whether one product may have several options of it |
+| `sort_order` | INTEGER | Lower comes first |
+
+## `attribute_option`
+
+| Column | Type | Notes |
+|---|---|---|
+| `attribute_id` | BIGINT | → `attribute` |
+| `name` | VARCHAR(100) | Such as cotton. Unique within the attribute, checked at commit so that one save can swap two names. The service also ignores case |
+| `color_hex` | VARCHAR(7) | `#RRGGBB` for colours, otherwise null |
+| `sort_order` | INTEGER | Lower comes first |
+
+## `category_attribute`
+
+Which details products of a category have. Subcategories also use those of their parent. Replaced as a whole when the category is saved, so it has no `version`.
+
+| Column | Type | Notes |
+|---|---|---|
+| `category_id`, `attribute_id` | BIGINT | Primary key. → `category`, → `attribute` |
+| `required` | BOOLEAN | Needed before a product goes on sale |
+| `sort_order` | INTEGER | Lower comes first |
+
+## `product_attribute_option`
+
+The options chosen for a product. Replaced as a whole when the product is saved, so it has no `version`.
+
+| Column | Type | Notes |
+|---|---|---|
+| `product_id`, `option_id` | BIGINT | Primary key. → `product`, → `attribute_option`. Also indexed by `option_id` |
 
 ## `product`
 

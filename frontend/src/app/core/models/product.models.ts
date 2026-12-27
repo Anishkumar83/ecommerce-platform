@@ -22,6 +22,62 @@ export interface Product {
   updatedBy: string;
   /** Main picture first. */
   imageReferences: string[];
+  /** Null at the top. Missing from a service that does not know subcategories yet. */
+  parentCategoryReferenceId?: string | null;
+  parentCategoryName?: string | null;
+  details?: ProductDetail[];
+}
+
+/** What a product says about one attribute, such as its fabric. */
+export interface ProductDetail {
+  attributeReferenceId: string;
+  name: string;
+  options: { referenceId: string; name: string; colorHex: string | null }[];
+}
+
+export interface AttributeOption {
+  referenceId: string;
+  name: string;
+  colorHex: string | null;
+  activeCode: string;
+}
+
+/** Staff see these as "details": Fabric, with the options Cotton and Linen. */
+export interface Attribute {
+  referenceId: string;
+  name: string;
+  /** Whether one product may have several of the options. */
+  multiple: boolean;
+  sortOrder: number;
+  activeCode: string;
+  version: number;
+  options: AttributeOption[];
+}
+
+/** An attribute as a category asks for it. Only active ones, with active options. */
+export interface CategoryAttribute {
+  referenceId: string;
+  name: string;
+  multiple: boolean;
+  required: boolean;
+  inherited: boolean;
+  options: AttributeOption[];
+}
+
+export interface AttributeLink {
+  attributeReferenceId: string;
+  required: boolean;
+}
+
+export interface SaveAttributeRequest {
+  referenceId?: string;
+  version?: number;
+  name: string;
+  multiple: boolean;
+  sortOrder: number;
+  activeCode: string;
+  /** In display order. Existing options that are left out stay as they are. */
+  options: { referenceId?: string; name: string; colorHex: string | null; activeCode: string }[];
 }
 
 export interface SaveProductRequest {
@@ -35,6 +91,8 @@ export interface SaveProductRequest {
   price: number;
   currencyCode: string;
   lowStockThreshold: number;
+  /** Left out: the product keeps the options it has. */
+  optionReferenceIds?: string[];
 }
 
 export interface ProductSearchRequest {
@@ -54,7 +112,14 @@ export interface ProductCategory {
   sortOrder: number;
   activeCode: string;
   version: number;
+  /** Its own products, without those of its subcategories. */
   productCount: number;
+  /** Null at the top. Missing from a service that does not know subcategories yet. */
+  parentReferenceId?: string | null;
+  parentName?: string | null;
+  childCount?: number;
+  /** Its own, without those it inherits. */
+  attributes?: AttributeLink[];
 }
 
 export interface SaveCategoryRequest {
@@ -64,6 +129,10 @@ export interface SaveCategoryRequest {
   description: string;
   sortOrder: number;
   activeCode: string;
+  /** Null puts it at the top, so always send the one it has. */
+  parentReferenceId: string | null;
+  /** Left out: the category keeps the attributes it has. */
+  attributes?: AttributeLink[];
 }
 
 export interface ProductSeller {

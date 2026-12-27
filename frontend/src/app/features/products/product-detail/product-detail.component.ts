@@ -10,6 +10,7 @@ import { DataTableComponent, TableColumn } from '../../../shared/components/data
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { SkeletonComponent } from '../../../shared/components/skeleton/skeleton.component';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { productCategoryPath } from '../catalogue';
 import { productStatus, reasonLabel, stockState } from '../product-labels';
 import { ProductImagesComponent } from '../product-images/product-images.component';
 import { StockDialogComponent } from '../stock-dialog/stock-dialog.component';
@@ -55,7 +56,22 @@ import { StockDialogComponent } from '../stock-dialog/stock-dialog.component';
               <p class="description" [class.text-muted]="!p.description">{{ p.description || 'No description yet.' }}</p>
               <dl class="facts">
                 <div><dt>Price</dt><dd class="price">{{ p.price | currency: p.currencyCode }}</dd></div>
-                <div><dt>Category</dt><dd>{{ p.categoryName }}</dd></div>
+                <div><dt>Category</dt><dd>{{ categoryPath(p) }}</dd></div>
+                @for (d of p.details ?? []; track d.attributeReferenceId) {
+                  <div>
+                    <dt>{{ d.name }}</dt>
+                    <dd class="options">
+                      @for (o of d.options; track o.referenceId) {
+                        <span class="option">
+                          @if (o.colorHex) {
+                            <span class="swatch" [style.backgroundColor]="o.colorHex" aria-hidden="true"></span>
+                          }
+                          {{ o.name }}
+                        </span>
+                      }
+                    </dd>
+                  </div>
+                }
                 <div>
                   <dt>Seller</dt>
                   <dd>
@@ -157,6 +173,9 @@ import { StockDialogComponent } from '../stock-dialog/stock-dialog.component';
       .price { font-weight: 620; }
       .units { margin: 0; color: var(--text-secondary); }
       .units b { font-size: 2.6rem; font-weight: 680; font-stretch: 84%; line-height: 1; color: var(--text-primary); }
+      .options { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+      .option { display: inline-flex; align-items: center; gap: 6px; }
+      .swatch { width: 14px; height: 14px; border: 1px solid var(--border-hover); border-radius: 50%; }
       .nowrap { white-space: nowrap; }
     `,
   ],
@@ -169,6 +188,7 @@ export class ProductDetailComponent implements OnInit {
 
   readonly canEdit = this.auth.hasPermission('PRODUCT_WRITE');
   readonly canSeeParties = this.auth.hasPermission('PARTY_READ');
+  readonly categoryPath = productCategoryPath;
   readonly productStatus = productStatus;
   readonly stockState = stockState;
   readonly reasonLabel = reasonLabel;

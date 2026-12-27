@@ -31,6 +31,29 @@ export class MotionService {
     this.chosen?.style.setProperty('view-transition-name', 'chosen');
   }
 
+  /** Remembers where the children stand. After they have changed, call the answer: those that stayed glide to their new places. */
+  places(row: Element | null | undefined): () => void {
+    if (!row || still()) return () => undefined;
+    const before = new Map([...row.children].map((child) => [child, child.getBoundingClientRect()]));
+    return () => {
+      const stayed = [...row.children].filter((child) => before.has(child) && child.animate);
+      // A child that was moved would otherwise play its entrance again.
+      stayed.forEach((child) => child.getAnimations().forEach((a) => a.cancel()));
+      const after = stayed.map((child) => child.getBoundingClientRect());
+      stayed.forEach((child, i) => {
+        const from = before.get(child)!;
+        const [x, y] = [from.left - after[i].left, from.top - after[i].top];
+        if (x || y) child.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: 620, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+      });
+    };
+  }
+
+  /** Brings the top of something back into view, if it has scrolled away. */
+  backTo(element: Element | null | undefined, room = 150): void {
+    const top = element?.getBoundingClientRect().top ?? 0;
+    if (top < 0) window.scrollBy({ top: top - room, behavior: still() ? 'instant' : 'smooth' });
+  }
+
   /** A small copy of the picture drops into the bag. */
   toBag(picture: Element | null | undefined): void {
     const target = document.getElementById('bag-button');

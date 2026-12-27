@@ -1,6 +1,8 @@
 package com.ecommerce.platform.product.dto.request;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -8,6 +10,8 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+
+import java.util.List;
 
 @Getter
 @Setter
@@ -26,4 +30,8 @@ public class SaveCategoryRequest {
     private Integer sortOrder;
     @Pattern(regexp = "ACTV|INACTV", message = "Unknown state")
     private String activeCode;
+    /** Empty for a category at the top. */
+    private String parentReferenceId;
+    /** In display order. Null leaves them as they are. */
+    private List<@Valid @NotNull(message = "An attribute is empty") CategoryAttributeLink> attributes;
 }

@@ -1,8 +1,8 @@
 import { CurrencyPipe } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterModule } from '@angular/router';
-import { forkJoin } from 'rxjs';
-import { Product, ProductStats } from '../../../core/models/product.models';
+import { catchError, forkJoin, map, of } from 'rxjs';
+import { Product, ProductCategory, ProductStats } from '../../../core/models/product.models';
 import { AuthService } from '../../../core/services/auth.service';
 import { ProductService } from '../../../core/services/product.service';
 import { ChartSlice, DonutChartComponent } from '../../../shared/components/charts/donut-chart.component';
@@ -13,6 +13,7 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { SkeletonComponent } from '../../../shared/components/skeleton/skeleton.component';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { byMainCategory, productCategoryPath } from '../catalogue';
 import { ProductThumbComponent } from '../product-thumb.component';
 import { productStatus, stockState } from '../product-labels';
 
@@ -86,7 +87,7 @@ import { productStatus, stockState } from '../product-labels';
                 <a class="tile" [routerLink]="['/product/list', p.referenceId]">
                   <app-product-thumb [image]="p.imageReferences[0]" [size]="120" />
                   <span class="cell-main">{{ p.name }}</span>
-                  <span class="cell-sub">{{ p.categoryName }}, {{ p.sellerName }}</span>
+                  <span class="cell-sub">{{ categoryPath(p) }}, {{ p.sellerName }}</span>
                   <span class="foot"><b>{{ p.price | currency: p.currencyCode }}</b><app-status-badge [status]="productStatus(p.statusCode).badge" [customLabel]="productStatus(p.statusCode).label" /></span>
                 </a>
               } @empty {
@@ -116,10 +117,12 @@ import { productStatus, stockState } from '../product-labels';
 export class ProductDashboardComponent implements OnInit {
   private readonly productService = inject(ProductService);
   readonly canEdit = inject(AuthService).hasPermission('PRODUCT_WRITE');
+  readonly categoryPath = productCategoryPath;
   readonly productStatus = productStatus;
   readonly stockState = stockState;
 
   readonly stats = signal<ProductStats | null>(null);
+  private readonly allCategories = signal<ProductCategory[]>([]);
   readonly restock = signal<Product[]>([]);
   readonly newest = signal<Product[]>([]);
   readonly error = signal('');
@@ -134,7 +137,7 @@ export class ProductDashboardComponent implements OnInit {
   });
 
   readonly categories = computed((): ChartSlice[] => {
-    const all = this.stats()?.byCategory ?? [];
+    const all = byMainCategory(this.stats()?.byCategory ?? [], this.allCategories());
     const slices = all.slice(0, 5).map((c, i) => ({
       label: c.name, value: c.count, color: `var(--chart-${i + 1})`, route: '/product/list', queryParams: { category: c.referenceId },
     }));
@@ -161,8 +164,11 @@ export class ProductDashboardComponent implements OnInit {
       out: this.productService.search({ stock: 'OUT', page: 0, size: 6 }),
       low: this.productService.search({ stock: 'LOW', page: 0, size: 6 }),
       newest: this.productService.search({ page: 0, size: 4 }),
+      // Only groups the chart, so the page does without it if it fails.
+      categories: this.productService.getCategories().pipe(map((res) => res.data ?? []), catchError(() => of([]))),
     }).subscribe({
-      next: ({ stats, out, low, newest }) => {
+      next: ({ stats, out, low, newest, categories }) => {
+        this.allCategories.set(categories);
         this.restock.set([...out.data.items, ...low.data.items].slice(0, 6));
         this.newest.set(newest.data.items);
         this.stats.set(stats.data);

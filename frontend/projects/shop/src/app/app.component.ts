@@ -1,30 +1,35 @@
-import { Component, computed, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { NavigationCancel, NavigationEnd, NavigationError, NavigationStart, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { NavigationCancel, NavigationEnd, NavigationError, NavigationSkipped, NavigationStart, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { catchError, filter, map, of } from 'rxjs';
 import { IconComponent } from '../../../../src/app/shared/components/icon/icon.component';
 import { AccountService } from './core/account.service';
 import { BRAND } from './core/brand';
 import { CartService } from './core/cart.service';
-import { Product } from './core/models';
+import { pathTo } from './core/filters';
+import { Category, Product } from './core/models';
 import { MotionService } from './core/motion.service';
 import { Panels } from './core/panels';
 import { SavedService } from './core/saved.service';
 import { ShopService } from './core/shop.service';
+import { AislePanelComponent } from './parts/aisle-panel.component';
 import { BagDrawerComponent } from './parts/bag-drawer.component';
-import { PictureComponent } from './parts/product-picture.component';
+import { MenuComponent } from './parts/menu.component';
 import { SearchPanelComponent } from './parts/search-panel.component';
 
 @Component({
   selector: 'shop-root',
-  imports: [RouterLink, RouterOutlet, BagDrawerComponent, IconComponent, PictureComponent, SearchPanelComponent],
+  imports: [RouterLink, RouterOutlet, AislePanelComponent, BagDrawerComponent, IconComponent, MenuComponent, SearchPanelComponent],
   host: { '(window:scroll)': 'scrolled()' },
   template: `
     <a class="skip" href="#main" (click)="skip($event)">Skip to content</a>
     @if (travelling()) { <div class="progress" aria-hidden="true"></div> }
-    <header [class.tucked]="tucked()" (pointerleave)="peek.set(null)">
+    <header [class.tucked]="tucked()" (pointerleave)="hide()" (focusout)="left($event)" (keydown.escape)="hide(true)">
       <div class="wrap bar">
-        <button type="button" class="seek" (click)="panels.open.set('search')"><app-icon name="search" [size]="21" /><span>Search</span></button>
+        <div class="start">
+          <button type="button" class="phone-only" aria-label="Categories" (click)="panels.open.set('menu')"><app-icon name="menu" [size]="23" /></button>
+          <button type="button" class="seek" aria-label="Search" (click)="panels.open.set('search')"><app-icon name="search" [size]="21" /><span>Search</span></button>
+        </div>
         <a routerLink="/" class="mark" [attr.aria-label]="brand + ', home'">{{ brand }}</a>
         <nav aria-label="Your account">
           @if (account.signedIn()) {
@@ -40,17 +45,20 @@ import { SearchPanelComponent } from './parts/search-panel.component';
         </nav>
       </div>
       <nav class="wrap aisles" aria-label="Categories">
-        <a routerLink="/search" [class.here]="place() === 'all'" (pointerenter)="peek.set(null)">Everything</a>
+        <a routerLink="/search" [class.here]="place() === 'all'" (pointerenter)="hide()">Everything</a>
         @for (c of categories(); track c.referenceId) {
-          <a routerLink="/search" [queryParams]="{ category: c.referenceId }" [class.here]="place() === c.referenceId" (pointerenter)="show($event, c.referenceId)">{{ c.name }}</a>
+          <span class="aisle">
+            <a routerLink="/search" [queryParams]="{ category: c.referenceId }" [class.here]="place() === c.referenceId" (pointerenter)="point($event, c)">{{ c.name }}</a>
+            @if (c.children.length) {
+              <button type="button" [attr.aria-label]="'More in ' + c.name" [attr.aria-expanded]="peek()?.category === c" (click)="unfold(c)"><app-icon name="chevron-down" [size]="16" /></button>
+            }
+          </span>
         }
       </nav>
       @if (peek(); as p) {
-        <div class="peek" animate.leave="closing">
+        <div class="peek" animate.leave="closing" (pointerenter)="stay()">
           <div class="wrap">
-            @for (item of p.products; track item.referenceId) {
-              <a [style.--i]="$index" [routerLink]="['/product', item.referenceId]" tabindex="-1"><shop-picture [image]="item.imageReferences[0]" [eager]="true" /><span>{{ item.name }}</span></a>
-            }
+            @for (one of [p]; track one.category.referenceId) { <shop-aisle-panel [category]="one.category" [products]="one.products" /> }
           </div>
         </div>
       }
@@ -71,6 +79,12 @@ import { SearchPanelComponent } from './parts/search-panel.component';
       @if (panels.open() === 'bag') {
         <div class="head"><h2 id="bag-title">Your bag</h2><button type="button" class="round" aria-label="Close" (click)="bag.close()"><app-icon name="x" [size]="20" /></button></div>
         <shop-bag-drawer />
+      }
+    </dialog>
+    <dialog #menu class="full" aria-label="Categories" (close)="closed('menu')">
+      @if (panels.open() === 'menu') {
+        <div class="head"><span class="mark" aria-hidden="true">{{ brand }}</span><button type="button" class="round" aria-label="Close" (click)="menu.close()"><app-icon name="x" [size]="20" /></button></div>
+        <shop-menu [categories]="categories()" />
       }
     </dialog>
     <dialog #search class="sheet" aria-label="Search" (close)="closed('search')" (click)="outside($event)">
@@ -96,9 +110,10 @@ import { SearchPanelComponent } from './parts/search-panel.component';
       .mark { color: var(--color-primary); font: 500 2.1rem/1 var(--font-display); letter-spacing: 0.01em; transition: letter-spacing 500ms var(--swift); }
       .mark:hover { letter-spacing: 0.07em; }
       .bar nav { justify-self: end; display: flex; gap: var(--space-1); }
-      .bar nav > *, .seek { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-width: 46px; height: 46px; padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; cursor: pointer; transition: color 200ms, transform 260ms var(--swift); }
-      .bar nav > *:hover, .seek:hover { color: var(--color-primary); transform: translateY(-2px); }
-      .seek { justify-self: start; justify-content: flex-start; }
+      .start { justify-self: start; display: flex; }
+      .bar nav > *, .start > * { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-width: 46px; height: 46px; padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; cursor: pointer; transition: color 200ms, transform 260ms var(--swift); }
+      .bar nav > *:hover, .start > *:hover { color: var(--color-primary); transform: translateY(-2px); }
+      .phone-only { display: none !important; }
       .bar b { position: absolute; top: 3px; right: 1px; min-width: 19px; padding: 0 5px; border-radius: 10px; background: var(--color-primary); color: var(--on-primary); font-size: 0.72rem; line-height: 19px; text-align: center; animation: pop 420ms var(--swift); }
       .bar b.soft { background: var(--powder); color: var(--on-powder); }
       .nod { transform-origin: 50% 0; animation: nod 620ms var(--swift); }
@@ -106,6 +121,10 @@ import { SearchPanelComponent } from './parts/search-panel.component';
       @keyframes nod { 25% { rotate: -16deg; } 55% { rotate: 11deg; } 80% { rotate: -5deg; } }
 
       .aisles { position: relative; z-index: 1; display: flex; justify-content: safe center; gap: var(--space-8); height: 46px; overflow-x: auto; scrollbar-width: none; }
+      .aisle { position: relative; flex: none; display: grid; }
+      /* The way into the panel for people who use the keyboard. The pointer opens it anyway. */
+      .aisle button { position: absolute; inset: 8px -28px 8px auto; width: 28px; display: grid; place-items: center; padding: 0; border: 0; background: var(--bg-surface); color: var(--color-primary); opacity: 0; pointer-events: none; }
+      .aisle button:focus-visible { opacity: 1; }
       .aisles a { position: relative; flex: none; display: grid; place-items: center; color: var(--text-secondary); font-size: var(--font-size-md); transition: color 200ms; }
       .aisles a::after { content: ''; position: absolute; inset: auto 0 6px; height: 2px; background: var(--color-primary); transform: scaleX(0); transform-origin: right; transition: transform 380ms var(--swift); }
       .aisles a:hover, .aisles a.here { color: var(--color-primary); }
@@ -113,12 +132,8 @@ import { SearchPanelComponent } from './parts/search-panel.component';
 
       .peek { position: absolute; inset: 100% 0 auto; border-bottom: 1px solid var(--border-default); background: var(--bg-surface); box-shadow: 0 40px 50px -30px rgba(42, 7, 22, 0.3); animation: unroll 420ms var(--swift); }
       .peek.closing { animation: unroll 200ms ease-in reverse forwards; }
-      .peek .wrap { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-4); padding-block: var(--space-6); }
-      .peek a { color: var(--text-primary); line-height: 1.3; animation: up 460ms calc(var(--i) * 40ms) var(--swift) backwards; }
-      .peek span { display: block; margin-top: var(--space-2); }
-      .peek a:hover span { text-decoration: underline; text-underline-offset: 4px; }
+      .peek .wrap { padding-block: var(--space-6); }
       @keyframes unroll { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0 0 -60px); } }
-      @keyframes up { from { opacity: 0; transform: translateY(22px); } }
 
       footer { overflow: hidden; background: var(--wine); color: var(--wine-text); }
       footer .wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-10) var(--space-16); padding-top: var(--space-16); }
@@ -131,24 +146,15 @@ import { SearchPanelComponent } from './parts/search-panel.component';
       footer :focus-visible { outline-color: var(--powder); }
       .giant { grid-column: 1 / -1; margin-bottom: -0.13em; color: var(--wine-line); font: 400 min(25vw, 23rem)/1 var(--font-display); letter-spacing: -0.03em; text-align: center; }
 
-      dialog { max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg-surface); color: var(--text-primary); transition: transform 520ms var(--swift), display 520ms allow-discrete, overlay 520ms allow-discrete; }
-      dialog::backdrop { background: rgba(42, 7, 22, 0.5); opacity: 0; transition: opacity 400ms, display 400ms allow-discrete, overlay 400ms allow-discrete; }
-      dialog[open]::backdrop { opacity: 1; }
-      dialog[open] { transform: none; }
-      .drawer { inset: 0 0 0 auto; width: min(460px, 100vw); height: 100dvh; transform: translateX(100%); }
-      .drawer[open] { display: flex; flex-direction: column; }
-      .sheet { inset: 0 0 auto; width: 100%; transform: translateY(-100%); }
-      @starting-style { .drawer[open] { transform: translateX(100%); } .sheet[open] { transform: translateY(-100%); } dialog[open]::backdrop { opacity: 0; } }
-      .head { display: flex; align-items: center; justify-content: space-between; padding: var(--space-5) var(--space-6); border-bottom: 1px solid var(--border-subtle); }
       .close { position: absolute; top: var(--space-3); right: var(--space-4); z-index: 1; }
 
       @media (max-width: 760px) {
         .bar { height: 62px; padding-inline: var(--space-2) !important; }
         .bar nav { gap: 0; } .bar nav > * { min-width: 38px; }
         .wide-only { display: none !important; } .mark { font-size: 1.6rem; }
-        .seek { padding-left: var(--space-2); } .seek span { display: none; }
-        .aisles { justify-content: flex-start; gap: var(--space-6); }
-        .peek { display: none; }
+        .phone-only { display: inline-flex !important; } .start > * { min-width: 40px; } .seek span { display: none; }
+        /* The menu button takes over, so there is no second row to tuck away. */
+        .aisles, .peek { display: none; } header.tucked, header.tucked .bar { transform: none; }
         footer .wrap { grid-template-columns: minmax(0, 1fr); }
       }
     `,
@@ -166,11 +172,15 @@ export class AppComponent {
 
   private readonly bag = viewChild.required<ElementRef<HTMLDialogElement>>('bag');
   private readonly search = viewChild.required<ElementRef<HTMLDialogElement>>('search');
+  private readonly menu = viewChild.required<ElementRef<HTMLDialogElement>>('menu');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   readonly travelling = signal(false);
   readonly tucked = signal(false);
-  readonly peek = signal<{ category: string; products: Product[] } | null>(null);
-  private wanted = '';
+  readonly peek = signal<{ category: Category; products: Product[] } | null>(null);
+  private wanted: Category | null = null;
+  private pause?: ReturnType<typeof setTimeout>;
   private lastScroll = 0;
 
   private readonly url = toSignal(
@@ -181,7 +191,8 @@ export class AppComponent {
   readonly home = computed(() => !!this.url() && !this.path());
   readonly place = computed(() => {
     const params = this.url()?.queryParams;
-    return this.path() !== 'search' || params?.['q'] ? '' : (params?.['category'] ?? 'all');
+    if (this.path() !== 'search' || params?.['q']) return '';
+    return params?.['category'] ? pathTo(this.categories(), params['category'])[0]?.referenceId : 'all';
   });
 
   constructor() {
@@ -192,11 +203,11 @@ export class AppComponent {
     inject(MotionService).ripples();
 
     this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
-      if (event instanceof NavigationStart) {
-        this.travelling.set(true);
+      if (event instanceof NavigationStart) this.travelling.set(true);
+      // Skipped means the link leads to the page that is open already.
+      if (event instanceof NavigationStart || event instanceof NavigationSkipped) {
         this.panels.open.set(null);
-        this.peek.set(null);
-        this.wanted = '';
+        this.hide();
       }
       if (event instanceof NavigationEnd || event instanceof NavigationCancel || event instanceof NavigationError) {
         this.travelling.set(false);
@@ -205,7 +216,7 @@ export class AppComponent {
     });
     effect(() => {
       const open = this.panels.open();
-      for (const [name, dialog] of [['bag', this.bag()], ['search', this.search()]] as const) {
+      for (const [name, dialog] of [['bag', this.bag()], ['search', this.search()], ['menu', this.menu()]] as const) {
         const element = dialog.nativeElement;
         if (open === name && !element.open) element.showModal();
         if (open !== name && element.open) element.close();
@@ -229,20 +240,55 @@ export class AppComponent {
     const y = window.scrollY;
     if (Math.abs(y - this.lastScroll) < 8) return;
     this.tucked.set(y > 220 && y > this.lastScroll);
-    if (this.tucked()) this.peek.set(null);
+    if (this.tucked()) this.hide();
     this.lastScroll = y;
   }
 
-  show(event: PointerEvent, category: string): void {
+  /** With a panel open, the pointer has to rest on another category: on its way into the panel it crosses a few. */
+  point(event: PointerEvent, category: Category): void {
     if (event.pointerType !== 'mouse') return;
+    clearTimeout(this.pause);
+    if (this.peek()?.category === category) return;
+    this.pause = setTimeout(() => this.show(category), this.peek() ? 160 : 60);
+  }
+
+  show(category: Category, then?: () => void): void {
     this.wanted = category;
-    this.shop.taste(category).subscribe({
-      next: (products) => this.wanted === category && this.peek.set({ category, products }),
-      error: () => undefined, // The link itself still works.
+    const open = (products: Product[]) => {
+      if (this.wanted !== category) return;
+      this.peek.set({ category, products });
+      if (then) afterNextRender(then, { injector: this.injector });
+    };
+    this.shop.taste(category.referenceId).subscribe({
+      next: open,
+      error: () => category.children.length && open([]), // Without subcategories there is nothing to show, but the link still works.
     });
   }
 
-  closed(panel: 'bag' | 'search'): void {
+  /** The pointer has arrived in the panel, so the categories it crossed do not matter. */
+  stay(): void {
+    clearTimeout(this.pause);
+  }
+
+  hide(goBack = false): void {
+    clearTimeout(this.pause);
+    this.wanted = null;
+    if (goBack && this.peek()) this.host.nativeElement.querySelector<HTMLElement>('.aisle [aria-expanded="true"]')?.focus();
+    this.peek.set(null);
+  }
+
+  /** Opened from the keyboard, so the keyboard goes along into the panel. */
+  unfold(category: Category): void {
+    if (this.peek()?.category === category) return this.hide();
+    this.show(category, () => this.host.nativeElement.querySelector<HTMLElement>('.peek a')?.focus());
+  }
+
+  left(event: FocusEvent): void {
+    const to = event.relatedTarget as Node | null;
+    if (to && !(event.currentTarget as Element).contains(to)) this.hide();
+  }
+
+  closed(panel: 'bag' | 'search' | 'menu'): void {
     if (this.panels.open() === panel) this.panels.open.set(null);
   }
 

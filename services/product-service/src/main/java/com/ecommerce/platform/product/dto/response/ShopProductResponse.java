@@ -11,6 +11,7 @@ import java.util.List;
  */
 public record ShopProductResponse(
         String referenceId, String name, String description, BigDecimal price, String currencyCode, String categoryReferenceId, String categoryName,
-        String sellerPartyReferenceId, String sellerName, boolean inStock, Integer onlyLeft, int maxQuantity, List<String> imageReferences
+        String sellerPartyReferenceId, String sellerName, boolean inStock, Integer onlyLeft, int maxQuantity, List<String> imageReferences,
+        String parentCategoryReferenceId, String parentCategoryName, List<ProductDetailResponse> details
 ) {
 }

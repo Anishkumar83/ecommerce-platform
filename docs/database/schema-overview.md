@@ -51,11 +51,15 @@ Full dictionary: [`workflow-schema.md`](workflow-schema.md). **Gap**: that doc a
 - `V8__add_workflow_instance_active_unique_index.sql` — partial unique index enforcing one active instance per `(workflow_code, business_reference_id)`, load-bearing for idempotent-start semantics (covered by `WorkflowInstanceServiceTest`'s concurrent-race test).
 - `V9__seed_partner_onboarding_definition.sql` — seeds the canonical `PARTNER_ONBOARDING` definition (currently non-functional at runtime; see `platform-architecture.md` §5).
 
-## 3a. Schema: `product` (4 tables, V2)
+## 3a. Schema: `product` (8 tables, V3)
 
 | Table | Purpose | Key | Foreign keys | Versioned |
 |---|---|---|---|---|
-| `category` | Product groups in shop order | `id` | — | Yes |
+| `category` | Product groups in shop order, two levels | `id` | `parent_id→category` | Yes |
+| `attribute` | Kinds of product details, such as fabric | `id` | — | Yes |
+| `attribute_option` | The choices within an attribute | `id` | `attribute_id→attribute` | Yes |
+| `category_attribute` | Which details a category has | `category_id, attribute_id` | `→category`, `→attribute` | No |
+| `product_attribute_option` | The options chosen for a product | `product_id, option_id` | `→product`, `→attribute_option` | No |
 | `product` | One item a seller offers, with price and stock | `id` | `category_id→category` | Yes |
 | `stock_movement` | Append-only stock history | `id` | `product_id→product` | No |
 | `product_image` | Pictures, stored in the database | `id` | `product_id→product` | No |

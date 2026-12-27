@@ -1,0 +1,62 @@
+import { Component, inject, input, linkedSignal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Category, Product } from '../core/models';
+import { MotionService } from '../core/motion.service';
+import { ShopService } from '../core/shop.service';
+import { PictureComponent } from './product-picture.component';
+
+/** What opens under a category in the header: its subcategories, and the newest pictures of the one being pointed at. */
+@Component({
+  selector: 'shop-aisle-panel',
+  imports: [RouterLink, PictureComponent],
+  host: { '[class.split]': 'category().children.length' },
+  template: `
+    @if (category().children.length) {
+      <ul class="lines" [class.long]="category().children.length > 7">
+        @for (c of category().children; track c.referenceId) {
+          <li [style.--i]="$index"><a routerLink="/search" [queryParams]="{ category: c.referenceId }" [class.on]="shown() === c.referenceId" (pointerenter)="point(c)" (focus)="point(c)">{{ c.name }}</a></li>
+        }
+        <li class="all" [style.--i]="category().children.length"><a routerLink="/search" [queryParams]="{ category: category().referenceId }" (pointerenter)="point(category())" (focus)="point(category())">All {{ category().name.toLowerCase() }}</a></li>
+      </ul>
+    }
+    <div class="pictures">
+      @for (p of pictures().slice(0, category().children.length ? 4 : 6); track p.referenceId) {
+        <a [style.--i]="$index" [routerLink]="['/product', p.referenceId]" (click)="motion.travel($any($event.currentTarget).querySelector('shop-picture'))"><shop-picture [image]="p.imageReferences[0]" [eager]="true" /><span>{{ p.name }}</span></a>
+      }
+    </div>
+  `,
+  styles: [
+    `
+      :host { display: block; }
+      :host(.split) { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 3fr); gap: var(--space-10); min-height: 330px; }
+      ul { align-self: start; } .long { columns: 2; }
+      li { break-inside: avoid; animation: letters 520ms calc(var(--i) * 35ms) var(--swift) backwards; }
+      li a { display: block; padding-block: 5px; color: var(--text-primary); font: 400 1.65rem/1.2 var(--font-display); transition: color 200ms, padding-left 460ms var(--swift); }
+      li a:hover, li .on { padding-left: var(--space-4); color: var(--color-primary); }
+      .all { margin-top: var(--space-3); } .all a { font: 500 1rem/1.6 var(--font-family); text-decoration: underline; text-underline-offset: 5px; }
+      .pictures { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-4); align-content: start; }
+      :host(.split) .pictures { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .pictures a { color: var(--text-primary); line-height: 1.3; animation: draw 620ms calc(var(--i) * 55ms) var(--drape) backwards; }
+      .pictures span { display: block; margin-top: var(--space-2); }
+      .pictures a:hover span { text-decoration: underline; text-underline-offset: 4px; }
+      @keyframes letters { from { opacity: 0; transform: translateX(-18px); } }
+      @keyframes draw { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0 0 -10px); } }
+    `,
+  ],
+})
+export class AislePanelComponent {
+  private readonly shop = inject(ShopService);
+  readonly motion = inject(MotionService);
+  readonly category = input.required<Category>();
+  readonly products = input.required<Product[]>();
+  readonly pictures = linkedSignal(() => this.products());
+  readonly shown = linkedSignal(() => this.category().referenceId);
+
+  point({ referenceId }: Category): void {
+    this.shown.set(referenceId);
+    this.shop.taste(referenceId).subscribe({
+      next: (products) => this.shown() === referenceId && this.pictures.set(products),
+      error: () => undefined, // The pictures from before stay.
+    });
+  }
+}

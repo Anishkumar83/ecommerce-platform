@@ -2,7 +2,7 @@
 
 export interface RelationType {
   code: string;
-  /** Reads between two names: "Partner Alpha represents Seller Alpha". */
+  /** Reads between two names: "Global Retail Alliance represents Apex Electronics". */
   verb: string;
   hint: string;
 }

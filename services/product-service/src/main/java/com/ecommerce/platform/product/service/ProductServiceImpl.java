@@ -11,11 +11,13 @@ import com.ecommerce.platform.product.dto.request.ProductSearchRequest;
 import com.ecommerce.platform.product.dto.request.ProductStatusRequest;
 import com.ecommerce.platform.product.dto.request.SaveProductRequest;
 import com.ecommerce.platform.product.dto.request.StockHistoryRequest;
+import com.ecommerce.platform.product.dto.response.ProductDetailResponse;
 import com.ecommerce.platform.product.dto.response.ProductResponse;
 import com.ecommerce.platform.product.dto.response.ProductStatsResponse;
 import com.ecommerce.platform.product.dto.response.SellerResponse;
 import com.ecommerce.platform.product.dto.response.StockMovementResponse;
 import com.ecommerce.platform.product.exception.ProductException;
+import com.ecommerce.platform.product.repository.AttributeRepository;
 import com.ecommerce.platform.product.repository.CategoryRepository;
 import com.ecommerce.platform.product.repository.ProductImageRepository;
 import com.ecommerce.platform.product.repository.ProductRepository;
@@ -30,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Setter
@@ -43,6 +46,8 @@ public class ProductServiceImpl implements ProductService {
     private ProductRepository productRepository;
     private ProductImageRepository productImageRepository;
     private CategoryRepository categoryRepository;
+    private AttributeRepository attributeRepository;
+    private AttributeService attributeService;
     private PartyClient partyClient;
 
     @Override
@@ -55,8 +60,10 @@ public class ProductServiceImpl implements ProductService {
                 .statusCode("DRAFT")
                 .createdBy(Caller.current().subject())
                 .build();
-        apply(request, seller, product);
-        return toResponse(productRepository.save(product), List.of());
+        Category category = apply(request, seller, product);
+        Product saved = productRepository.save(product);
+        attributeService.chooseOptions(saved.getId(), category, request.getOptionReferenceIds(), true, false);
+        return toResponse(saved);
     }
 
     @Override
@@ -69,17 +76,25 @@ public class ProductServiceImpl implements ProductService {
         if (!product.getSellerPartyReferenceId().equals(request.getSellerPartyReferenceId())) {
             throw ProductException.invalid("A product cannot move to another seller.");
         }
-        apply(request, requireSeller(product.getSellerPartyReferenceId()), product);
+        Category category = apply(request, requireSeller(product.getSellerPartyReferenceId()), product);
+        boolean categoryChanged = !category.getReferenceId().equals(product.getCategoryReferenceId());
         product.setVersion(request.getVersion());
         productRepository.update(product);
+        attributeService.chooseOptions(product.getId(), category, request.getOptionReferenceIds(), categoryChanged, "ACTIVE".equals(product.getStatusCode()));
         return getDetail(product.getReferenceId());
     }
 
-    private void apply(SaveProductRequest request, SellerResponse seller, Product product) {
+    /** Returns the category the product goes into. */
+    private Category apply(SaveProductRequest request, SellerResponse seller, Product product) {
         Category category = categoryRepository.findByReferenceId(request.getCategoryReferenceId())
                 .orElseThrow(() -> ProductException.invalid("This category does not exist."));
-        if (!"ACTV".equals(category.getActiveCode()) && !category.getId().equals(product.getCategoryId())) {
-            throw ProductException.invalid("This category is no longer in use.");
+        if (!category.getId().equals(product.getCategoryId())) {
+            if (!"ACTV".equals(category.getActiveCode())) {
+                throw ProductException.invalid("This category is no longer in use.");
+            }
+            if (categoryRepository.hasChildren(category.getId())) {
+                throw ProductException.invalid(category.getName() + " has subcategories. Choose one of them.");
+            }
         }
         String sku = request.getSku().trim();
         if (productRepository.skuTaken(product.getSellerPartyReferenceId(), sku, product.getId())) {
@@ -94,14 +109,19 @@ public class ProductServiceImpl implements ProductService {
         product.setCurrencyCode(request.getCurrencyCode());
         product.setLowStockThreshold(request.getLowStockThreshold() == null ? DEFAULT_LOW_STOCK : request.getLowStockThreshold());
         product.setUpdatedBy(Caller.current().subject());
+        return category;
     }
 
     @Override
     @Transactional
     public ProductResponse updateStatus(ProductStatusRequest request) {
         Product product = requireProduct(request.getReferenceId());
-        if ("ACTIVE".equals(request.getStatusCode()) && !requireSeller(product.getSellerPartyReferenceId()).canPublish()) {
-            throw ProductException.conflict(product.getSellerName() + " is not an active seller, so this product cannot be published.");
+        if ("ACTIVE".equals(request.getStatusCode())) {
+            if (!requireSeller(product.getSellerPartyReferenceId()).canPublish()) {
+                throw ProductException.conflict(product.getSellerName() + " is not an active seller, so this product cannot be published.");
+            }
+            Category category = categoryRepository.findByReferenceId(product.getCategoryReferenceId()).orElseThrow();
+            attributeService.chooseOptions(product.getId(), category, null, false, true);
         }
         productRepository.updateStatus(product.getId(), request.getStatusCode(), Caller.current().subject(), request.getVersion());
         return getDetail(product.getReferenceId());
@@ -109,15 +129,13 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public ProductResponse getDetail(String referenceId) {
-        Product product = requireProduct(referenceId);
-        return toResponse(product, imagesOf(product));
+        return toResponse(requireProduct(referenceId));
     }
 
     @Override
     public PageResult<ProductResponse> search(ProductSearchRequest request) {
         PageResult<Product> found = productRepository.search(request, visibleSellers());
-        Map<Long, List<String>> images = productImageRepository.findReferences(found.getContent().stream().map(Product::getId).toList());
-        return found.map(p -> toResponse(p, images.getOrDefault(p.getId(), List.of())));
+        return found.map(responder(found.getContent()));
     }
 
     @Override
@@ -166,7 +184,7 @@ public class ProductServiceImpl implements ProductService {
         // The address of an image is public, so it carries far more randomness than an ordinary reference.
         String imageReference = ReferenceIdGenerator.generate(ReferenceIdPrefix.IMAGE) + UUID.randomUUID().toString().replace("-", "");
         productImageRepository.add(product.getId(), imageReference, type, content, Caller.current().subject());
-        return toResponse(product, imagesOf(product));
+        return toResponse(product);
     }
 
     @Override
@@ -174,7 +192,7 @@ public class ProductServiceImpl implements ProductService {
     public ProductResponse deleteImage(ProductImageRequest request) {
         Product product = requireProduct(request.referenceId());
         requireImage(productImageRepository.delete(product.getId(), request.imageReferenceId()));
-        return toResponse(product, imagesOf(product));
+        return toResponse(product);
     }
 
     @Override
@@ -182,7 +200,7 @@ public class ProductServiceImpl implements ProductService {
     public ProductResponse makeMainImage(ProductImageRequest request) {
         Product product = requireProduct(request.referenceId());
         requireImage(productImageRepository.makeMain(product.getId(), request.imageReferenceId()));
-        return toResponse(product, imagesOf(product));
+        return toResponse(product);
     }
 
     private static void requireImage(int changed) {
@@ -229,10 +247,23 @@ public class ProductServiceImpl implements ProductService {
                 .orElseThrow(() -> ProductException.notFound("This product does not exist, or it belongs to another seller."));
     }
 
-    private static ProductResponse toResponse(Product p, List<String> images) {
+    private ProductResponse toResponse(Product product) {
+        return responder(List.of(product)).apply(product);
+    }
+
+    /** Loads the pictures and details of all these products at once, then builds each response from them. */
+    private Function<Product, ProductResponse> responder(List<Product> products) {
+        List<Long> ids = products.stream().map(Product::getId).toList();
+        Map<Long, List<String>> images = productImageRepository.findReferences(ids);
+        Map<Long, List<ProductDetailResponse>> details = attributeRepository.findDetails(ids);
+        return p -> toResponse(p, images.getOrDefault(p.getId(), List.of()), details.getOrDefault(p.getId(), List.of()));
+    }
+
+    private static ProductResponse toResponse(Product p, List<String> images, List<ProductDetailResponse> details) {
         String stock = p.getStockQuantity() == 0 ? "OUT" : p.getStockQuantity() <= p.getLowStockThreshold() ? "LOW" : "IN";
         return new ProductResponse(p.getReferenceId(), p.getSellerPartyReferenceId(), p.getSellerName(), p.getCategoryReferenceId(), p.getCategoryName(),
                 p.getSku(), p.getName(), p.getDescription(), p.getPrice(), p.getCurrencyCode(), p.getStockQuantity(), p.getLowStockThreshold(), stock,
-                p.getStatusCode(), p.getVersion(), p.getCreatedAt(), p.getUpdatedAt(), p.getUpdatedBy(), images);
+                p.getStatusCode(), p.getVersion(), p.getCreatedAt(), p.getUpdatedAt(), p.getUpdatedBy(), images,
+                p.getParentCategoryReferenceId(), p.getParentCategoryName(), details);
     }
 }

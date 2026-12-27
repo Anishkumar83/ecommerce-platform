@@ -1,6 +1,6 @@
 import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { IconComponent } from '../../../../../src/app/shared/components/icon/icon.component';
 import { Category, Product } from '../core/models';
 import { SavedService } from '../core/saved.service';
@@ -11,6 +11,8 @@ import { MessageComponent } from '../parts/message.component';
 import { ProductCardComponent } from '../parts/product-card.component';
 import { PictureComponent } from '../parts/product-picture.component';
 import { SpectrumComponent } from '../parts/spectrum.component';
+
+const within = (product: Product, category: Category) => [product.categoryReferenceId, product.parentCategoryReferenceId].includes(category.referenceId);
 
 @Component({
   selector: 'shop-home',
@@ -107,14 +109,14 @@ import { SpectrumComponent } from '../parts/spectrum.component';
 export class HomePage {
   private readonly shop = inject(ShopService);
   private readonly rail = viewChild<ElementRef<HTMLElement>>('rail');
-  readonly data = signal<{ products: Product[]; categories: Category[] } | null>(null);
+  readonly data = signal<{ products: Product[]; others: Product[]; categories: Category[] } | null>(null);
   readonly failed = signal(false);
   readonly room = signal(0);
   /** Every category that has something to show, with its newest product. */
   readonly rooms = computed<Story[]>(() => {
     const d = this.data();
     return (d?.categories ?? []).flatMap((category) => {
-      const product = d!.products.find((p) => p.categoryReferenceId === category.referenceId && p.imageReferences.length);
+      const product = [...d!.products, ...d!.others].find((p) => within(p, category) && p.imageReferences.length);
       return product ? [{ category, product }] : [];
     });
   });
@@ -133,7 +135,14 @@ export class HomePage {
 
   load(): void {
     this.failed.set(false);
-    forkJoin({ products: this.shop.newest(), categories: this.shop.categories }).subscribe({
+    forkJoin({ products: this.shop.newest(), categories: this.shop.categories }).pipe(
+      switchMap(({ products, categories }) => {
+        // A category without anything among the newest is asked for its own.
+        const quiet = categories.filter((c) => !products.some((p) => within(p, c) && p.imageReferences.length));
+        const tastes = quiet.map((c) => this.shop.taste(c.referenceId).pipe(catchError(() => of([] as Product[]))));
+        return (tastes.length ? forkJoin(tastes) : of([])).pipe(map((others) => ({ products, categories, others: others.flat() })));
+      }),
+    ).subscribe({
       next: (data) => {
         this.glance = data.products.filter((p) => p.inStock && p.imageReferences.length && !this.saved.has(p.referenceId)).reverse().filter((_, i) => i % 3 === 1).slice(0, 10);
         this.data.set(data);

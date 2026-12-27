@@ -256,6 +256,11 @@ export const routes: Routes = [
             loadComponent: () => import('./features/products/product-categories/product-categories.component').then(m => m.ProductCategoriesComponent)
           },
           {
+            path: 'details',
+            canActivate: [permissionGuard('PRODUCT_WRITE'), permissionGuard('PRODUCT_ALL')],
+            loadComponent: () => import('./features/products/product-attributes/product-attributes.component').then(m => m.ProductAttributesComponent)
+          },
+          {
             path: 'inventory',
             loadComponent: () => import('./features/products/product-list/product-list.component').then(m => m.ProductListComponent)
           }

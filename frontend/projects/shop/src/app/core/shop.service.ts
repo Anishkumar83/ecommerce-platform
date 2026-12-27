@@ -1,13 +1,16 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { catchError, map, Observable, shareReplay, tap, throwError } from 'rxjs';
-import { Address, ApiResponse, Category, Order, Page, Product, ProductSearch } from './models';
+import { catchError, map, Observable, of, shareReplay, tap, throwError } from 'rxjs';
+import { Address, ApiResponse, Category, Facets, Order, Page, Product, ProductFilter, ProductSearch } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ShopService {
   private readonly http = inject(HttpClient);
 
-  readonly categories = this.post<Category[]>('shop/categories').pipe(shareReplay({ bufferSize: 1, refCount: false }));
+  readonly categories = this.post<Category[]>('shop/categories').pipe(
+    map((all) => all.map((c) => ({ ...c, children: (c.children ?? []).map((child) => ({ ...child, children: [] })) }))),
+    shareReplay({ bufferSize: 1, refCount: false }),
+  );
 
   /** The latest products, for the pages that show a bit of everything. */
   newest(): Observable<Product[]> {
@@ -17,6 +20,11 @@ export class ShopService {
   /** A few products of one category, for menus and suggestions. */
   taste(categoryReferenceId: string): Observable<Product[]> {
     return this.remember(categoryReferenceId, { categoryReferenceId, size: 6 });
+  }
+
+  /** The picture that stands for a category: the one of its newest product. */
+  cover(categoryReferenceId: string): Observable<string | undefined> {
+    return this.taste(categoryReferenceId).pipe(map((products) => products.find((p) => p.imageReferences.length)?.imageReferences[0]));
   }
 
   /** What is already known about a product, so its page can open without waiting. */
@@ -53,6 +61,20 @@ export class ShopService {
   search(request: ProductSearch) {
     return this.post<Page<Product>>('shop/products/search', request).pipe(tap((page) => this.look(page.items)));
   }
+
+  /** What these products can be narrowed down by, or null when the server cannot say. */
+  filters(request: ProductFilter): Observable<Facets | null> {
+    return this.post<Facets>('shop/products/filters', request).pipe(
+      tap(() => (this.unfiltered = false)),
+      catchError(() => {
+        this.unfiltered = true;
+        return of(null); // The shop works without filters, and asks again the next time.
+      }),
+    );
+  }
+
+  /** The last time it was asked, the server had no filters to offer. */
+  unfiltered = false;
 
   product(referenceId: string) {
     return this.post<Product>('shop/products/detail', { referenceId }).pipe(tap((product) => this.look([product])));

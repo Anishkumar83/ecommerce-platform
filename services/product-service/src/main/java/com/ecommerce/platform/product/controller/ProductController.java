@@ -1,22 +1,27 @@
 package com.ecommerce.platform.product.controller;
 
 import com.ecommerce.platform.product.dto.request.AdjustStockRequest;
+import com.ecommerce.platform.product.dto.request.CategoryReferenceRequest;
 import com.ecommerce.platform.product.dto.request.ProductImageRequest;
 import com.ecommerce.platform.product.dto.request.ReleaseStockRequest;
 import com.ecommerce.platform.product.dto.request.ReserveStockRequest;
 import com.ecommerce.platform.product.dto.request.ProductReferenceRequest;
 import com.ecommerce.platform.product.dto.request.ProductSearchRequest;
 import com.ecommerce.platform.product.dto.request.ProductStatusRequest;
+import com.ecommerce.platform.product.dto.request.SaveAttributeRequest;
 import com.ecommerce.platform.product.dto.request.SaveCategoryRequest;
 import com.ecommerce.platform.product.dto.request.SaveProductRequest;
 import com.ecommerce.platform.product.dto.request.SellerSearchRequest;
 import com.ecommerce.platform.product.dto.request.StockHistoryRequest;
+import com.ecommerce.platform.product.dto.response.AttributeResponse;
+import com.ecommerce.platform.product.dto.response.CategoryAttributeResponse;
 import com.ecommerce.platform.product.dto.response.CategoryResponse;
 import com.ecommerce.platform.product.dto.response.ProductResponse;
 import com.ecommerce.platform.product.dto.response.ProductStatsResponse;
 import com.ecommerce.platform.product.dto.response.ReservedLineResponse;
 import com.ecommerce.platform.product.dto.response.SellerResponse;
 import com.ecommerce.platform.product.dto.response.StockMovementResponse;
+import com.ecommerce.platform.product.service.AttributeService;
 import com.ecommerce.platform.product.service.CategoryService;
 import com.ecommerce.platform.product.service.ProductService;
 import com.ecommerce.platform.product.service.ShopService;
@@ -44,6 +49,7 @@ public class ProductController {
 
     private ProductService productService;
     private CategoryService categoryService;
+    private AttributeService attributeService;
     private ShopService shopService;
 
     @PostMapping("/create")
@@ -142,5 +148,23 @@ public class ProductController {
     @RequiresPermission("PRODUCT_READ")
     public ApiResponse<List<CategoryResponse>> categoryList() {
         return ApiResponse.success(categoryService.list(), "Categories retrieved");
+    }
+
+    @PostMapping("/category/attributes")
+    @RequiresPermission("PRODUCT_READ")
+    public ApiResponse<List<CategoryAttributeResponse>> categoryAttributes(@Valid @RequestBody CategoryReferenceRequest request) {
+        return ApiResponse.success(attributeService.findForCategory(request.referenceId()), "Attributes retrieved");
+    }
+
+    @PostMapping("/attribute/list")
+    @RequiresPermission("PRODUCT_READ")
+    public ApiResponse<List<AttributeResponse>> attributeList() {
+        return ApiResponse.success(attributeService.list(), "Attributes retrieved");
+    }
+
+    @PostMapping("/attribute/save")
+    @RequiresPermission({"PRODUCT_WRITE", "PRODUCT_ALL"})
+    public ApiResponse<AttributeResponse> attributeSave(@Valid @RequestBody SaveAttributeRequest request) {
+        return ApiResponse.success(attributeService.save(request), "Attribute saved");
     }
 }

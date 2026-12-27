@@ -2,6 +2,7 @@ package com.ecommerce.platform.product;
 
 import com.ecommerce.platform.product.client.PartyClient;
 import com.ecommerce.platform.product.dto.response.SellerResponse;
+import com.ecommerce.platform.product.seed.ProductDemoSeeder;
 import com.jayway.jsonpath.JsonPath;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -50,6 +51,7 @@ class ShopIntegrationTest extends AbstractIntegrationTest {
     @Autowired private WebApplicationContext context;
     @Autowired private Collection<Filter> filters;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private ProductDemoSeeder seeder;
     @Value("${jwt.secret}") private String secret;
     @MockitoBean(name = "partyClient") private PartyClient partyClient;
     private MockMvc mockMvc;
@@ -154,5 +156,26 @@ class ShopIntegrationTest extends AbstractIntegrationTest {
             call("/stock/release", release.formatted("null"), SERVICE).andExpect(status().isOk());
             assertEquals(3, stock());
         }
+    }
+
+    @Test
+    void demoProductsFromBeforeSubcategoriesGetTheirDetailsOnce() {
+        seeder.run();
+        String shelf = "SELECT c.reference_id FROM product.product p JOIN product.category c ON c.id = p.category_id WHERE p.reference_id = 'PRD-DEMO-13'";
+        String options = "SELECT COUNT(*) FROM product.product_attribute_option po JOIN product.product p ON p.id = po.product_id WHERE p.reference_id = 'PRD-DEMO-13'";
+        String expected = jdbc.queryForObject(shelf, String.class);
+        int count = jdbc.queryForObject(options, Integer.class);
+
+        // As it was with V2, with a name somebody changed since.
+        jdbc.update("DELETE FROM product.product_attribute_option WHERE product_id = (SELECT id FROM product.product WHERE reference_id = 'PRD-DEMO-13')");
+        jdbc.update("UPDATE product.product SET name = 'Renamed', category_id = (SELECT id FROM product.category WHERE reference_id = 'PCAT-MEN') WHERE reference_id = 'PRD-DEMO-13'");
+        seeder.run();
+        String state = "SELECT name || version FROM product.product WHERE reference_id = 'PRD-DEMO-13'";
+        String after = jdbc.queryForObject(state, String.class);
+        seeder.run();
+        assertEquals(expected, jdbc.queryForObject(shelf, String.class));
+        assertEquals(count, jdbc.queryForObject(options, Integer.class));
+        assertEquals("Renamed", after.substring(0, 7));
+        assertEquals(after, jdbc.queryForObject(state, String.class));
     }
 }

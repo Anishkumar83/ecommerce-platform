@@ -63,7 +63,7 @@ describe('LoginComponent', () => {
 
   it('should trigger real authService.login via POST /api/v1/auth/login when form is submitted', () => {
     component.loginForm.patchValue({
-      organization: 'Partner Alpha',
+      organization: 'Global Retail Alliance',
       username: 'alice.partner',
       password: 'Partner@123'
     });

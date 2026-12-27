@@ -20,6 +20,11 @@
         <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
     </bean>
 
+    <bean id="attributeRepository" class="com.ecommerce.platform.product.repository.AttributeRepositoryImpl" depends-on="flyway">
+        <property name="jdbcQueryExecutor" ref="jdbcQueryExecutor"/>
+        <property name="jdbcUpdateExecutor" ref="jdbcUpdateExecutor"/>
+    </bean>
+
     <bean id="serviceTokenIssuer" class="com.ecommerce.platform.product.security.ServiceTokenIssuer">
         <property name="secret" value="${jwt.secret}"/>
     </bean>
@@ -31,18 +36,27 @@
 
     <bean id="categoryService" class="com.ecommerce.platform.product.service.CategoryServiceImpl">
         <property name="categoryRepository" ref="categoryRepository"/>
+        <property name="attributeRepository" ref="attributeRepository"/>
+    </bean>
+
+    <bean id="attributeService" class="com.ecommerce.platform.product.service.AttributeServiceImpl">
+        <property name="attributeRepository" ref="attributeRepository"/>
+        <property name="categoryRepository" ref="categoryRepository"/>
     </bean>
 
     <bean id="productService" class="com.ecommerce.platform.product.service.ProductServiceImpl">
         <property name="productRepository" ref="productRepository"/>
         <property name="productImageRepository" ref="productImageRepository"/>
         <property name="categoryRepository" ref="categoryRepository"/>
+        <property name="attributeRepository" ref="attributeRepository"/>
+        <property name="attributeService" ref="attributeService"/>
         <property name="partyClient" ref="partyClient"/>
     </bean>
 
     <bean id="shopService" class="com.ecommerce.platform.product.service.ShopServiceImpl">
         <property name="productRepository" ref="productRepository"/>
         <property name="productImageRepository" ref="productImageRepository"/>
+        <property name="attributeRepository" ref="attributeRepository"/>
         <property name="partyClient" ref="partyClient"/>
     </bean>
 
@@ -53,6 +67,7 @@
     <bean id="productController" class="com.ecommerce.platform.product.controller.ProductController">
         <property name="productService" ref="productService"/>
         <property name="categoryService" ref="categoryService"/>
+        <property name="attributeService" ref="attributeService"/>
         <property name="shopService" ref="shopService"/>
     </bean>
 
@@ -60,6 +75,7 @@
         <bean id="productDemoSeeder" class="com.ecommerce.platform.product.seed.ProductDemoSeeder">
             <property name="enabled" value="${demo.seed.enabled:true}"/>
             <property name="categoryRepository" ref="categoryRepository"/>
+            <property name="attributeRepository" ref="attributeRepository"/>
             <property name="productRepository" ref="productRepository"/>
             <property name="productImageRepository" ref="productImageRepository"/>
         </bean>

@@ -4,8 +4,9 @@ import com.ecommerce.platform.data.pagination.PageResult;
 import com.ecommerce.platform.product.domain.Product;
 import com.ecommerce.platform.product.dto.request.ProductSearchRequest;
 import com.ecommerce.platform.product.dto.request.ShopSearchRequest;
-import com.ecommerce.platform.product.dto.response.NamedCount;
 import com.ecommerce.platform.product.dto.response.ProductStatsResponse;
+import com.ecommerce.platform.product.dto.response.ShopCategoryResponse;
+import com.ecommerce.platform.product.dto.response.ShopFiltersResponse;
 import com.ecommerce.platform.product.dto.response.StockMovementResponse;
 
 import java.util.Collection;
@@ -45,8 +46,11 @@ public interface ProductRepository {
 
     List<Product> findOnSale(Collection<String> referenceIds, Collection<String> sellers);
 
+    /** What the same search can be narrowed by. */
+    ShopFiltersResponse findShopFilters(ShopSearchRequest request, Collection<String> sellers);
+
     /** Categories with something on sale, in shop order. */
-    List<NamedCount> findShopCategories(Collection<String> sellers);
+    List<ShopCategoryResponse> findShopCategories(Collection<String> sellers);
 
     PageResult<StockMovementResponse> findMovements(Long productId, int page, int size);
 

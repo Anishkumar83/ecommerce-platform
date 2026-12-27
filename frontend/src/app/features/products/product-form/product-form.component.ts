@@ -1,19 +1,21 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { forkJoin, of } from 'rxjs';
-import { Product, ProductCategory, ProductSeller } from '../../../core/models/product.models';
+import { forkJoin, of, Subscription } from 'rxjs';
+import { CategoryAttribute, Product, ProductCategory, ProductSeller } from '../../../core/models/product.models';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ProductService } from '../../../core/services/product.service';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { SkeletonComponent } from '../../../shared/components/skeleton/skeleton.component';
+import { CategoryPickerComponent } from '../category-picker.component';
+import { ChipPickerComponent } from '../chip-picker.component';
 import { CURRENCIES } from '../product-labels';
 
 /** Adds a product, or edits one when the address names it. */
 @Component({
   selector: 'app-product-form',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterModule, PageHeaderComponent, SkeletonComponent],
+  imports: [ReactiveFormsModule, RouterModule, CategoryPickerComponent, ChipPickerComponent, PageHeaderComponent, SkeletonComponent],
   template: `
     <div class="page">
       <app-page-header
@@ -64,28 +66,86 @@ import { CURRENCIES } from '../product-labels';
                   [class.is-invalid]="invalid('description')"
                   [attr.aria-invalid]="invalid('description')"
                   aria-describedby="description-note"
-                  class="form-control"
-                  rows="4"
+                  class="form-control description"
+                  rows="2"
                   maxlength="5000"
                 ></textarea>
               </div>
+            </div>
+          </section>
+          <section class="form-section">
+            <div class="form-section-intro">
+              <h2>Category and details</h2>
+              <p>Customers browse by category and filter by these details.</p>
+            </div>
+            <div class="form-fields">
+              <app-category-picker
+                class="field-wide"
+                [categories]="categories()"
+                [value]="category()"
+                [current]="product()?.categoryReferenceId ?? ''"
+                [invalid]="invalid('categoryReferenceId')"
+                (valueChange)="setCategory($event)"
+              />
+              @if (attributesLoading()) {
+                <app-skeleton class="field-wide" [lines]="2" height="34px" gap="12px" />
+              } @else if (attributesError()) {
+                <div class="notice notice-danger field-wide flex-wrap items-center justify-between" role="alert">
+                  <span>{{ attributesError() }}</span>
+                  <button type="button" class="btn btn-secondary btn-sm" (click)="loadAttributes()">Try again</button>
+                </div>
+              } @else {
+                @for (a of attributes(); track a.referenceId) {
+                  <div
+                    class="detail"
+                    [class.field-wide]="a.options.length > 6"
+                    [class.is-invalid]="missing(a)"
+                    [attr.tabindex]="missing(a) ? -1 : null"
+                    [style.animationDelay.ms]="$index * 50"
+                  >
+                    <div class="detail-head">
+                      <span class="form-label">{{ a.name }}@if (a.required) {<span class="required" title="Needed before it goes on sale">*</span>}</span>
+                      @if (selectedOf(a).length) {
+                        <button type="button" class="clear" [attr.aria-label]="'Clear ' + a.name" (click)="choose(a, [])">Clear</button>
+                      } @else if (a.multiple) {
+                        <span class="form-hint">Choose all that fit</span>
+                      }
+                    </div>
+                    <app-chip-picker [label]="a.name" [required]="a.required" [chips]="a.options" [multiple]="a.multiple" [selected]="selectedOf(a)" (selectedChange)="choose(a, $event)" />
+                    @if (missing(a)) {
+                      <span class="form-error">Choose {{ a.name.toLowerCase() }}. A product on sale needs it.</span>
+                    }
+                  </div>
+                }
+                @if (needed()) {
+                  <p class="form-hint field-wide" aria-live="polite">{{ needed() }}</p>
+                }
+              }
+            </div>
+          </section>
+          <section class="form-section">
+            <div class="form-section-intro">
+              <h2>Selling it</h2>
+              <p>The seller cannot be changed later. You add stock from the product page after saving.</p>
+            </div>
+            <div class="form-fields">
               <div class="form-group">
-                <label for="category" class="form-label">Category<span class="required">*</span></label>
+                <label for="seller" class="form-label">Seller<span class="required">*</span></label>
                 <select
-                  id="category"
-                  formControlName="categoryReferenceId"
-                  [class.is-invalid]="invalid('categoryReferenceId')"
-                  [attr.aria-invalid]="invalid('categoryReferenceId')"
-                  aria-describedby="category-note"
+                  id="seller"
+                  formControlName="sellerPartyReferenceId"
+                  [class.is-invalid]="invalid('sellerPartyReferenceId')"
+                  [attr.aria-invalid]="invalid('sellerPartyReferenceId')"
+                  aria-describedby="seller-note"
                   class="form-control form-select"
                 >
                   <option value="" disabled>Choose one</option>
-                  @for (c of openCategories(); track c.referenceId) {
-                    <option [value]="c.referenceId">{{ c.name }}</option>
+                  @for (s of sellers(); track s.partyReferenceId) {
+                    <option [value]="s.partyReferenceId">{{ s.name }}</option>
                   }
                 </select>
-                @if (invalid('categoryReferenceId')) {
-                  <span id="category-note" class="form-error">Choose a category.</span>
+                @if (invalid('sellerPartyReferenceId')) {
+                  <span id="seller-note" class="form-error">Choose a seller.</span>
                 }
               </div>
               <div class="form-group">
@@ -107,46 +167,11 @@ import { CURRENCIES } from '../product-labels';
                   >
                 }
               </div>
-            </div>
-          </section>
-          <section class="form-section">
-            <div class="form-section-intro">
-              <h2>Who sells it</h2>
-              <p>This cannot be changed later.</p>
-            </div>
-            <div class="form-fields">
-              <div class="form-group field-wide">
-                <label for="seller" class="form-label">Seller<span class="required">*</span></label>
-                <select
-                  id="seller"
-                  formControlName="sellerPartyReferenceId"
-                  [class.is-invalid]="invalid('sellerPartyReferenceId')"
-                  [attr.aria-invalid]="invalid('sellerPartyReferenceId')"
-                  aria-describedby="seller-note"
-                  class="form-control form-select"
-                >
-                  <option value="" disabled>Choose one</option>
-                  @for (s of sellers(); track s.partyReferenceId) {
-                    <option [value]="s.partyReferenceId">{{ s.name }}</option>
-                  }
-                </select>
-                @if (invalid('sellerPartyReferenceId')) {
-                  <span id="seller-note" class="form-error">Choose a seller.</span>
-                }
-              </div>
               @if (seller() && !seller()!.canPublish) {
                 <div class="notice notice-warning field-wide">
                   {{ seller()!.name }} is not active yet. You can save drafts, but not put them on sale.
                 </div>
               }
-            </div>
-          </section>
-          <section class="form-section">
-            <div class="form-section-intro">
-              <h2>Price and stock</h2>
-              <p>You add stock from the product page after saving.</p>
-            </div>
-            <div class="form-fields">
               <div class="form-group">
                 <label for="price" class="form-label">Price<span class="required">*</span></label>
                 <input
@@ -200,7 +225,7 @@ import { CURRENCIES } from '../product-labels';
           </section>
           <div class="form-actions">
             <a [routerLink]="refId ? ['/product/list', refId] : '/product/list'" class="btn btn-secondary">Cancel</a>
-            <button type="submit" class="btn btn-primary" [disabled]="saving()">
+            <button type="submit" class="btn btn-primary" [disabled]="saving() || attributesLoading()">
               @if (saving()) {
                 <span class="spinner"></span>
               }
@@ -211,6 +236,15 @@ import { CURRENCIES } from '../product-labels';
       }
     </div>
   `,
+  styles: [
+    `
+      .detail { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; outline: none; animation: riseIn 280ms var(--ease-out) backwards; }
+      .detail-head { display: flex; align-items: baseline; gap: var(--space-3); }
+      .description { min-height: 64px; }
+      .clear { padding: 0; font-size: var(--font-size-xs); border: 0; background: none; color: var(--color-primary); font-family: inherit; cursor: pointer; animation: fadeIn var(--transition-normal); }
+      .clear:hover { text-decoration: underline; }
+    `,
+  ],
 })
 export class ProductFormComponent implements OnInit {
   private readonly productService = inject(ProductService);
@@ -226,9 +260,22 @@ export class ProductFormComponent implements OnInit {
   readonly saving = signal(false);
   readonly error = signal('');
 
-  readonly openCategories = computed(() =>
-    this.categories().filter((c) => c.activeCode === 'ACTV' || c.referenceId === this.product()?.categoryReferenceId),
-  );
+  readonly category = signal('');
+  readonly attributes = signal<CategoryAttribute[]>([]);
+  readonly attributesLoading = signal(false);
+  readonly attributesError = signal('');
+  readonly submitted = signal(false);
+  /** Choices by attribute. Those of a category left behind stay here, so going back brings them back. */
+  private readonly chosen = signal<Record<string, string[]>>({});
+  private readonly detailsTouched = signal(false);
+  private readonly loadedAttributes = new Map<string, CategoryAttribute[]>();
+  private attributesRequest?: Subscription;
+
+  readonly needed = computed(() => {
+    const names = this.attributes().filter((a) => a.required && !this.selectedOf(a).length).map((a) => a.name.toLowerCase());
+    if (!names.length || this.product()?.statusCode === 'ACTIVE') return '';
+    return `Still needed before it goes on sale: ${names.join(', ')}. You can save the draft without.`;
+  });
 
   readonly form = inject(FormBuilder).nonNullable.group({
     name: ['', [Validators.required, Validators.pattern(/\S/)]],
@@ -271,8 +318,10 @@ export class ProductFormComponent implements OnInit {
             ]);
           }
           this.product.set(p);
+          this.chosen.set(Object.fromEntries((p.details ?? []).map((d) => [d.attributeReferenceId, d.options.map((o) => o.referenceId)])));
           this.form.patchValue({ ...p, description: p.description ?? '' });
           this.form.controls.sellerPartyReferenceId.disable();
+          this.setCategory(p.categoryReferenceId);
         } else if (sellers.data.length === 1) {
           this.form.controls.sellerPartyReferenceId.setValue(sellers.data[0].partyReferenceId);
         }
@@ -285,6 +334,63 @@ export class ProductFormComponent implements OnInit {
     });
   }
 
+  setCategory(referenceId: string): void {
+    this.category.set(referenceId);
+    this.form.controls.categoryReferenceId.setValue(referenceId);
+    this.loadAttributes();
+  }
+
+  loadAttributes(): void {
+    const category = this.category();
+    this.attributesRequest?.unsubscribe();
+    this.attributesError.set('');
+    const known = this.loadedAttributes.get(category);
+    this.attributes.set(known ?? []);
+    this.attributesLoading.set(!!category && !known);
+    if (!category || known) return;
+    this.attributesRequest = this.productService.getCategoryAttributes(category).subscribe({
+      next: (res) => {
+        const attributes = this.withCurrentOptions(category, res.data ?? []);
+        this.loadedAttributes.set(category, attributes);
+        this.attributes.set(attributes);
+        this.attributesLoading.set(false);
+      },
+      error: (err) => {
+        this.attributesLoading.set(false);
+        // A service that does not know details yet answers 404: then there is nothing to choose.
+        if (err?.status !== 404) this.attributesError.set(err?.error?.message || 'The details of this category could not be loaded.');
+      },
+    });
+  }
+
+  /** Options that were switched off later stay visible on the products that have them. */
+  private withCurrentOptions(category: string, attributes: CategoryAttribute[]): CategoryAttribute[] {
+    const product = this.product();
+    if (product?.categoryReferenceId !== category) return attributes;
+    return attributes.map((a) => {
+      const has = product.details?.find((d) => d.attributeReferenceId === a.referenceId)?.options ?? [];
+      const retired = has.filter((o) => !a.options.some((x) => x.referenceId === o.referenceId));
+      return retired.length ? { ...a, options: [...a.options, ...retired.map((o) => ({ ...o, activeCode: 'INACTV' }))] } : a;
+    });
+  }
+
+  /** Only what this category still offers, and one option where only one is allowed. */
+  selectedOf(attribute: CategoryAttribute): string[] {
+    const chosen = this.chosen()[attribute.referenceId] ?? [];
+    const valid = chosen.filter((id) => attribute.options.some((o) => o.referenceId === id));
+    return attribute.multiple ? valid : valid.slice(0, 1);
+  }
+
+  choose(attribute: CategoryAttribute, optionReferenceIds: string[]): void {
+    this.detailsTouched.set(true);
+    this.chosen.update((all) => ({ ...all, [attribute.referenceId]: optionReferenceIds }));
+  }
+
+  /** Drafts may be incomplete, products on sale may not. */
+  missing(attribute: CategoryAttribute): boolean {
+    return this.submitted() && this.product()?.statusCode === 'ACTIVE' && attribute.required && !this.selectedOf(attribute).length;
+  }
+
   seller(): ProductSeller | undefined {
     return this.sellers().find((s) => s.partyReferenceId === this.form.getRawValue().sellerPartyReferenceId);
   }
@@ -295,15 +401,24 @@ export class ProductFormComponent implements OnInit {
   }
 
   save(): void {
-    if (this.form.invalid) {
+    this.submitted.set(true);
+    if (this.form.invalid || this.attributes().some((a) => this.missing(a))) {
       this.form.markAllAsTouched();
       setTimeout(() => document.querySelector<HTMLElement>('form .is-invalid')?.focus());
       return;
     }
     const value = this.form.getRawValue();
+    const detailsChanged = !this.refId || this.detailsTouched() || value.categoryReferenceId !== this.product()?.categoryReferenceId;
     this.saving.set(true);
     this.productService
-      .save({ ...value, price: value.price!, referenceId: this.refId || undefined, version: this.product()?.version })
+      .save({
+        ...value,
+        price: value.price!,
+        referenceId: this.refId || undefined,
+        version: this.product()?.version,
+        // Without the list of details there is nothing safe to send, so the product keeps what it has.
+        optionReferenceIds: detailsChanged && !this.attributesError() ? this.attributes().flatMap((a) => this.selectedOf(a)) : undefined,
+      })
       .subscribe({
         next: (res) => {
           this.notification.success(this.refId ? `${res.data.name} saved` : `${res.data.name} saved as a draft`);

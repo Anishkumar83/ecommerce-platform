@@ -584,6 +584,13 @@ Schema: `product`.
 - Creates `product_image`.
 - `stock_movement` gets `source_reference` with an index, and accepts the reason `CANCELLED`. Existing rows are unchanged.
 
+## V3 — Add Subcategories and Attributes
+
+**File:** `V3__add_subcategories_and_attributes.sql`
+- `category` gets `parent_id` with an index. `uq_category_name` now covers the name under the same parent instead of all names.
+- Creates `attribute`, `attribute_option`, `category_attribute` and `product_attribute_option`.
+- Structure only: existing categories stay at the top and existing products have no options.
+
 ---
 
 # Order Service — SQL Changelog

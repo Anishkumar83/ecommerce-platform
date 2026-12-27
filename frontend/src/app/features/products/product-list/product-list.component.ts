@@ -11,6 +11,7 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { SearchBarComponent } from '../../../shared/components/search-bar/search-bar.component';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { categoryPaths, detailSummary, productCategoryPath } from '../catalogue';
 import { PRODUCT_STATUSES, productStatus, stockState } from '../product-labels';
 import { ProductThumbComponent } from '../product-thumb.component';
 import { StockDialogComponent } from '../stock-dialog/stock-dialog.component';
@@ -60,8 +61,8 @@ import { StockDialogComponent } from '../stock-dialog/stock-dialog.component';
               <app-search-bar placeholder="Name, SKU or seller" [value]="query()" (searchChange)="query.set($event); reload()" />
               <select class="form-control form-select" aria-label="Category" [ngModel]="category()" (ngModelChange)="category.set($event); reload()">
                 <option value="">Any category</option>
-                @for (c of categories(); track c.referenceId) {
-                  <option [value]="c.referenceId">{{ c.name }}</option>
+                @for (c of categoryOptions(); track c.referenceId) {
+                  <option [value]="c.referenceId">{{ c.label }}</option>
                 }
               </select>
               <select class="form-control form-select" aria-label="Stock" [ngModel]="stock()" (ngModelChange)="stock.set($event); reload()">
@@ -88,6 +89,12 @@ import { StockDialogComponent } from '../stock-dialog/stock-dialog.component';
                     <span class="cell-sub ref">{{ row.sku }}</span>
                   </span>
                 </span>
+              }
+              @case ('categoryName') {
+                {{ categoryPath(row) }}
+                @if (detailSummary(row); as summary) {
+                  <span class="cell-sub">{{ summary }}</span>
+                }
               }
               @case ('price') {
                 <span class="nowrap">{{ val | currency: row.currencyCode }}</span>
@@ -147,11 +154,15 @@ export class ProductListComponent implements OnInit {
   readonly canEdit = inject(AuthService).hasPermission('PRODUCT_WRITE');
   readonly inventory = this.route.snapshot.routeConfig?.path === 'inventory';
   readonly statuses = PRODUCT_STATUSES;
+  readonly categoryPath = productCategoryPath;
+  readonly detailSummary = detailSummary;
   readonly productStatus = productStatus;
   readonly stockState = stockState;
 
   readonly products = signal<Product[]>([]);
   readonly categories = signal<ProductCategory[]>([]);
+  /** A main category also finds the products of its subcategories. */
+  readonly categoryOptions = computed(() => categoryPaths(this.categories()));
   readonly loading = signal(true);
   readonly error = signal('');
   readonly page = signal(0);
@@ -177,7 +188,7 @@ export class ProductListComponent implements OnInit {
       ]
     : [
         { key: 'name', label: 'Product' },
-        { key: 'categoryName', label: 'Category', width: '140px' },
+        { key: 'categoryName', label: 'Category', width: '190px' },
         { key: 'sellerName', label: 'Seller' },
         { key: 'price', label: 'Price', width: '120px', align: 'right' },
         { key: 'stockQuantity', label: 'In stock', width: '100px', align: 'right' },

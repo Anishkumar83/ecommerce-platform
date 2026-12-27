@@ -14,7 +14,10 @@ public interface CategoryRepository {
 
     Optional<Category> findByReferenceId(String referenceId);
 
-    boolean nameTaken(String name, Long exceptId);
+    /** Whether another category under the same parent, or at the top when it is null, has this name. */
+    boolean nameTaken(String name, Long parentId, Long exceptId);
+
+    boolean hasChildren(Long id);
 
     List<Category> findAll();
 

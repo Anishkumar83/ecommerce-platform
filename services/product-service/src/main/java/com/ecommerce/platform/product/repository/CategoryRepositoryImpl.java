@@ -23,6 +23,7 @@ public class CategoryRepositoryImpl implements CategoryRepository {
     private static final RowMapper<Category> ROW_MAPPER = (rs, rowNum) -> Category.builder()
             .id(rs.getLong("id"))
             .referenceId(rs.getString("reference_id"))
+            .parentId(rs.getObject("parent_id", Long.class))
             .name(rs.getString("name"))
             .description(rs.getString("description"))
             .sortOrder(rs.getInt("sort_order"))
@@ -36,18 +37,19 @@ public class CategoryRepositoryImpl implements CategoryRepository {
 
     @Override
     public Category save(Category c) {
-        jdbcUpdateExecutor.update("INSERT INTO product.category (reference_id, name, description, sort_order, active_code, created_by, updated_by) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                c.getReferenceId(), c.getName(), c.getDescription(), c.getSortOrder(), c.getActiveCode(), c.getCreatedBy(), c.getUpdatedBy());
+        jdbcUpdateExecutor.update("INSERT INTO product.category (reference_id, parent_id, name, description, sort_order, active_code, created_by, updated_by) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                c.getReferenceId(), c.getParentId(), c.getName(), c.getDescription(), c.getSortOrder(), c.getActiveCode(), c.getCreatedBy(), c.getUpdatedBy());
         return findByReferenceId(c.getReferenceId()).orElseThrow();
     }
 
     @Override
     public void update(Category c) {
         OptimisticLockException.requireUpdated(jdbcUpdateExecutor.update(
-                "UPDATE product.category SET name = ?, description = ?, sort_order = ?, active_code = ?, updated_by = ?, "
+                "UPDATE product.category SET parent_id = ?, name = ?, description = ?, sort_order = ?, active_code = ?, updated_by = ?, "
                         + "updated_at = CURRENT_TIMESTAMP, version = version + 1 WHERE id = ? AND version = ?",
-                c.getName(), c.getDescription(), c.getSortOrder(), c.getActiveCode(), c.getUpdatedBy(), c.getId(), c.getVersion()), "category", c.getId());
+                c.getParentId(), c.getName(), c.getDescription(), c.getSortOrder(), c.getActiveCode(), c.getUpdatedBy(), c.getId(), c.getVersion()),
+                "category", c.getId());
     }
 
     @Override
@@ -56,9 +58,14 @@ public class CategoryRepositoryImpl implements CategoryRepository {
     }
 
     @Override
-    public boolean nameTaken(String name, Long exceptId) {
-        return !jdbcQueryExecutor.queryForList("SELECT * FROM product.category WHERE LOWER(name) = LOWER(?) AND id <> ?",
-                ROW_MAPPER, name, exceptId == null ? -1L : exceptId).isEmpty();
+    public boolean nameTaken(String name, Long parentId, Long exceptId) {
+        return !jdbcQueryExecutor.queryForList("SELECT * FROM product.category WHERE COALESCE(parent_id, 0) = ? AND LOWER(name) = LOWER(?) AND id <> ?",
+                ROW_MAPPER, parentId == null ? 0L : parentId, name, exceptId == null ? -1L : exceptId).isEmpty();
+    }
+
+    @Override
+    public boolean hasChildren(Long id) {
+        return !jdbcQueryExecutor.queryForList("SELECT * FROM product.category WHERE parent_id = ? LIMIT 1", ROW_MAPPER, id).isEmpty();
     }
 
     @Override

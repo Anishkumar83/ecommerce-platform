@@ -3,7 +3,8 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiResponse, PageDto } from '../models/api-response.model';
 import {
-  Product, ProductCategory, ProductSearchRequest, ProductSeller, ProductStats, SaveCategoryRequest, SaveProductRequest, StockMovement,
+  Attribute, CategoryAttribute, Product, ProductCategory, ProductSearchRequest, ProductSeller, ProductStats, SaveAttributeRequest,
+  SaveCategoryRequest, SaveProductRequest, StockMovement,
 } from '../models/product.models';
 
 /** Pictures are public, so an <img> can load them without a token. */
@@ -70,5 +71,18 @@ export class ProductService {
 
   saveCategory(request: SaveCategoryRequest) {
     return this.post<ProductCategory>('category/save', request);
+  }
+
+  /** What a product in this category can say about itself, inherited attributes included. */
+  getCategoryAttributes(referenceId: string) {
+    return this.post<CategoryAttribute[]>('category/attributes', { referenceId });
+  }
+
+  getAttributes() {
+    return this.post<Attribute[]>('attribute/list');
+  }
+
+  saveAttribute(request: SaveAttributeRequest) {
+    return this.post<Attribute>('attribute/save', request);
   }
 }

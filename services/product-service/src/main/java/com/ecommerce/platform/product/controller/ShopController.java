@@ -4,7 +4,8 @@ import com.ecommerce.platform.product.domain.ProductImage;
 import com.ecommerce.platform.product.dto.request.ProductListRequest;
 import com.ecommerce.platform.product.dto.request.ProductReferenceRequest;
 import com.ecommerce.platform.product.dto.request.ShopSearchRequest;
-import com.ecommerce.platform.product.dto.response.NamedCount;
+import com.ecommerce.platform.product.dto.response.ShopCategoryResponse;
+import com.ecommerce.platform.product.dto.response.ShopFiltersResponse;
 import com.ecommerce.platform.product.dto.response.ShopProductResponse;
 import com.ecommerce.platform.product.service.ShopService;
 import com.ecommerce.platform.web.dto.response.ApiResponse;
@@ -37,8 +38,14 @@ public class ShopController {
 
     @PostMapping("/products/search")
     @PublicEndpoint
-    public ApiResponse<PageDto<ShopProductResponse>> search(@RequestBody ShopSearchRequest request) {
+    public ApiResponse<PageDto<ShopProductResponse>> search(@Valid @RequestBody ShopSearchRequest request) {
         return ApiResponse.success(PageDto.from(shopService.search(request)), "Products retrieved");
+    }
+
+    @PostMapping("/products/filters")
+    @PublicEndpoint
+    public ApiResponse<ShopFiltersResponse> filters(@Valid @RequestBody ShopSearchRequest request) {
+        return ApiResponse.success(shopService.getFilters(request), "Filters retrieved");
     }
 
     @PostMapping("/products/list")
@@ -55,7 +62,7 @@ public class ShopController {
 
     @PostMapping("/categories")
     @PublicEndpoint
-    public ApiResponse<List<NamedCount>> categories() {
+    public ApiResponse<List<ShopCategoryResponse>> categories() {
         return ApiResponse.success(shopService.getCategories(), "Categories retrieved");
     }
 

@@ -61,7 +61,7 @@ class ProductIntegrationTest extends AbstractIntegrationTest {
         when(partyClient.findSeller(any())).thenReturn(Optional.empty());
         when(partyClient.findSeller(eq("S-MINE"))).thenReturn(Optional.of(mine));
 
-        jdbc.execute("TRUNCATE product.stock_movement, product.product, product.category RESTART IDENTITY CASCADE");
+        jdbc.execute("TRUNCATE product.stock_movement, product.product, product.category, product.attribute RESTART IDENTITY CASCADE");
         jdbc.update("INSERT INTO product.category (reference_id, name) VALUES ('CAT-1', 'Audio')");
         jdbc.update("INSERT INTO product.product (reference_id, seller_party_reference_id, seller_name, category_id, sku, name, price, currency_code, stock_quantity) "
                 + "SELECT 'P-OTHER', 'S-OTHER', 'Other Shop', id, 'SKU-1', 'Not mine', 10, 'USD', 3 FROM product.category");

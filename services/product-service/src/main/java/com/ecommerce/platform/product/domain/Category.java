@@ -16,6 +16,7 @@ import java.time.Instant;
 public class Category {
     private Long id;
     private String referenceId;
+    private Long parentId; // Null at the top
     private String name;
     private String description;
     private Integer sortOrder;

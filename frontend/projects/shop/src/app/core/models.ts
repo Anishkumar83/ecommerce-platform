@@ -16,11 +16,23 @@ export interface Product {
   onlyLeft: number | null;
   maxQuantity: number;
   imageReferences: string[];
+  /** Null at the top. Missing until the server knows subcategories, like `details`. */
+  parentCategoryReferenceId?: string | null;
+  parentCategoryName?: string | null;
+  details?: ProductDetail[];
 }
+export interface ProductDetail { attributeReferenceId: string; name: string; options: { referenceId: string; name: string; colorHex: string | null }[] }
 
-export interface Category { referenceId: string; name: string; count: number }
+/** Two levels at most. The count of a parent includes its children. */
+export interface Category { referenceId: string; name: string; count: number; children: Category[] }
 export type Sort = 'NEWEST' | 'PRICE_LOW' | 'PRICE_HIGH';
-export interface ProductSearch { query?: string; categoryReferenceId?: string; inStockOnly?: boolean; sort?: Sort; page?: number; size?: number }
+export interface ProductFilter { query?: string; categoryReferenceId?: string; inStockOnly?: boolean; optionReferenceIds?: string[]; minPrice?: number; maxPrice?: number }
+export interface ProductSearch extends ProductFilter { sort?: Sort; page?: number; size?: number }
+
+export interface FacetOption { referenceId: string; name: string; colorHex: string | null; count: number }
+export interface Facet { referenceId: string; name: string; options: FacetOption[] }
+/** What can be chosen, and how many products each choice gives. Prices are null when there are several currencies. */
+export interface Facets { minPrice: number | null; maxPrice: number | null; currencyCode: string | null; attributes: Facet[] }
 
 export interface Address {
   recipientName: string;

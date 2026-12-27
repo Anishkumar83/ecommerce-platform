@@ -11,6 +11,9 @@ import com.ecommerce.platform.product.dto.request.ShopSearchRequest;
 import com.ecommerce.platform.product.dto.response.DailyStockChange;
 import com.ecommerce.platform.product.dto.response.NamedCount;
 import com.ecommerce.platform.product.dto.response.ProductStatsResponse;
+import com.ecommerce.platform.product.dto.response.ShopCategoryResponse;
+import com.ecommerce.platform.product.dto.response.ShopFiltersResponse;
+import com.ecommerce.platform.product.dto.response.ShopFiltersResponse.Filter;
 import com.ecommerce.platform.product.dto.response.StockMovementResponse;
 import com.ecommerce.platform.product.exception.OptimisticLockException;
 import lombok.NoArgsConstructor;
@@ -20,17 +23,21 @@ import org.springframework.jdbc.core.RowMapper;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Setter
 @NoArgsConstructor
 public class ProductRepositoryImpl implements ProductRepository {
 
-    private static final String SELECT = "SELECT p.*, c.reference_id AS category_reference_id, c.name AS category_name "
-            + "FROM product.product p JOIN product.category c ON c.id = p.category_id WHERE 1=1";
+    private static final String FROM = " FROM product.product p JOIN product.category c ON c.id = p.category_id "
+            + "LEFT JOIN product.category parent ON parent.id = c.parent_id WHERE 1=1";
+    private static final String SELECT = "SELECT p.*, c.reference_id AS category_reference_id, c.name AS category_name, "
+            + "parent.reference_id AS parent_category_reference_id, parent.name AS parent_category_name" + FROM;
     private static final String IS_LOW = "p.stock_quantity > 0 AND p.stock_quantity <= p.low_stock_threshold";
 
     private JdbcQueryExecutor jdbcQueryExecutor;
@@ -45,6 +52,8 @@ public class ProductRepositoryImpl implements ProductRepository {
             .categoryId(rs.getLong("category_id"))
             .categoryReferenceId(rs.getString("category_reference_id"))
             .categoryName(rs.getString("category_name"))
+            .parentCategoryReferenceId(rs.getString("parent_category_reference_id"))
+            .parentCategoryName(rs.getString("parent_category_name"))
             .sku(rs.getString("sku"))
             .name(rs.getString("name"))
             .description(rs.getString("description"))
@@ -107,10 +116,7 @@ public class ProductRepositoryImpl implements ProductRepository {
             sql.append(" AND (p.name ILIKE ? OR p.sku ILIKE ? OR p.seller_name ILIKE ? OR p.reference_id ILIKE ?)");
             params.addAll(Collections.nCopies(4, pattern));
         }
-        if (hasText(request.getCategoryReferenceId())) {
-            sql.append(" AND c.reference_id = ?");
-            params.add(request.getCategoryReferenceId());
-        }
+        addCategory(request.getCategoryReferenceId(), sql, params);
         if (hasText(request.getSellerPartyReferenceId())) {
             sql.append(" AND p.seller_party_reference_id = ?");
             params.add(request.getSellerPartyReferenceId());
@@ -168,29 +174,108 @@ public class ProductRepositoryImpl implements ProductRepository {
 
     @Override
     public PageResult<Product> searchShop(ShopSearchRequest request, Collection<String> sellers) {
-        StringBuilder sql = new StringBuilder(SELECT).append(" AND p.status_code = 'ACTIVE'");
+        StringBuilder sql = new StringBuilder(SELECT);
         List<Object> params = new ArrayList<>();
-        limitTo(sellers, sql, params);
-        if (hasText(request.getQuery())) {
-            // Every word has to appear somewhere, in any order.
-            for (String word : request.getQuery().trim().split("\\s+")) {
-                sql.append(" AND (p.name ILIKE ? OR p.description ILIKE ? OR c.name ILIKE ? OR p.seller_name ILIKE ?)");
-                params.addAll(Collections.nCopies(4, "%" + word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"));
-            }
-        }
-        if (hasText(request.getCategoryReferenceId())) {
-            sql.append(" AND c.reference_id = ?");
-            params.add(request.getCategoryReferenceId());
-        }
-        if (Boolean.TRUE.equals(request.getInStockOnly())) {
-            sql.append(" AND p.stock_quantity > 0");
-        }
+        addShopConditions(request, sellers, findChosenOptions(request), false, sql, params);
+        addPriceLimits(request, sql, params);
         sql.append(switch (request.getSort() == null ? "" : request.getSort()) {
             case "PRICE_LOW" -> " ORDER BY p.price, p.id DESC";
             case "PRICE_HIGH" -> " ORDER BY p.price DESC, p.id DESC";
             default -> " ORDER BY p.id DESC";
         });
         return paginationExecutor.paginate(sql.toString(), PageRequest.of(request.getPage(), request.getSize()), ROW_MAPPER, params.toArray());
+    }
+
+    @Override
+    public ShopFiltersResponse findShopFilters(ShopSearchRequest request, Collection<String> sellers) {
+        Map<Long, List<Long>> chosen = findChosenOptions(request);
+        List<Filter> filters = findFilters(request, sellers, chosen);
+        StringBuilder sql = new StringBuilder("SELECT MIN(p.price) AS lowest, MAX(p.price) AS highest, MIN(p.currency_code) AS currency, "
+                + "COUNT(DISTINCT p.currency_code) AS currencies" + FROM);
+        List<Object> params = new ArrayList<>();
+        addShopConditions(request, sellers, chosen, false, sql, params);
+        RowMapper<ShopFiltersResponse> row = (rs, rowNum) -> rs.getInt("currencies") > 1 ? new ShopFiltersResponse(null, null, null, filters)
+                : new ShopFiltersResponse(rs.getBigDecimal("lowest"), rs.getBigDecimal("highest"), rs.getString("currency"), filters);
+        return jdbcQueryExecutor.queryForObject(sql.toString(), row, params.toArray());
+    }
+
+    private List<Filter> findFilters(ShopSearchRequest request, Collection<String> sellers, Map<Long, List<Long>> chosen) {
+        StringBuilder sql = new StringBuilder("SELECT * FROM (SELECT a.id AS attribute_id, a.reference_id AS attribute_reference, a.name AS attribute_name, "
+                + "a.sort_order AS attribute_order, o.id, o.reference_id, o.name, o.color_hex, o.sort_order, (SELECT COUNT(*)" + FROM
+                + " AND p.id IN (SELECT po.product_id FROM product.product_attribute_option po WHERE po.option_id = o.id)");
+        List<Object> params = new ArrayList<>();
+        addShopConditions(request, sellers, chosen, true, sql, params);
+        addPriceLimits(request, sql, params);
+        sql.append(") AS n FROM product.attribute a JOIN product.attribute_option o ON o.attribute_id = a.id "
+                + "WHERE a.active_code = 'ACTV' AND o.active_code = 'ACTV') f WHERE n > 0");
+        List<Long> chosenIds = chosen.values().stream().flatMap(List::stream).toList();
+        if (!chosenIds.isEmpty()) {
+            sql.append(" OR id IN (").append(marks(chosenIds)).append(")");
+            params.addAll(chosenIds);
+        }
+        sql.append(" ORDER BY attribute_order, LOWER(attribute_name), sort_order, LOWER(name)");
+        Map<String, Filter> filters = new LinkedHashMap<>();
+        RowMapper<Filter> row = (rs, rowNum) -> new Filter(rs.getString("attribute_reference"), rs.getString("attribute_name"),
+                List.of(new ShopFiltersResponse.Option(rs.getString("reference_id"), rs.getString("name"), rs.getString("color_hex"), rs.getLong("n"))));
+        jdbcQueryExecutor.queryForList(sql.toString(), row, params.toArray()).forEach(f ->
+                filters.computeIfAbsent(f.referenceId(), ref -> new Filter(ref, f.name(), new ArrayList<>())).options().addAll(f.options()));
+        return List.copyOf(filters.values());
+    }
+
+    /**
+     * What decides whether customers find a product, apart from the price. Search and filters both use it, so their numbers agree.
+     *
+     * @param perAttribute ignore what is chosen in attribute a of the surrounding query, to count what another option of it would give
+     */
+    private static void addShopConditions(ShopSearchRequest request, Collection<String> sellers, Map<Long, List<Long>> chosen, boolean perAttribute,
+                                          StringBuilder sql, List<Object> params) {
+        sql.append(" AND p.status_code = 'ACTIVE'");
+        limitTo(sellers, sql, params);
+        if (hasText(request.getQuery())) {
+            // Every word has to appear somewhere, in any order.
+            for (String word : request.getQuery().trim().split("\\s+")) {
+                sql.append(" AND (p.name ILIKE ? OR p.description ILIKE ? OR c.name ILIKE ? OR parent.name ILIKE ? OR p.seller_name ILIKE ? "
+                        + "OR EXISTS (SELECT 1 FROM product.product_attribute_option mine JOIN product.attribute_option named ON named.id = mine.option_id "
+                        + "WHERE mine.product_id = p.id AND named.name ILIKE ?))");
+                params.addAll(Collections.nCopies(6, "%" + word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"));
+            }
+        }
+        addCategory(request.getCategoryReferenceId(), sql, params);
+        if (Boolean.TRUE.equals(request.getInStockOnly())) {
+            sql.append(" AND p.stock_quantity > 0");
+        }
+        chosen.forEach((attributeId, optionIds) -> {
+            sql.append(" AND (");
+            if (perAttribute) {
+                sql.append("a.id = ? OR ");
+                params.add(attributeId);
+            }
+            sql.append("p.id IN (SELECT product_id FROM product.product_attribute_option WHERE option_id IN (").append(marks(optionIds)).append(")))");
+            params.addAll(optionIds);
+        });
+    }
+
+    private static void addPriceLimits(ShopSearchRequest request, StringBuilder sql, List<Object> params) {
+        if (request.getMinPrice() != null) {
+            sql.append(" AND p.price >= ?");
+            params.add(request.getMinPrice());
+        }
+        if (request.getMaxPrice() != null) {
+            sql.append(" AND p.price <= ?");
+            params.add(request.getMaxPrice());
+        }
+    }
+
+    /** Option ids by attribute id. Switched-off options are ignored, because customers could not see or undo them. */
+    private Map<Long, List<Long>> findChosenOptions(ShopSearchRequest request) {
+        List<String> references = request.getOptionReferenceIds();
+        if (references == null || references.isEmpty()) {
+            return Map.of();
+        }
+        RowMapper<long[]> row = (rs, rowNum) -> new long[]{rs.getLong("attribute_id"), rs.getLong("id")};
+        return jdbcQueryExecutor.queryForList("SELECT o.attribute_id, o.id FROM product.attribute_option o JOIN product.attribute a ON a.id = o.attribute_id "
+                        + "WHERE a.active_code = 'ACTV' AND o.active_code = 'ACTV' AND o.reference_id IN (" + marks(references) + ")", row, references.toArray())
+                .stream().collect(Collectors.groupingBy(r -> r[0], Collectors.mapping(r -> r[1], Collectors.toList())));
     }
 
     @Override
@@ -201,19 +286,28 @@ public class ProductRepositoryImpl implements ProductRepository {
         StringBuilder sql = new StringBuilder(SELECT).append(" AND p.status_code = 'ACTIVE'");
         List<Object> params = new ArrayList<>();
         limitTo(sellers, sql, params);
-        sql.append(" AND p.reference_id IN (").append(String.join(", ", Collections.nCopies(referenceIds.size(), "?"))).append(") ORDER BY p.id");
+        sql.append(" AND p.reference_id IN (").append(marks(referenceIds)).append(") ORDER BY p.id");
         params.addAll(referenceIds);
         return jdbcQueryExecutor.queryForList(sql.toString(), ROW_MAPPER, params.toArray());
     }
 
     @Override
-    public List<NamedCount> findShopCategories(Collection<String> sellers) {
-        StringBuilder sql = new StringBuilder("SELECT c.reference_id, c.name, COUNT(*) AS n FROM product.product p "
-                + "JOIN product.category c ON c.id = p.category_id WHERE p.status_code = 'ACTIVE'");
+    public List<ShopCategoryResponse> findShopCategories(Collection<String> sellers) {
+        StringBuilder sql = new StringBuilder("SELECT c.reference_id, c.name, parent.reference_id AS parent_reference, parent.name AS parent_name, COUNT(*) AS n"
+                + FROM + " AND p.status_code = 'ACTIVE'");
         List<Object> params = new ArrayList<>();
         limitTo(sellers, sql, params);
-        RowMapper<NamedCount> named = (rs, rowNum) -> new NamedCount(rs.getString("reference_id"), rs.getString("name"), rs.getLong("n"));
-        return jdbcQueryExecutor.queryForList(sql + " GROUP BY c.reference_id, c.name, c.sort_order ORDER BY c.sort_order, c.name", named, params.toArray());
+        sql.append(" GROUP BY c.id, parent.id ORDER BY COALESCE(parent.sort_order, c.sort_order), COALESCE(parent.name, c.name), c.sort_order, c.name");
+        RowMapper<ShopCategoryResponse> row = (rs, rowNum) -> {
+            NamedCount own = new NamedCount(rs.getString("reference_id"), rs.getString("name"), rs.getLong("n"));
+            String parent = rs.getString("parent_reference");
+            return parent == null ? new ShopCategoryResponse(own.referenceId(), own.name(), own.count(), List.of())
+                    : new ShopCategoryResponse(parent, rs.getString("parent_name"), own.count(), List.of(own));
+        };
+        Map<String, ShopCategoryResponse> tree = new LinkedHashMap<>();
+        jdbcQueryExecutor.queryForList(sql.toString(), row, params.toArray()).forEach(shelf -> tree.merge(shelf.referenceId(), shelf, (x, y) ->
+                new ShopCategoryResponse(x.referenceId(), x.name(), x.count() + y.count(), Stream.concat(x.children().stream(), y.children().stream()).toList())));
+        return List.copyOf(tree.values());
     }
 
     @Override
@@ -255,6 +349,14 @@ public class ProductRepositoryImpl implements ProductRepository {
                 + "FROM product.product p WHERE 1=1" + limit, totals, args).orElseThrow();
     }
 
+    /** A parent category includes its children. */
+    private static void addCategory(String referenceId, StringBuilder sql, List<Object> params) {
+        if (hasText(referenceId)) {
+            sql.append(" AND ? IN (c.reference_id, parent.reference_id)");
+            params.add(referenceId);
+        }
+    }
+
     private static void limitTo(Collection<String> sellers, StringBuilder sql, List<Object> params) {
         if (sellers == null) {
             return;
@@ -263,8 +365,12 @@ public class ProductRepositoryImpl implements ProductRepository {
             sql.append(" AND FALSE");
             return;
         }
-        sql.append(" AND p.seller_party_reference_id IN (").append(String.join(", ", Collections.nCopies(sellers.size(), "?"))).append(")");
+        sql.append(" AND p.seller_party_reference_id IN (").append(marks(sellers)).append(")");
         params.addAll(sellers);
+    }
+
+    private static String marks(Collection<?> values) {
+        return String.join(", ", Collections.nCopies(values.size(), "?"));
     }
 
     private static boolean hasText(String value) {

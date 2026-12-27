@@ -82,7 +82,7 @@
 html, body { height: auto; min-height: 100%; }
 /* Bodoni drawn for large print has hairlines that vanish on screens. This is its sturdier cut.
    Important, because every `font` shorthand would switch it back. */
-* { font-variation-settings: 'opsz' 18 !important; }
+* { font-variation-settings: 'opsz' 11 !important; }
 input[type='search']::-webkit-search-cancel-button { display: none; }
 body { background: var(--bg-surface); font-family: var(--font-family); font-size: 1rem; }
 body:has(dialog[open]) { overflow: hidden; }
@@ -134,6 +134,29 @@ h2, .h2 { font-size: clamp(1.7rem, 1.3rem + 1.6vw, 2.6rem); line-height: 1.08; }
 .segmented { border-color: var(--text-primary); }
 .segmented > button { transition: background 260ms, color 260ms; }
 .segmented > button[aria-pressed='true'] { background: var(--text-primary); color: var(--bg-surface); }
+
+/* Panels over the page: from the right (bag), the top (search), the left (menu) and the bottom (filters on a phone). */
+dialog { max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg-surface); color: var(--text-primary); transition: transform 520ms var(--swift), display 520ms allow-discrete, overlay 520ms allow-discrete; }
+dialog::backdrop { background: rgba(42, 7, 22, 0.5); opacity: 0; transition: opacity 400ms, display 400ms allow-discrete, overlay 400ms allow-discrete; }
+dialog[open]::backdrop { opacity: 1; }
+.drawer { inset: 0 0 0 auto; width: min(460px, 100vw); height: 100dvh; transform: translateX(100%); }
+.sheet { inset: 0 0 auto; width: 100%; transform: translateY(-100%); }
+.full { inset: 0; width: 100%; height: 100dvh; transform: translateX(-100%); }
+.tray { inset: auto 0 0; width: 100%; height: min(88dvh, 860px); transform: translateY(100%); }
+:is(.drawer, .full, .tray)[open] { display: flex; flex-direction: column; }
+dialog[open] { transform: none; }
+@starting-style { .drawer[open] { transform: translateX(100%); } .sheet[open] { transform: translateY(-100%); } .full[open] { transform: translateX(-100%); } .tray[open] { transform: translateY(100%); } dialog[open]::backdrop { opacity: 0; } }
+dialog .head { display: flex; align-items: center; justify-content: space-between; padding: var(--space-5) var(--space-6); border-bottom: 1px solid var(--border-subtle); }
+:is(.full, .tray) .head { padding: var(--space-3) var(--space-5); }
+
+/* A heading that folds its content away. The plus turns into a cross. */
+.fold { border-bottom: 1px solid var(--border-default); interpolate-size: allow-keywords; }
+.fold::details-content { height: 0; overflow: clip; transition: height 380ms var(--swift), content-visibility 380ms allow-discrete; }
+.fold[open]::details-content { height: auto; }
+.fold summary { display: flex; align-items: center; justify-content: space-between; padding-block: var(--space-4); font-weight: 600; list-style: none; cursor: pointer; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold summary app-icon { transition: rotate 380ms var(--swift); } .fold[open] summary app-icon { rotate: 135deg; }
+.fold summary:hover { color: var(--color-primary); }
 
 .skeleton-box { background: linear-gradient(100deg, var(--bg-inset) 35%, var(--bg-surface-active) 50%, var(--bg-inset) 65%) 0 0 / 300% 100%; animation: shimmer 1.5s linear infinite; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }

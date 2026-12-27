@@ -12,6 +12,7 @@ public record ProductResponse(
         String referenceId, String sellerPartyReferenceId, String sellerName, String categoryReferenceId, String categoryName,
         String sku, String name, String description, BigDecimal price, String currencyCode,
         int stockQuantity, int lowStockThreshold, String stockState, String statusCode, Long version,
-        Instant createdAt, Instant updatedAt, String updatedBy, List<String> imageReferences
+        Instant createdAt, Instant updatedAt, String updatedBy, List<String> imageReferences,
+        String parentCategoryReferenceId, String parentCategoryName, List<ProductDetailResponse> details
 ) {
 }

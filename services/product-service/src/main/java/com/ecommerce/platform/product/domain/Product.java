@@ -22,6 +22,8 @@ public class Product {
     private Long categoryId;
     private String categoryReferenceId; // Read from the joined category
     private String categoryName;        // Read from the joined category
+    private String parentCategoryReferenceId; // Null when the category is at the top
+    private String parentCategoryName;
     private String sku;
     private String name;
     private String description;

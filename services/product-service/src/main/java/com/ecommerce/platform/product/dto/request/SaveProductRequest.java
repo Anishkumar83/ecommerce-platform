@@ -14,6 +14,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @Getter
 @Setter
@@ -46,4 +47,6 @@ public class SaveProductRequest {
     private String currencyCode;
     @Min(value = 0, message = "The low-stock level cannot be negative")
     private Integer lowStockThreshold;
+    /** The chosen details, such as cotton. Null leaves them as they are. */
+    private List<String> optionReferenceIds;
 }

@@ -8,10 +8,13 @@ import com.ecommerce.platform.product.domain.ProductImage;
 import com.ecommerce.platform.product.dto.request.ReleaseStockRequest;
 import com.ecommerce.platform.product.dto.request.ReserveStockRequest;
 import com.ecommerce.platform.product.dto.request.ShopSearchRequest;
-import com.ecommerce.platform.product.dto.response.NamedCount;
+import com.ecommerce.platform.product.dto.response.ProductDetailResponse;
 import com.ecommerce.platform.product.dto.response.ReservedLineResponse;
+import com.ecommerce.platform.product.dto.response.ShopCategoryResponse;
+import com.ecommerce.platform.product.dto.response.ShopFiltersResponse;
 import com.ecommerce.platform.product.dto.response.ShopProductResponse;
 import com.ecommerce.platform.product.exception.ProductException;
+import com.ecommerce.platform.product.repository.AttributeRepository;
 import com.ecommerce.platform.product.repository.ProductImageRepository;
 import com.ecommerce.platform.product.repository.ProductRepository;
 import com.ecommerce.platform.product.util.ReferenceIdGenerator;
@@ -35,20 +38,19 @@ public class ShopServiceImpl implements ShopService {
 
     private ProductRepository productRepository;
     private ProductImageRepository productImageRepository;
+    private AttributeRepository attributeRepository;
     private PartyClient partyClient;
 
     @Override
     public PageResult<ShopProductResponse> search(ShopSearchRequest request) {
         PageResult<Product> found = productRepository.searchShop(request, partyClient.findActiveSellers());
-        Map<Long, List<String>> images = imagesOf(found.getContent());
-        return found.map(p -> toResponse(p, images));
+        return found.map(responder(found.getContent()));
     }
 
     @Override
     public List<ShopProductResponse> findOnSale(List<String> referenceIds) {
         List<Product> found = productRepository.findOnSale(referenceIds, partyClient.findActiveSellers());
-        Map<Long, List<String>> images = imagesOf(found);
-        return found.stream().map(p -> toResponse(p, images)).toList();
+        return found.stream().map(responder(found)).toList();
     }
 
     @Override
@@ -58,7 +60,12 @@ public class ShopServiceImpl implements ShopService {
     }
 
     @Override
-    public List<NamedCount> getCategories() {
+    public ShopFiltersResponse getFilters(ShopSearchRequest request) {
+        return productRepository.findShopFilters(request, partyClient.findActiveSellers());
+    }
+
+    @Override
+    public List<ShopCategoryResponse> getCategories() {
         return productRepository.findShopCategories(partyClient.findActiveSellers());
     }
 
@@ -116,10 +123,17 @@ public class ShopServiceImpl implements ShopService {
         return productImageRepository.findReferences(products.stream().map(Product::getId).toList());
     }
 
-    private static ShopProductResponse toResponse(Product p, Map<Long, List<String>> images) {
+    /** Loads the pictures and details of all these products at once, then builds each response from them. */
+    private Function<Product, ShopProductResponse> responder(List<Product> products) {
+        Map<Long, List<String>> images = imagesOf(products);
+        Map<Long, List<ProductDetailResponse>> details = attributeRepository.findDetails(products.stream().map(Product::getId).toList());
+        return p -> toResponse(p, images.getOrDefault(p.getId(), List.of()), details.getOrDefault(p.getId(), List.of()));
+    }
+
+    private static ShopProductResponse toResponse(Product p, List<String> images, List<ProductDetailResponse> details) {
         int stock = p.getStockQuantity();
         return new ShopProductResponse(p.getReferenceId(), p.getName(), p.getDescription(), p.getPrice(), p.getCurrencyCode(), p.getCategoryReferenceId(),
                 p.getCategoryName(), p.getSellerPartyReferenceId(), p.getSellerName(), stock > 0, stock > 0 && stock <= p.getLowStockThreshold() ? stock : null,
-                Math.min(stock, MAX_PER_ORDER), images.getOrDefault(p.getId(), List.of()));
+                Math.min(stock, MAX_PER_ORDER), images, p.getParentCategoryReferenceId(), p.getParentCategoryName(), details);
     }
 }

@@ -187,6 +187,13 @@ export const APPLICATION_CATALOG: Application[] = [
         route: '/product/categories',
       },
       {
+        code: 'prod-details',
+        label: 'Product details',
+        icon: 'layers',
+        route: '/product/details',
+        requiredPermission: 'PRODUCT_ALL',
+      },
+      {
         code: 'prod-inv',
         label: 'Inventory',
         icon: 'inventory',
@@ -419,7 +426,7 @@ export const DEVELOPMENT_PERSONAS: Persona[] = [
   },
   {
     id: 'creator-admin',
-    name: 'Emma Watson',
+    name: 'Emma Clarke',
     description: 'Content creator media hub, product endorsements and influencer alliances',
     role: 'Digital Creator (TechVision Media)',
     roles: ['CREATOR_ADMIN'],
@@ -431,7 +438,7 @@ export const DEVELOPMENT_PERSONAS: Persona[] = [
   },
   {
     id: 'influencer-admin',
-    name: 'Grace Hopper',
+    name: 'Grace Holloway',
     description: 'Brand influencer representation, campaigns, and commercial partnerships',
     role: 'Brand Influencer (Apex Talent)',
     roles: ['INFLUENCER_ADMIN'],

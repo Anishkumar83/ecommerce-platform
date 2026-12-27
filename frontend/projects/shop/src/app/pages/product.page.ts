@@ -8,6 +8,7 @@ import { ShopService } from '../core/shop.service';
 import { IconComponent } from '../../../../../src/app/shared/components/icon/icon.component';
 import { MotionService } from '../core/motion.service';
 import { Panels } from '../core/panels';
+import { CrumbsComponent } from '../parts/crumbs.component';
 import { HeartComponent } from '../parts/heart.component';
 import { MessageComponent } from '../parts/message.component';
 import { ProductCardComponent } from '../parts/product-card.component';
@@ -16,7 +17,7 @@ import { QuantityComponent } from '../parts/quantity.component';
 
 @Component({
   selector: 'shop-product',
-  imports: [CurrencyPipe, RouterLink, HeartComponent, IconComponent, MessageComponent, PictureComponent, ProductCardComponent, QuantityComponent],
+  imports: [CurrencyPipe, RouterLink, CrumbsComponent, HeartComponent, IconComponent, MessageComponent, PictureComponent, ProductCardComponent, QuantityComponent],
   template: `
     @if (problem() === 'gone') {
       <shop-message title="This product is no longer for sale" text="The seller may have run out or taken it down."><a routerLink="/search" class="btn btn-primary btn-lg">See everything</a></shop-message>
@@ -40,7 +41,7 @@ import { QuantityComponent } from '../parts/quantity.component';
             }
           </div>
           <div class="buy">
-            <a class="aisle" routerLink="/search" [queryParams]="{ category: p.categoryReferenceId }">{{ p.categoryName }}</a>
+            <shop-crumbs [path]="path()" [linked]="true" />
             <h1>{{ p.name }}</h1>
             <p class="price">{{ p.price | currency: p.currencyCode }}</p>
             @if (p.description) { <p class="about">{{ p.description }}</p> }
@@ -62,9 +63,28 @@ import { QuantityComponent } from '../parts/quantity.component';
             }
             <div class="note" aria-live="polite">@if (inCart()) { <button type="button" class="link" (click)="panels.open.set('bag')">{{ inCart() }} in your bag. Open it</button> }</div>
             <div class="know">
-              <details open><summary>Who sends it<app-icon name="plus" [size]="18" /></summary><p>{{ p.sellerName }} packs it and hands it to the carrier. You get the tracking number as soon as it leaves.</p></details>
-              <details><summary>How you pay<app-icon name="plus" [size]="18" /></summary><p>When it arrives, to the carrier. You do not enter a card here.</p></details>
-              <details><summary>If you change your mind<app-icon name="plus" [size]="18" /></summary><p>Open the order and cancel it. That works until the seller has packed it.</p></details>
+              @if (p.details?.length) {
+                <details class="fold" open>
+                  <summary>Details<app-icon name="plus" [size]="18" /></summary>
+                  <table>
+                    <tbody>
+                      @for (d of p.details; track d.attributeReferenceId) {
+                        <tr>
+                          <th scope="row">{{ d.name }}</th>
+                          <td>
+                            @for (o of d.options; track o.referenceId) {
+                              <a routerLink="/search" [queryParams]="{ category: p.categoryReferenceId, options: o.referenceId }" [attr.aria-label]="o.name + ', see more like this'">@if (o.colorHex) { <i [style.--shade]="o.colorHex"></i> }{{ o.name }}</a>
+                            }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </details>
+              }
+              <details class="fold" open><summary>Who sends it<app-icon name="plus" [size]="18" /></summary><p>{{ p.sellerName }} packs it and hands it to the carrier. You get the tracking number as soon as it leaves.</p></details>
+              <details class="fold"><summary>How you pay<app-icon name="plus" [size]="18" /></summary><p>When it arrives, to the carrier. You do not enter a card here.</p></details>
+              <details class="fold"><summary>If you change your mind<app-icon name="plus" [size]="18" /></summary><p>Open the order and cancel it. That works until the seller has packed it.</p></details>
             </div>
           </div>
         </div>
@@ -98,7 +118,6 @@ import { QuantityComponent } from '../parts/quantity.component';
       .buy > * { animation: up 620ms var(--swift) backwards; }
       .buy > :nth-child(2) { animation-delay: 60ms; } .buy > :nth-child(3) { animation-delay: 120ms; } .buy > :nth-child(4) { animation-delay: 180ms; } .buy > :nth-child(n + 5) { animation-delay: 240ms; }
       @keyframes up { from { opacity: 0; transform: translateY(26px); } }
-      .aisle { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
       h1 { font-size: clamp(2.3rem, 1.4rem + 2.6vw, 3.9rem); }
       .price { font-size: 1.6rem; font-weight: 500; }
       .about { max-width: 46ch; font-size: 1.1rem; line-height: 1.6; white-space: pre-line; }
@@ -113,15 +132,15 @@ import { QuantityComponent } from '../parts/quantity.component';
       .swap > span { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); height: 24px; transition: transform 460ms var(--drape); }
       .added .swap > span { transform: translateY(-24px); }
       .note:empty { display: none; }
-      .know { width: 100%; border-top: 1px solid var(--border-default); interpolate-size: allow-keywords; }
-      details { border-bottom: 1px solid var(--border-default); }
-      details::details-content { height: 0; overflow: clip; transition: height 380ms var(--swift), content-visibility 380ms allow-discrete; }
-      details[open]::details-content { height: auto; }
-      summary { display: flex; align-items: center; justify-content: space-between; padding-block: var(--space-4); font-weight: 600; list-style: none; cursor: pointer; }
-      summary::-webkit-details-marker { display: none; }
-      summary app-icon { transition: rotate 380ms var(--swift); } details[open] summary app-icon { rotate: 135deg; }
-      summary:hover { color: var(--color-primary); }
-      details p { padding-bottom: var(--space-5); }
+      .know { width: 100%; border-top: 1px solid var(--border-default); }
+      .know p { padding-bottom: var(--space-5); }
+      table { width: 100%; margin-bottom: var(--space-4); border-collapse: collapse; }
+      th, td { padding: 9px 0; border-top: 1px solid var(--border-subtle); text-align: left; vertical-align: baseline; }
+      th { width: 38%; padding-right: var(--space-4); color: var(--text-muted); font-weight: 400; }
+      td a { display: inline-flex; align-items: center; gap: var(--space-2); padding-block: 3px; color: var(--text-primary); text-decoration: underline; text-decoration-color: var(--border-strong); text-decoration-thickness: 1px; text-underline-offset: 5px; transition: color 200ms, text-decoration-color 200ms; }
+      td a:hover { color: var(--color-primary); text-decoration-color: currentColor; }
+      td a + a { margin-left: var(--space-4); }
+      td i { width: 14px; height: 14px; border: 1px solid var(--border-default); background: var(--shade); transition: scale 300ms var(--swift); } td a:hover i { scale: 1.35; }
       .ghost { aspect-ratio: 3 / 4; max-height: 82vh; } .ghost + .ghost { aspect-ratio: auto; height: 320px; }
       @media (max-width: 900px) {
         .show { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
@@ -143,6 +162,12 @@ export class ProductPage {
   readonly id = input.required<string>();
 
   readonly product = signal<Product | null>(null);
+  readonly path = computed(() => {
+    const p = this.product();
+    if (!p) return [];
+    const parent = p.parentCategoryReferenceId ? [{ referenceId: p.parentCategoryReferenceId, name: p.parentCategoryName ?? '' }] : [];
+    return [...parent, { referenceId: p.categoryReferenceId, name: p.categoryName }];
+  });
   readonly similar = signal<Product[]>([]);
   readonly problem = signal<'' | 'gone' | 'failed'>('');
   readonly shown = signal(0);

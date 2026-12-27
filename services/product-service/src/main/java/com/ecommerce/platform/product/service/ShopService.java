@@ -5,8 +5,9 @@ import com.ecommerce.platform.product.domain.ProductImage;
 import com.ecommerce.platform.product.dto.request.ReleaseStockRequest;
 import com.ecommerce.platform.product.dto.request.ReserveStockRequest;
 import com.ecommerce.platform.product.dto.request.ShopSearchRequest;
-import com.ecommerce.platform.product.dto.response.NamedCount;
 import com.ecommerce.platform.product.dto.response.ReservedLineResponse;
+import com.ecommerce.platform.product.dto.response.ShopCategoryResponse;
+import com.ecommerce.platform.product.dto.response.ShopFiltersResponse;
 import com.ecommerce.platform.product.dto.response.ShopProductResponse;
 
 import java.util.List;
@@ -21,7 +22,10 @@ public interface ShopService {
 
     ShopProductResponse getDetail(String referenceId);
 
-    List<NamedCount> getCategories();
+    /** What the same search can be narrowed by. */
+    ShopFiltersResponse getFilters(ShopSearchRequest request);
+
+    List<ShopCategoryResponse> getCategories();
 
     ProductImage getImage(String referenceId);
 
